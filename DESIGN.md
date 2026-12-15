@@ -505,3 +505,9 @@ Interact events: `talk:plain-face-to-face`, `talk:dash-returns`, `talk:mika-capt
 | npc | `npc-echo` | characterId `citizen`, ambientId `tc-echoes` |
 
 Interact events: `talk:final-council`, `talk:pip-confession`.
+
+## Terminal mode
+
+`npx gloss` plays in the terminal; the browser build moved behind `npx gloss --web`. Both run the same `GameSession`, levels, story and save format, so a route time or a choice means the same thing in either. The terminal draws the world in half-block truecolor at about 160 by 96 pixels. Flat surfaces go greyscale with dark outlines and glossy ones get the Aero gradient and a specular highlight, so the repaint still reads at that size. Flatteners are grey squares with one eye.
+
+Sound is cut in the terminal. The only noise is an optional bell on checkpoints and finishes, off by default. Pip, dialogue, the boot screen and the consent prompt with two Allow buttons all keep their jokes.

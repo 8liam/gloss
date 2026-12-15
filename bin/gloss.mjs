@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// `npx gloss`: serve the built game on 127.0.0.1 at a random free port and open a browser.
+// `npx gloss`: the terminal game. `npx gloss --web`: serve the browser build on
+// 127.0.0.1 at a random free port and open a browser.
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -57,45 +58,71 @@ function openBrowser(url) {
   }
 }
 
-try {
-  statSync(join(ROOT, 'index.html'));
-} catch {
-  console.error(`GLOSS build not found at ${ROOT}. Run "npm run build" first.`);
-  process.exit(1);
+const MIN_NODE_MAJOR = 24;
+const TERMINAL_ENTRY = new URL('../dist/terminal/gloss.mjs', import.meta.url);
+
+// --help belongs to the terminal entry, which has the one help text: it wins over --web.
+const wantsHelp = process.argv.includes('--help') || process.argv.includes('-h');
+
+if (wantsHelp || !process.argv.includes('--web')) {
+  const major = Number(process.versions.node.split('.')[0]);
+  if (major < MIN_NODE_MAJOR) {
+    console.error(`GLOSS in the terminal needs Node ${MIN_NODE_MAJOR} or later (this is ${process.versions.node}). Try "npx gloss --web" for the browser build.`);
+    process.exit(1);
+  }
+  try {
+    statSync(fileURLToPath(TERMINAL_ENTRY));
+  } catch {
+    console.error(`GLOSS terminal build not found at ${fileURLToPath(TERMINAL_ENTRY)}. Run "npm run build" first.`);
+    process.exit(1);
+  }
+  await import(TERMINAL_ENTRY.href);
+} else {
+  serveWeb();
 }
 
-let port = 0;
-const ALLOWED_HOSTS = () => new Set([`${HOST}:${port}`, `localhost:${port}`]);
-
-const server = createServer((req, res) => {
-  // Reject DNS-rebinding requests that arrive under another hostname.
-  if (!ALLOWED_HOSTS().has(req.headers.host ?? '')) {
-    res.writeHead(403).end('Forbidden');
-    return;
+/** Serve dist/ and open a browser, as `npx gloss` did before the terminal mode. */
+function serveWeb() {
+  try {
+    statSync(join(ROOT, 'index.html'));
+  } catch {
+    console.error(`GLOSS build not found at ${ROOT}. Run "npm run build" first.`);
+    process.exit(1);
   }
-  const file = resolvePath(req.url ?? '/');
-  if (!file) {
-    res.writeHead(404).end('Not found');
-    return;
+
+  let port = 0;
+  const ALLOWED_HOSTS = () => new Set([`${HOST}:${port}`, `localhost:${port}`]);
+
+  const server = createServer((req, res) => {
+    // Reject DNS-rebinding requests that arrive under another hostname.
+    if (!ALLOWED_HOSTS().has(req.headers.host ?? '')) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
+    const file = resolvePath(req.url ?? '/');
+    if (!file) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    const type = MIME[extname(file)] ?? 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    createReadStream(file)
+      .on('error', () => res.destroy())
+      .pipe(res);
+  });
+
+  server.listen(0, HOST, () => {
+    const address = server.address();
+    port = typeof address === 'object' && address ? address.port : 0;
+    const url = `http://${HOST}:${port}/`;
+    console.log(`GLOSS is running at ${url}  (Ctrl+C to stop)`);
+    if (!process.argv.includes('--no-open')) openBrowser(url);
+  });
+
+  function shutdown() {
+    server.closeAllConnections();
+    server.close(() => process.exit(0));
   }
-  const type = MIME[extname(file)] ?? 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
-  createReadStream(file)
-    .on('error', () => res.destroy())
-    .pipe(res);
-});
-
-server.listen(0, HOST, () => {
-  const address = server.address();
-  port = typeof address === 'object' && address ? address.port : 0;
-  const url = `http://${HOST}:${port}/`;
-  console.log(`GLOSS is running at ${url}  (Ctrl+C to stop)`);
-  if (!process.argv.includes('--no-open')) openBrowser(url);
-});
-
-function shutdown() {
-  server.closeAllConnections();
-  server.close(() => process.exit(0));
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
