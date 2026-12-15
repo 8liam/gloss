@@ -37,8 +37,8 @@ const session = new GameSession({
 
 ### What `step` does
 
-1. While a dialogue is open, movement input and interact are dropped (`DIALOGUE_BLOCKS_MOVEMENT`). Look input still applies. The story keeps running.
-2. `GameSim.step(frame)`. The sim emits player, trigger, route, orb and interact-entity events, among others.
+1. While a dialogue is open, movement input and interact are dropped (`DIALOGUE_BLOCKS_MOVEMENT`). Look input still applies. The story keeps running. After a dialogue closes, interact stays dead until the key is released, so closing a dialogue with the interact key never re-opens it.
+2. `GameSim.step(frame)`. The sim emits its own events, including `interact` for interact entities.
 3. Unless paused: adds playtime, raises `save.areas[area].restoredPercent` to the sim's gloss field percent (never lowers it), and handles a rising edge of interact on NPCs.
 4. Switches area if an `area/exited` to an open area arrived during the tick.
 5. Flushes at most one autosave.
@@ -122,7 +122,9 @@ Required legs always run. Optional legs run only for `fork`. Each leg:
 
 Dialogues without a choice are closed as soon as they open, like a player clicking through. A choice dialogue with no `choose` step blocks movement, and the leg times out naming it.
 
-Before the final choice on `fork`, the driver checks every area is at 100% and every fish is rescued, and lists what is missing.
+Before the final choice on `fork`, the driver checks every area is at 100% and every fish is rescued, and lists what is missing. After the ending, a `fork` run also fails on any quest left incomplete, naming each one.
+
+The driver stops at `ending/reached`. In the-cloud's walkthrough, every optional leg must come before the leg that makes the final choice.
 
 Every failure throws a `PlaythroughError` that names the area and leg (or quest), the player position, the chapter, the open dialogue, the active objectives and the last 40 events.
 
@@ -130,7 +132,7 @@ Moving between areas fires the exit trigger's event (`area/exited`) instead of w
 
 ## Tests
 
-- `tests/unit/game/game-session.test.ts`: NPC talk and quest offers, dialogue choice order and movement blocking, gated area switching, autosave reasons and resume, pause, and Dash ghosts (deterministic, cached, raced from the first tick).
+- `tests/unit/game/game-session.test.ts`: NPC talk and quest offers, dialogue order and input blocking, gated area switching, autosave and resume. Also pause, and Dash ghosts: deterministic, cached and raced from the first tick.
 - `tests/unit/game/story-endings.test.ts`: all three endings through the session's own plumbing with no physics, on fixture levels.
 - `tests/unit/game/playthrough.test.ts`: the driver on the fixture course, required legs of every area that has a level and walkthrough, and the full playthrough to each ending. The full playthrough is skipped until all six areas have both on main.
 
