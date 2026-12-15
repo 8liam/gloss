@@ -87,7 +87,9 @@ Sim limit: the sim has no moving flatten front. Flatteners patrol splines on a c
 | `tc-packet-stream` | `wt-packets` | optional | 32.1 s | 90 s |
 | `tc-climb` | `wt-ascent` | required | 14.6 s | 40 s |
 | `tc-run-the-gauntlet` | `wt-gauntlet` | required, then interact `npc-council-ada` and choose `final-choice` (`from-playthrough`) | 15.1 s | 60 s |
-| `tc-lift-home` | `wt-exit` | required | 2.8 s | 20 s |
+| (after the ending) `tc-lift-home` | `wt-exit` | driven by the test only | 2.8 s | 20 s |
+
+The final choice ends the game, and the playthrough driver stops there, so the walk to the lift is not a walkthrough leg. The walkthrough test drives `wt-exit` after the choice to prove the exit is reachable from the council.
 
 The packet stream runs first. It is a round trip from the spawn, up the climb, across the stream and back down to the shelf, so its return never crosses the start of another leg. The test runs the main legs alone and all legs together, with a `StoryRuntime` on the same bus and a save that has just finished chapter 4. Each time it checks:
 

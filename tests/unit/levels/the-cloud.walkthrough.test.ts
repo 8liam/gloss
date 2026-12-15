@@ -18,7 +18,7 @@ import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT, ROUTE_RESTART_DISTANCE } f
 import { yawFacing } from '../../../src/utils/math/angles';
 import { distanceXZ } from '../../../src/utils/math/tuple';
 import { level } from '../../../src/levels/the-cloud/the-cloud.level';
-import { TC_ROUTES } from '../../../src/levels/the-cloud/the-cloud.config';
+import { TC_LEG_SECONDS, TC_ROUTES } from '../../../src/levels/the-cloud/the-cloud.config';
 import { walkthrough } from '../../../src/levels/the-cloud/the-cloud.walkthrough';
 
 /**
@@ -147,6 +147,8 @@ function play(includeOptional: boolean): Playthrough {
   };
 
   for (const leg of wt.legs) if (includeOptional || !leg.optional) runLeg(leg);
+  // After the ending: walk from the council to the lift home. Not a walkthrough leg, because the choice ends the game.
+  runLeg({ id: 'tc-lift-home', splineId: 'wt-exit', hints: [], maxSeconds: TC_LEG_SECONDS.exit, optional: false, then: [] });
   story.dispose();
   return { events, restoredAtTrigger, legSeconds, save };
 }
@@ -168,7 +170,7 @@ function storyOrder(events: readonly GameEvent[]): number[] {
 describe('the-cloud walkthrough', () => {
   it('has required main-story legs and optional side legs', () => {
     const wt = WalkthroughSchema.parse(walkthrough);
-    expect(wt.legs.filter((l) => !l.optional).map((l) => l.id)).toEqual(['tc-climb', 'tc-run-the-gauntlet', 'tc-lift-home']);
+    expect(wt.legs.filter((l) => !l.optional).map((l) => l.id)).toEqual(['tc-climb', 'tc-run-the-gauntlet']);
     expect(wt.legs[0]?.id).toBe('tc-packet-stream');
     expect(wt.legs.filter((l) => l.optional).map((l) => l.id)).toEqual(['tc-packet-stream']);
     const steps = wt.legs.flatMap((l) => l.then);
@@ -184,7 +186,7 @@ describe('the-cloud walkthrough', () => {
 
       it('plays every leg to its spline end without falling', () => {
         const wt = WalkthroughSchema.parse(walkthrough);
-        expect([...result.legSeconds.keys()]).toEqual(wt.legs.filter((l) => includeOptional || !l.optional).map((l) => l.id));
+        expect([...result.legSeconds.keys()]).toEqual([...wt.legs.filter((l) => includeOptional || !l.optional).map((l) => l.id), 'tc-lift-home']);
       });
 
       it('hits the main quest beats in story order and leaves for Lagoon Key last', () => {

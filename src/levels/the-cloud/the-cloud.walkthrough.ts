@@ -8,7 +8,9 @@ import { LINES } from './the-cloud.lines';
  * back down to the shelf), the climb (tc-ascent), the gauntlet into the
  * original servers (finish
  * tc-gauntlet, repaint the flat floors, Pip's confession at the door), the
- * final council and choice, then the lift home to Lagoon Key.
+ * final council and choice. The choice ends the game, so no leg follows it;
+ * the lift home (`tc-lift-home`, spline `wt-exit`) is driven by the
+ * walkthrough test after the choice instead.
  */
 export const walkthrough: WalkthroughInput = {
   area: 'the-cloud',
@@ -31,6 +33,5 @@ export const walkthrough: WalkthroughInput = {
         { kind: 'choose', choiceId: 'final-choice', option: 'from-playthrough' },
       ],
     },
-    { id: 'tc-lift-home', splineId: 'wt-exit', hints: LINES.wtExit.hints, maxSeconds: TC_LEG_SECONDS.exit },
   ],
 };
