@@ -61,7 +61,10 @@ function openBrowser(url) {
 const MIN_NODE_MAJOR = 24;
 const TERMINAL_ENTRY = new URL('../dist/terminal/gloss.mjs', import.meta.url);
 
-if (!process.argv.includes('--web')) {
+// --help belongs to the terminal entry, which has the one help text: it wins over --web.
+const wantsHelp = process.argv.includes('--help') || process.argv.includes('-h');
+
+if (wantsHelp || !process.argv.includes('--web')) {
   const major = Number(process.versions.node.split('.')[0]);
   if (major < MIN_NODE_MAJOR) {
     console.error(`GLOSS in the terminal needs Node ${MIN_NODE_MAJOR} or later (this is ${process.versions.node}). Try "npx gloss --web" for the browser build.`);

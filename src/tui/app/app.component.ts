@@ -2,7 +2,7 @@ import { type AppOptions, type Frame, type Key } from 'tui';
 import { HUB_AREA_ID } from '../../lib/contracts';
 import { mouseStick } from '../../lib/tui/input/input-mapper';
 import { ALL_GLOSSY, glossSampler } from '../../lib/tui/render/gloss-sampler';
-import type { Scene } from '../../lib/tui/render/render.types';
+import type { Scene, SceneSprite } from '../../lib/tui/render/render.types';
 import { buildScene } from '../../lib/tui/render/scene';
 import { CameraEffects, cameraPose, movingSprites } from '../../lib/tui/runtime/camera-effects';
 import { GameRuntime } from '../../lib/tui/runtime/game-runtime';
@@ -50,6 +50,10 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
     ? { kind: 'playing' }
     : { kind: 'boot', started: 0, skippable: stores.save.get().bootSeen };
   let sceneLevel: string | null = null;
+  /** Statics not yet collected, rebuilt only when the scene or the sim's collected set changes (the sim keeps one Set until a pickup). */
+  const visibleStatics = { scene: null as Scene | null, collected: null as ReadonlySet<string> | null, list: [] as SceneSprite[] };
+  /** The sprite list handed to the renderer, refilled each frame. */
+  const frameSprites: SceneSprite[] = [];
   const bench = { frames: 0, elapsed: 0, renderTotal: 0, renderWorst: 0, done: false };
 
   if (options.bench) {
@@ -138,15 +142,22 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
       sceneLevel = sim.level.id;
     }
     effects.update(snap.player.speed, seconds, motion);
-    const scene = scenes.get(sim.level.id);
-    const statics = (scene?.statics ?? []).filter((s) => !snap.collected.has(s.id));
+    const scene = scenes.get(sim.level.id) ?? null;
+    if (visibleStatics.scene !== scene || visibleStatics.collected !== snap.collected) {
+      visibleStatics.scene = scene;
+      visibleStatics.collected = snap.collected;
+      visibleStatics.list = (scene?.statics ?? []).filter((s) => !snap.collected.has(s.id));
+    }
+    frameSprites.length = 0;
+    for (const sprite of visibleStatics.list) frameSprites.push(sprite);
+    for (const sprite of movingSprites(snap, runtime.alpha)) frameSprites.push(sprite);
     game.draw(
       frame,
       frame.rect,
       {
         camera: cameraPose(snap, runtime.alpha, runtime.input.yaw, runtime.input.pitch, settings.graphics.fov + effects.fovKick, motion),
         gloss: glossSampler(snap.glossField),
-        sprites: [...statics, ...movingSprites(snap, runtime.alpha)],
+        sprites: frameSprites,
         speedFactor: effects.speedFactor,
         strikes: snap.strikes,
         time: runtime.clock,

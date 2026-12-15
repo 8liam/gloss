@@ -20,6 +20,13 @@ interface FrameLight {
   zenith: number;
   horizon: number;
   fog: number;
+  /** Horizon and fog colours, 0..1 per channel, for rim and fog blends. */
+  horizonR: number;
+  horizonG: number;
+  horizonB: number;
+  fogR: number;
+  fogG: number;
+  fogB: number;
   /** Gloss at the eye: tints sky and fog toward Clarity's flat sky. */
   skyGloss: number;
   /** Hemisphere ambient, 0..1 per channel, already scaled by the ambient strength. */
@@ -52,6 +59,12 @@ export class SoftwareRenderer {
     zenith: 0,
     horizon: 0,
     fog: 0,
+    horizonR: 0,
+    horizonG: 0,
+    horizonB: 0,
+    fogR: 0,
+    fogG: 0,
+    fogB: 0,
     skyGloss: 1,
     skyR: 1,
     skyG: 1,
@@ -60,6 +73,15 @@ export class SoftwareRenderer {
     groundG: 1,
     groundB: 1,
   };
+  /** The last `ray()`: view direction through a pixel centre, forward depth 1, and its length. */
+  private rayX = 0;
+  private rayY = 0;
+  private rayZ = -1;
+  private rayLength = 1;
+  /** Translucent faces this frame and their squared eye distance, reused across frames. */
+  private readonly blendOrder: SceneFace[] = [];
+  private readonly blendDistance = new Map<SceneFace, number>();
+  private readonly byDistance = (p: SceneFace, q: SceneFace): number => (this.blendDistance.get(q) ?? 0) - (this.blendDistance.get(p) ?? 0);
   private blendFace: SceneFace | null = null;
   private readonly blendVisitor: PixelVisitor = (index, px, py, iz) => {
     const face = this.blendFace;
@@ -123,6 +145,12 @@ export class SoftwareRenderer {
     l.zenith = mix(FLAT_PALETTE.sky, preset.skyZenith, l.skyGloss);
     l.horizon = mix(FLAT_PALETTE.sky, preset.skyHorizon, l.skyGloss);
     l.fog = mix(FLAT_PALETTE.sky, preset.fogColor, l.skyGloss);
+    l.horizonR = unit(red(l.horizon));
+    l.horizonG = unit(green(l.horizon));
+    l.horizonB = unit(blue(l.horizon));
+    l.fogR = unit(red(l.fog));
+    l.fogG = unit(green(l.fog));
+    l.fogB = unit(blue(l.fog));
     const sky = mix(0xffffff, preset.hemiSkyColor, C.hemiTint);
     const ground = mix(0xffffff, preset.hemiGroundColor, C.hemiTint);
     l.skyR = unit(red(sky)) * C.ambient;
@@ -161,18 +189,27 @@ export class SoftwareRenderer {
     }
   }
 
-  /** The view ray through a pixel centre, with forward depth 1. */
-  private ray(px: number, py: number): [number, number, number] {
-    const b = this.basis;
-    if (!b) return [0, 0, -1];
+  /** The view ray through a pixel centre, with forward depth 1, into rayX/Y/Z and rayLength. No allocation: it runs per pixel. */
+  private ray(b: ViewBasis, px: number, py: number): void {
     const a = (px + 0.5 - b.halfWidth) / b.focal;
     const v = (b.halfHeight - py - 0.5) / b.focal;
-    return [b.fx + b.rx * a + b.ux * v, b.fy + b.ry * a + b.uy * v, b.fz + b.rz * a + b.uz * v];
+    const x = b.fx + b.rx * a + b.ux * v;
+    const y = b.fy + b.ry * a + b.uy * v;
+    const z = b.fz + b.rz * a + b.uz * v;
+    this.rayX = x;
+    this.rayY = y;
+    this.rayZ = z;
+    this.rayLength = Math.sqrt(x * x + y * y + z * z);
   }
 
   private sky(px: number, py: number): number {
-    const [rx, ry, rz] = this.ray(px, py);
-    const len = Math.hypot(rx, ry, rz);
+    const b = this.basis;
+    if (!b) return 0;
+    this.ray(b, px, py);
+    const rx = this.rayX;
+    const ry = this.rayY;
+    const rz = this.rayZ;
+    const len = this.rayLength;
     const dy = ry / len;
     const l = this.light;
     if (dy < 0) return mix(l.horizon, mix(l.horizon, 0, 1 - C.groundSkyShade), Math.min(1, -dy * 4));
@@ -189,12 +226,15 @@ export class SoftwareRenderer {
     const input = this.input;
     if (!b || !input) return 0;
     const l = this.light;
-    const [rx, ry, rz] = this.ray(px, py);
+    this.ray(b, px, py);
+    const rx = this.rayX;
+    const ry = this.rayY;
+    const rz = this.rayZ;
     const depth = 1 / iz;
     const wx = b.ex + rx * depth;
     const wy = b.ey + ry * depth;
     const wz = b.ez + rz * depth;
-    const rl = Math.hypot(rx, ry, rz);
+    const rl = this.rayLength;
     const distance = depth * rl;
     const gloss = input.gloss.sample(wx, wz);
     if (index >= 0) this.glossBuf[index] = gloss;
@@ -241,25 +281,26 @@ export class SoftwareRenderer {
         g += (1 - g) * lift;
         bl += (1 - bl) * lift;
       }
-      // View vector toward the eye, half vector to the sun, Blinn specular.
-      const vx = -rx / rl;
-      const vy = -ry / rl;
-      const vz = -rz / rl;
-      let hx = vx + l.sunX;
-      let hy = vy + l.sunY;
-      let hz = vz + l.sunZ;
-      const hl = Math.hypot(hx, hy, hz) || 1;
-      hx /= hl;
-      hy /= hl;
-      hz /= hl;
-      const spec = Math.pow(Math.max(0, face.nx * hx + face.ny * hy + face.nz * hz), look.shininess) * look.spec;
-      const rim = Math.pow(1 - Math.abs(face.nx * vx + face.ny * vy + face.nz * vz), C.rimPower) * look.rim;
-      const hr = unit(red(l.horizon));
-      const hg = unit(green(l.horizon));
-      const hb = unit(blue(l.horizon));
-      r = r + (hr - r) * rim + spec;
-      g = g + (hg - g) * rim + spec;
-      bl = bl + (hb - bl) * rim + spec;
+      // View vector toward the eye, half vector to the sun, Blinn specular. Skipped for matte materials.
+      if (look.spec > 0 || look.rim > 0) {
+        const inverseLength = 1 / rl;
+        const vx = -rx * inverseLength;
+        const vy = -ry * inverseLength;
+        const vz = -rz * inverseLength;
+        let spec = 0;
+        if (look.spec > 0) {
+          const hx = vx + l.sunX;
+          const hy = vy + l.sunY;
+          const hz = vz + l.sunZ;
+          const hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+          const nh = (face.nx * hx + face.ny * hy + face.nz * hz) / hl;
+          if (nh > 0) spec = Math.pow(nh, look.shininess) * look.spec;
+        }
+        const rim = look.rim > 0 ? Math.pow(1 - Math.abs(face.nx * vx + face.ny * vy + face.nz * vz), C.rimPower) * look.rim : 0;
+        r = r + (l.horizonR - r) * rim + spec;
+        g = g + (l.horizonG - g) * rim + spec;
+        bl = bl + (l.horizonB - bl) * rim + spec;
+      }
       if (gs < 1) {
         r = flat + (r - flat) * gs;
         g = flat + (g - flat) * gs;
@@ -268,9 +309,9 @@ export class SoftwareRenderer {
     }
     const fog = smoothstep(C.fogStart, C.fogEnd, distance);
     if (fog > 0) {
-      r += (unit(red(l.fog)) - r) * fog;
-      g += (unit(green(l.fog)) - g) * fog;
-      bl += (unit(blue(l.fog)) - bl) * fog;
+      r += (l.fogR - r) * fog;
+      g += (l.fogG - g) * fog;
+      bl += (l.fogB - bl) * fog;
     }
     return packUnit(r, g, bl);
   }
@@ -312,11 +353,20 @@ export class SoftwareRenderer {
   }
 
   private drawBlended(scene: Scene, b: ViewBasis): void {
-    const order = scene.translucent
-      .filter((face) => this.facesEye(face, b) && sphereVisible(b, face.cx, face.cy, face.cz, face.radius, C.near, C.far))
-      .map((face) => ({ face, d: Math.hypot(face.cx - b.ex, face.cy - b.ey, face.cz - b.ez) }))
-      .sort((p, q) => q.d - p.d);
-    for (const { face } of order) {
+    const order = this.blendOrder;
+    const distance = this.blendDistance;
+    order.length = 0;
+    distance.clear();
+    for (const face of scene.translucent) {
+      if (!this.facesEye(face, b) || !sphereVisible(b, face.cx, face.cy, face.cz, face.radius, C.near, C.far)) continue;
+      const dx = face.cx - b.ex;
+      const dy = face.cy - b.ey;
+      const dz = face.cz - b.ez;
+      distance.set(face, dx * dx + dy * dy + dz * dz);
+      order.push(face);
+    }
+    order.sort(this.byDistance);
+    for (const face of order) {
       this.blendFace = face;
       this.raster.drawFace(b, face, -1, C.near, this.blendVisitor);
     }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -35,6 +35,11 @@ describe('terminal persistence', () => {
     expect(defaultConfigDir({ XDG_CONFIG_HOME: '' })).toMatch(/\.config[\\/]gloss$/);
   });
 
+  it('ignores a relative XDG_CONFIG_HOME', () => {
+    expect(defaultConfigDir({ XDG_CONFIG_HOME: 'relative/xdg' })).toMatch(/\.config[\\/]gloss$/);
+    expect(defaultConfigDir({ XDG_CONFIG_HOME: 'relative/xdg' })).not.toContain('relative');
+  });
+
   it('round-trips settings and terminal prefs through JSON files', () => {
     const dir = tempDir();
     const first = createTerminalStores(createFileStorage(dir));
@@ -56,5 +61,29 @@ describe('terminal persistence', () => {
     const stores = createTerminalStores(createFileStorage(dir));
     expect(stores.prefs.get()).toMatchObject(TERMINAL_PREFS_DEFAULTS);
     expect(stores.save.get().playtimeSeconds).toBe(0);
+    // Files that are not JSON are set aside before a save can overwrite them.
+    expect(readFileSync(join(dir, 'save.json.corrupt'), 'utf8')).toBe('not json');
+    expect(readFileSync(join(dir, 'terminal.json.corrupt'), 'utf8')).toBe('{"turnRate": 99999, "bell": "yes"');
+  });
+
+  it('reports a failed write instead of throwing, and removes the temp file', () => {
+    const dir = tempDir();
+    // A directory where save.json should be: the rename onto it fails.
+    mkdirSync(join(dir, 'save.json'));
+    const errors: unknown[] = [];
+    const storage = createFileStorage(dir, { onError: (error) => void errors.push(error) });
+    expect(() => storage.setItem('gloss.save.v1', '{}')).not.toThrow();
+    expect(errors).toHaveLength(1);
+    expect(readdirSync(dir).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('reports a config folder it cannot create instead of throwing', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'file'), '');
+    const errors: unknown[] = [];
+    const storage = createFileStorage(join(dir, 'file', 'gloss'), { onError: (error) => void errors.push(error) });
+    expect(() => storage.setItem('gloss.save.v1', '{}')).not.toThrow();
+    expect(errors).toHaveLength(1);
+    expect(existsSync(join(dir, 'file', 'gloss'))).toBe(false);
   });
 });

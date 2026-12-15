@@ -16,6 +16,10 @@ export function viewBasis(pose: CameraPose, width: number, height: number): View
   const sp = Math.sin(pitch);
   const cp = Math.cos(pitch);
   const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const focal = halfWidth / Math.tan((pose.fov * DEG) / 2);
+  const kx = halfWidth / focal;
+  const ky = halfHeight / focal;
   return {
     ex: pose.x,
     ey: pose.y,
@@ -29,9 +33,13 @@ export function viewBasis(pose: CameraPose, width: number, height: number): View
     fx: -sy * cp,
     fy: sp,
     fz: -cy * cp,
-    focal: halfWidth / Math.tan((pose.fov * DEG) / 2),
+    focal,
     halfWidth,
-    halfHeight: height / 2,
+    halfHeight,
+    sideX: kx,
+    sideY: ky,
+    sideNormX: Math.sqrt(1 + kx * kx),
+    sideNormY: Math.sqrt(1 + ky * ky),
   };
 }
 
@@ -43,6 +51,16 @@ export function toView(b: ViewBasis, x: number, y: number, z: number): [number, 
   return [dx * b.rx + dy * b.ry + dz * b.rz, dx * b.ux + dy * b.uy + dz * b.uz, dx * b.fx + dy * b.fy + dz * b.fz];
 }
 
+/** `toView` into `out[0..2]`, for per-frame loops that must not allocate. */
+export function toViewInto(b: ViewBasis, x: number, y: number, z: number, out: Float64Array): void {
+  const dx = x - b.ex;
+  const dy = y - b.ey;
+  const dz = z - b.ez;
+  out[0] = dx * b.rx + dy * b.ry + dz * b.rz;
+  out[1] = dx * b.ux + dy * b.uy + dz * b.uz;
+  out[2] = dx * b.fx + dy * b.fy + dz * b.fz;
+}
+
 /** Screen pixel of a camera-space point with positive depth. */
 export function project(b: ViewBasis, right: number, up: number, depth: number): [number, number] {
   return [b.halfWidth + (right / depth) * b.focal, b.halfHeight - (up / depth) * b.focal];
@@ -50,13 +68,18 @@ export function project(b: ViewBasis, right: number, up: number, depth: number):
 
 /** True when a sphere is at least partly inside the view frustum (sides, near, far). */
 export function sphereVisible(b: ViewBasis, x: number, y: number, z: number, radius: number, near: number, far: number): boolean {
-  const [vx, vy, vz] = toView(b, x, y, z);
+  const dx = x - b.ex;
+  const dy = y - b.ey;
+  const dz = z - b.ez;
+  const vz = dx * b.fx + dy * b.fy + dz * b.fz;
   if (vz + radius < near || vz - radius > far) return false;
+  const vx = dx * b.rx + dy * b.ry + dz * b.rz;
+  const vy = dx * b.ux + dy * b.uy + dz * b.uz;
   // Side planes through the eye: |v| / depth <= half / focal, padded by the radius.
-  const kx = b.halfWidth / b.focal;
-  const ky = b.halfHeight / b.focal;
-  const nx = Math.hypot(1, kx);
-  const ny = Math.hypot(1, ky);
+  const kx = b.sideX;
+  const ky = b.sideY;
+  const nx = b.sideNormX;
+  const ny = b.sideNormY;
   if (vx - kx * vz > radius * nx || -vx - kx * vz > radius * nx) return false;
   if (vy - ky * vz > radius * ny || -vy - ky * vz > radius * ny) return false;
   return true;

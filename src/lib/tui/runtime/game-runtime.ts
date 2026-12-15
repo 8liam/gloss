@@ -98,9 +98,14 @@ export class GameRuntime {
     const seconds = Math.min(R.maxFrameSeconds, Math.max(0, frameSeconds));
     this.clock += seconds;
     this.toasts = this.toasts.filter((toast) => toast.until > this.clock);
-    if (!this.session.sim || !playing) return;
+    if (!this.session.sim || !playing) {
+      // Nothing steps, so draw the last tick as is instead of a stale blend.
+      this.alpha = 1;
+      return;
+    }
     const talking = this.session.dialogue() !== null;
-    this.input.look(held, seconds, look);
+    // Up/Down and I/K pick a dialogue choice: they must not also pitch the view.
+    if (!talking) this.input.look(held, seconds, look);
     const enabled = !talking;
     this.alpha = this.loop.advance(seconds, () => {
       this.session.step(this.input.frame(held, enabled));

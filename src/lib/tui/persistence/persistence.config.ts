@@ -5,6 +5,9 @@ export const CONFIG_FOLDER = 'gloss';
 /** Fallback config root under the home directory when XDG_CONFIG_HOME is unset. */
 export const HOME_CONFIG_ROOT = '.config';
 
+/** Appended to a file that is not JSON before it is set aside. */
+export const CORRUPT_SUFFIX = '.corrupt';
+
 /** Storage key for terminal-only preferences. */
 export const TERMINAL_PREFS_KEY = 'gloss.terminal.v1';
 export const TERMINAL_PREFS_FORMAT_VERSION = 1;

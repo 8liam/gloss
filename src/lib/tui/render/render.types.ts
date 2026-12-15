@@ -87,6 +87,11 @@ export interface ViewBasis {
   readonly focal: number;
   readonly halfWidth: number;
   readonly halfHeight: number;
+  /** Frustum side slopes (half size / focal) and their plane normal lengths, per frame. */
+  readonly sideX: number;
+  readonly sideY: number;
+  readonly sideNormX: number;
+  readonly sideNormY: number;
 }
 
 /** What the gloss field looks like to the renderer: 0 flat, 1 glossy. */

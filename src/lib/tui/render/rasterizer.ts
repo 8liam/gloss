@@ -1,4 +1,4 @@
-import { project, toView } from './camera';
+import { toViewInto } from './camera';
 import type { SceneFace, ViewBasis } from './render.types';
 
 /** Most vertices a clipped face can have: the brush faces are quads or small hulls. */
@@ -33,6 +33,7 @@ export class Rasterizer {
   private readonly sx = new Float64Array(MAX_VERTS);
   private readonly sy = new Float64Array(MAX_VERTS);
   private readonly iz = new Float64Array(MAX_VERTS);
+  private readonly point = new Float64Array(3);
 
   resize(width: number, height: number): void {
     if (width === this.width && height === this.height) return;
@@ -55,10 +56,12 @@ export class Rasterizer {
   drawFace(basis: ViewBasis, face: SceneFace, id: number, near: number, visit?: PixelVisitor): boolean {
     const count = Math.min(face.count, MAX_VERTS - 1);
     let anyInFront = false;
+    const point = this.point;
     for (let i = 0; i < count; i++) {
-      const [vx, vy, vz] = toView(basis, face.verts[i * 3] ?? 0, face.verts[i * 3 + 1] ?? 0, face.verts[i * 3 + 2] ?? 0);
-      this.viewX[i] = vx;
-      this.viewY[i] = vy;
+      toViewInto(basis, face.verts[i * 3] ?? 0, face.verts[i * 3 + 1] ?? 0, face.verts[i * 3 + 2] ?? 0, point);
+      const vz = point[2] ?? 0;
+      this.viewX[i] = point[0] ?? 0;
+      this.viewY[i] = point[1] ?? 0;
       this.viewZ[i] = vz;
       if (vz >= near) anyInFront = true;
     }
@@ -67,10 +70,10 @@ export class Rasterizer {
     if (clipped < 3) return false;
     for (let i = 0; i < clipped; i++) {
       const z = this.clipZ[i] ?? near;
-      const [px, py] = project(basis, this.clipX[i] ?? 0, this.clipY[i] ?? 0, z);
-      this.sx[i] = px;
-      this.sy[i] = py;
-      this.iz[i] = 1 / z;
+      const inverse = 1 / z;
+      this.sx[i] = basis.halfWidth + (this.clipX[i] ?? 0) * inverse * basis.focal;
+      this.sy[i] = basis.halfHeight - (this.clipY[i] ?? 0) * inverse * basis.focal;
+      this.iz[i] = inverse;
     }
     this.fill(clipped, id, visit);
     return true;
@@ -114,6 +117,8 @@ export class Rasterizer {
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
+    // A NaN or infinite vertex (degenerate input) would make the row loop run forever or not at all.
+    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return;
     const rowStart = Math.max(0, Math.ceil(minY - 0.5));
     const rowEnd = Math.min(this.height - 1, Math.ceil(maxY - 0.5) - 1);
     const width = this.width;

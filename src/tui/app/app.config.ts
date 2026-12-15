@@ -1,11 +1,13 @@
+import { PRESS_KEYS } from '../../lib/tui/input/input.config';
+
 /** Frames per second the app asks tui for. */
 export const APP_FPS = 60;
 
-/** Keys the app handles itself, by `Key.base` or shortcut. */
+/** Keys the app handles itself, by `Key.base` or shortcut. In-game press keys come from `PRESS_KEYS`. */
 export const APP_KEYS = {
-  pause: 'escape',
-  cruise: 'f',
-  respawn: 'r',
+  pause: PRESS_KEYS.pause,
+  cruise: PRESS_KEYS.cruise,
+  respawn: PRESS_KEYS.respawn,
   advance: ['enter', 'space', 'e'],
   back: ['escape', 'backspace'],
   up: 'up',
