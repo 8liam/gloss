@@ -1,0 +1,85 @@
+/**
+ * The Cloud tuning. Pars, speeds and builder dimensions live here; raw
+ * coordinates stay in the section modules. Units are Source units, seconds.
+ */
+
+/** Route pars. The contract fixes both (DESIGN.md "Level contracts" -> the-cloud). */
+export const TC_PARS = {
+  /** Main run, spawn to the original servers (`main-the-cloud`). */
+  gauntlet: 150,
+  /** Packet stream bhop gate (`tc-wallpaper-cloud-interior`). */
+  packets: 25,
+} as const;
+
+/** Route ids. */
+export const TC_ROUTES = {
+  gauntlet: 'tc-gauntlet',
+  packets: 'tc-cloud-interior-packets',
+} as const;
+
+/** Surf ramp builder. Same proportions as the fixture course ramp, which the autopilot is proven on. */
+export const TC_SURF = {
+  angle: 60,
+  /** Ramp slab half extents: half length along the run, thickness, half depth down the slope. */
+  halfExtents: [500, 16, 360],
+  /** Ramp centre relative to the deck edge it hangs off: along the run, below the deck, sideways. */
+  centreOffset: [500, -280, 108.5],
+  /** The landing floor after a ramp starts this far past the deck edge, this far below the deck. */
+  landingOffset: [900, -512],
+} as const;
+
+/** Floor slab thickness for decks, bridges and packets. */
+export const TC_SLAB = 32;
+
+/** Bridges and the rack aisle are this wide (z half-width). Flat strips are narrower, so one pass repaints them. */
+export const TC_BRIDGE_HALF_WIDTH = 256;
+export const TC_FLAT_STRIP_HALF_WIDTH = 176;
+
+/** Packet stream: packet length along the stream, seam between packets, drop per packet, half width. */
+export const TC_PACKETS = {
+  length: 256,
+  seam: 24,
+  drop: 32,
+  count: 8,
+  halfWidth: 192,
+  /** The gate gap to the island, and how far the island sits below the last packet. */
+  gateGap: 560,
+  gateDrop: 512,
+} as const;
+
+/** Flatteners. Hunt speeds stay below the player's speed on each section, so only a stop gets caught. */
+export const TC_FLATTENERS = {
+  /** Flankers beside each bridge: they hunt whoever slows down after a surf. */
+  flank: { speed: 380, aggroRadius: 600, sideOffset: 520, height: 56, startInset: 200, endInset: 400 },
+  /** Lobby sentry: punishes standing about at the top of the climb. */
+  lobby: { speed: 260, aggroRadius: 300 },
+  /** Chasers trailing up a side lane of each floor from behind the ramp: the stand-in for a moving flatten front. */
+  front: { speed: 560, aggroRadius: 460, sideOffset: 400, height: 56, behind: 300, endInset: 400 },
+  /**
+   * The last bridge leads into the council room, where you stand still on
+   * purpose. Its flankers patrol only the bridge's first stretch with a short
+   * aggro, so a chase is lost (1.5x aggro) long before the hall, and it has no
+   * front chaser.
+   */
+  finalBridge: { aggroRadius: 400, patrolLength: 400 },
+} as const;
+
+/** Sound and interaction radii. */
+export const TC_SOUND_RADIUS = { machine: 900, ambience: 1600 } as const;
+
+/** Checkpoint radii. */
+export const TC_CHECKPOINT_RADIUS = { small: 96, line: 200, hall: 220 } as const;
+
+/** Gloss field grid. */
+export const TC_GLOSS_RESOLUTION = 256;
+
+/** Kill plane, well under the lowest floor (the original servers at y -640). */
+export const TC_KILL_PLANE_Y = -1400;
+
+/** Walkthrough leg time limits. */
+export const TC_LEG_SECONDS = {
+  ascent: 40,
+  packets: 90,
+  gauntlet: 60,
+  exit: 20,
+} as const;
