@@ -237,6 +237,14 @@ export function buildLevelVisuals(level: Level, factory: MaterialFactory, lodHoo
   flatteners.castShadow = true;
   root.add(flatteners);
 
+  // Route ghosts: at most one per route plays at a time.
+  const ghostPart = ENTITY_VISUALS.ghost;
+  const ghostCapacity = Math.max(1, level.routes.length);
+  const ghosts = new InstancedMesh(primitiveGeometry(ghostPart), factory.getMaterial(ghostPart.material), ghostCapacity);
+  ghosts.count = 0;
+  ghosts.frustumCulled = false;
+  root.add(ghosts);
+
   const hidden = new Matrix4().makeScale(0, 0, 0);
   const tmp = new Matrix4();
   const tmpPos = new Vector3();
@@ -279,6 +287,20 @@ export function buildLevelVisuals(level: Level, factory: MaterialFactory, lodHoo
         flatteners.setMatrixAt(i, tmp.makeTranslation(tmpPos));
       }
       flatteners.instanceMatrix.needsUpdate = flatteners.count > 0;
+
+      const liveGhosts = snapshot.ghosts;
+      ghosts.count = Math.min(liveGhosts.length, ghostCapacity);
+      for (let i = 0; i < ghosts.count; i++) {
+        const g = liveGhosts[i];
+        if (!g) continue;
+        tmpPos.set(
+          toMetres(MathUtils.lerp(g.prevPosition[0], g.position[0], alpha)),
+          toMetres(MathUtils.lerp(g.prevPosition[1], g.position[1], alpha)) + ghostPart.offset[1],
+          toMetres(MathUtils.lerp(g.prevPosition[2], g.position[2], alpha)),
+        );
+        ghosts.setMatrixAt(i, tmp.makeTranslation(tmpPos));
+      }
+      ghosts.instanceMatrix.needsUpdate = ghosts.count > 0;
 
       for (const mesh of chunkMeshes) {
         const sphere = mesh.geometry.boundingSphere;
