@@ -15,7 +15,12 @@ export default defineConfig({
         'audio-lab': fileURLToPath(new URL('./audio-lab.html', import.meta.url)),
         'ui-lab': fileURLToPath(new URL('./ui-lab.html', import.meta.url)),
       },
-      output: { manualChunks: undefined },
+      output: {
+        // three is large and changes rarely: its own vendor chunk caches across app releases.
+        manualChunks(id: string): string | undefined {
+          return id.includes('/node_modules/three/') ? 'three' : undefined;
+        },
+      },
     },
   },
   esbuild: { legalComments: 'inline' },
