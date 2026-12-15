@@ -17,7 +17,7 @@ Units are Source units (1u = 1 inch), Y-up. All numbers come from `tests/unit/mo
 | Water / swimming | **No.** Nothing in the package mentions water, swim, buoyancy or liquid | `grep -rli "water\|swim" node_modules/@unsurf/cs-movement/dist` returns nothing |
 | Stamina | Yes, CS2-style pool, off by default | `dist/physics/Stamina/Stamina.js` (`addStamina`, `staminaPenaltyMultiplier`), `settings.stamina` |
 | Perf (perfect-bhop carry) | Yes, off by default. Restores landing speed on a manual one-tick rejump and soft-caps air speed at `perf.maxAirSpeed` (390). Never applies to autobhop | `dist/physics/PerfBonus/PerfBonus.js` (`applyAirSpeedCeiling`), `dist/player/Jump/Jump.js` |
-| Performance | 30 s of simulated autobhop (1920 ticks) runs in about 1 to 2 ms on the dev machine. Cost is not a concern for one player | test group `a.` asserts the 30 s run takes under 30 s wall time; measured times print in the run output |
+| Performance | 30 s of simulated autobhop (1920 ticks) runs in about 1 to 3 ms on the dev machine. Cost is not a concern for one player | measured times print in the run output (not asserted) |
 | Headless | `tick()` never touches the DOM. Only `bindInput`, `loadSettings` and `saveSettings` need a browser | `dist/player/PlayerController.js`; this whole test file runs in Node |
 
 ## Envelope at 64 Hz
@@ -45,7 +45,7 @@ With the clamp on, every takeoff is cut to 275 u/s (1.1 x 250) and one hop of st
 | Crouch-jump ledge (duck at apex) | 74.8u | Apex plus 18u feet pull-up. Design to 74u |
 | Step height (walking) | 18.0u | `STEP_HEIGHT`. Stairs up to 18u per step need no jump |
 
-Ledge tests start with the hull 0.5u from the wall, so air control is not the limit. From a standstill 16u back, a standing jump only reaches about 47u, because air acceleration from rest is capped at 30 u/s.
+Ledge tests start with the hull 0.5u from the wall, so air control is not the limit. Derived, not tested: from a standstill well back from the wall, a standing jump reaches less, because air acceleration from rest is capped at 30 u/s (`AIR_SPEED_CAP`).
 
 ### Gaps (flat takeoff and landing, jump at the very edge)
 
@@ -54,7 +54,7 @@ Ledge tests start with the hull 0.5u from the wall, so air control is not the li
 | 250 u/s | 220.5u |
 | 400 u/s | 333.8u |
 
-Flight time of a flat jump is 0.755 s (2 x 301.99 / 800). Gap is speed x 0.755 plus up to 32u, because the hull can hang 16u off the takeoff edge and catch 16u of the landing edge. The 400 u/s run has `bhopSpeedClamp: false`. With the clamp on, a 400 u/s takeoff is cut to 275 u/s and the gap shrinks to about 240u.
+Flight time of a flat jump is 0.755 s (2 x 301.99 / 800). Gap is speed x 0.755 plus up to 32u, because the hull can hang 16u off the takeoff edge and catch 16u of the landing edge. The 400 u/s run has `bhopSpeedClamp: false`. Derived, not tested: with the clamp on, a 400 u/s takeoff is cut to 275 u/s, so the gap shrinks to about 240u (275 x 0.755 + 32).
 
 ### Surf
 
@@ -67,7 +67,7 @@ Flight time of a flat jump is 0.755 s (2 x 301.99 / 800). Gap is speed x 0.755 p
 | 60 deg | Surf. 600 u/s holds 600.1 u/s |
 | 70 deg | Surf. 600 u/s holds 600.0 u/s |
 
-Usable band: from 45.57 deg (`STANDABLE_NORMAL` 0.7) up to 87.1 deg (`normal.y` 0.05, below which the face counts as a wall). 50 to 70 deg is the measured, comfortable range. Speed on a ramp is held while the player strafes into it; it only grows from gravity as they lose height, so long downward ramps are the speed source. Surf speed is never capped by `bhopSpeedClamp`, `noPrestrafe` or `perf`.
+Usable band: from 45.57 deg (`STANDABLE_NORMAL` 0.7) up to 87.1 deg (`normal.y` 0.05, below which the face counts as a wall). 50 to 70 deg is the measured, comfortable range. Speed on a ramp is held while the player strafes into it; it only grows from gravity as they lose height, so long downward ramps are the speed source. From the library README (not tested here): surf speed is not capped by `bhopSpeedClamp`, `noPrestrafe` or `perf`, because surfing never runs through `walkMove` and is exempt from the perf squeeze.
 
 Ramps are built with `brushFromOrientedBox(center, halfExtents, ax, ay, az)`, tilting `ay` away from world up. Hand-built plane lists work too: a 60 deg wedge surfs (test `60 deg wedge surfs`).
 
@@ -79,7 +79,7 @@ Ramps are built with `brushFromOrientedBox(center, halfExtents, ax, ay, az)`, ti
 | Fastclimb, 45 deg off with W + strafe | 282.8 u/s (200 x sqrt 2) |
 | Jump-off | 270.0 u/s, straight out along `facing` |
 
-Climb direction follows pitch: looking down with W descends. After jump-off the ladder cannot be regripped for 0.25 s.
+From the library README and `player/Ladder/Ladder.config` (not tested here): climb direction follows pitch, so looking down with W descends. After jump-off the ladder cannot be regripped for a short cooldown (`ladderCooldown`).
 
 ### Convex brushes
 

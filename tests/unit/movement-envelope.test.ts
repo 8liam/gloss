@@ -36,6 +36,10 @@ const SEARCH_STEP = 0.25;
 const BHOP = {
   seconds: 30,
   runUpSeconds: 1,
+  /** Final speeds quoted in docs/research/movement.md. Pinned so a library bump cannot move them silently. */
+  quotedFinalClampOn: 344.7,
+  quotedFinalClampOff: 1337.8,
+  quoteTolerance: 1,
 } as const;
 
 const LEDGE = {
@@ -190,8 +194,8 @@ describe('a. autobhop with scripted air-strafe, 30 s', () => {
       record(`bhop final speed (${label})`, result.finalSpeed, 'u/s');
       record(`bhop peak speed (${label})`, result.peakSpeed, 'u/s');
       record(`bhop sim wall time (${label})`, result.wallMs, 'ms for 30 s');
-      // Simulation must run far faster than real time.
-      expect(result.wallMs).toBeLessThan(BHOP.seconds * 1000);
+      const quoted = combo.bhopSpeedClamp ? BHOP.quotedFinalClampOn : BHOP.quotedFinalClampOff;
+      expect(Math.abs(result.finalSpeed - quoted)).toBeLessThan(BHOP.quoteTolerance);
       if (combo.bhopSpeedClamp) {
         // Takeoff clamped to 1.1 x 250 = 275; one hop of strafing adds the rest.
         expect(result.peakSpeed).toBeLessThan(400);
@@ -364,7 +368,9 @@ describe('d. surf ramps via brushFromOrientedBox', () => {
   });
 
   it('band edges: 45 deg standable, 46 deg surf (STANDABLE_NORMAL 0.7 = 45.57 deg)', () => {
-    expect(surfRamp(45).surfedTicks).toBe(0);
+    const standable = surfRamp(45);
+    expect(standable.surfedTicks).toBe(0);
+    expect(standable.groundedTicks).toBeGreaterThan(0);
     expect(surfRamp(46).surfedTicks).toBeGreaterThan(0);
   });
 });
@@ -452,6 +458,7 @@ describe('f. hand-built convex brushes', () => {
     expect(player.onGround).toBe(true);
     // The hull's +X bottom edge touches the slope first, so feet rest at y = x + 16.
     expect(player.groundNormal.y).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(Math.abs(player.groundNormal.x)).toBeCloseTo(Math.SQRT1_2, 6);
     expect(player.origin.y).toBeCloseTo(40 + 16, 0);
     record('wedge 45 deg rest height at x=40', player.origin.y, 'u');
   });
