@@ -76,7 +76,11 @@ describe('lagoon-key through the playthrough driver', () => {
       () => {
         const run = playHub(false);
         expect(run.session.save.quests['main-first-sync']).toBe('completed');
+        const before = run.events.length;
         leaveHub(run, area);
+        const pickedUp = run.events.slice(before).some((e) => e.type === 'orb/picked-up');
+        // Only the skyrail line, straight down the middle pier, runs over the first orb's pickup.
+        expect(pickedUp).toBe(area === 'skyrail-heights');
         const travel = run.driver.legs.find((l) => l.legId === `travel-${area}`);
         expect(travel?.respawns).toBe(0);
         expect(travel?.seconds).toBeLessThan(PLAYTHROUGH.travelSeconds);
