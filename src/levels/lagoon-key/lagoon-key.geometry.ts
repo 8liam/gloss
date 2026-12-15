@@ -50,7 +50,7 @@ function hutAndBoardwalk(): BrushInput[] {
       decor([x - 8, H.boardwalk, BOARDWALK.maxZ - 16], [x + 8, H.boardwalk + 48, BOARDWALK.maxZ], 'wood', ['rail']),
     ),
     ...LOG_XS.map((x, i) =>
-      box([x, H.sand, LOG.minZ], [x + LOG.thickness, H.log, LOG.maxZ], 'wood', { id: `driftwood-log-${i + 1}`, tags: ['route'] }),
+      box([x, H.boardwalk, LOG.minZ], [x + LOG.thickness, H.log, LOG.maxZ], 'wood', { id: `driftwood-log-${i + 1}`, tags: ['route'] }),
     ),
   ];
 }

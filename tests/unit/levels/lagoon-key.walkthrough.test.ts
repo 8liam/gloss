@@ -155,6 +155,11 @@ describe('lagoon-key walkthrough', () => {
       expect(triggered.has(id), `trigger ${id}`).toBe(true);
     const delivered = events.flatMap((e) => (e.type === 'orb/delivered' ? [e.deliveryId] : []));
     expect(delivered).toEqual(['lk-first-orb', 'lk-ferry-north', 'lk-ferry-south']);
+    // ada-clarity-news is a talk trigger: it only counts for main-first-sync once the first orb is in.
+    const firstDelivery = events.findIndex((e) => e.type === 'orb/delivered' && e.deliveryId === 'lk-first-orb');
+    const firstDoor = events.findIndex((e) => e.type === 'trigger/entered' && e.triggerId === 'lk-lighthouse-door');
+    expect(firstDelivery).toBeGreaterThanOrEqual(0);
+    expect(firstDelivery, 'first orb delivered before the door trigger fires').toBeLessThan(firstDoor);
     const found = events.flatMap((e) => (e.type === 'collectible/found' ? [e.itemId] : []));
     expect(found.sort()).toEqual(['confident-clock', 'glass-guppy']);
     expect(events.some((e) => e.type === 'route/finished' && e.routeId === 'lk-dune-loop')).toBe(true);

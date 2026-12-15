@@ -140,7 +140,7 @@ function sounds(): EntityInput[] {
 /** Water is visual: solid sand sits under the lagoon flats; the open sea below the slab respawns. */
 function water(): EntityInput[] {
   return [
-    { type: 'water', id: 'water-sea', position: [0, -24, 0], size: [16384, 16384] },
+    { type: 'water', id: 'water-sea', position: [0, H.sea, 0], size: [16384, 16384] },
     { type: 'water', id: 'water-lagoon-flats', position: [-500, 1, -700], size: [3000, 1400] },
     { type: 'water', id: 'water-north-shallows', position: [-600, 1, -2600], size: [2400, 600] },
     { type: 'water', id: 'water-south-shallows', position: [-300, 1, 2760], size: [1800, 100] },
@@ -191,8 +191,8 @@ function triggers(): TriggerInput[] {
     reach('lk-dock-gate', [DOCK_GATE.x - DOCK_GATE.halfWidth, H.sand, DOCK_GATE.z - 40], [DOCK_GATE.x + DOCK_GATE.halfWidth, DOCK_GATE.height, DOCK_GATE.z + 40]),
     eventTrigger('lk-lighthouse-door', [LIGHTHOUSE.maxX, H.sand, -2064], [LIGHTHOUSE.maxX + 108, 160, -1936], 'talk:ada-clarity-news'),
     ...vents,
-    reach('lk-kite-dune-1', [-370, H.sand, 1200], [-130, 320, 1500]),
-    reach('lk-kite-dune-2', [180, H.sand, 1650], [420, 320, 1950]),
+    reach('lk-kite-dune-1', [-370, H.kiteFloor, 1200], [-130, 400, 1500]),
+    reach('lk-kite-dune-2', [180, H.kiteFloor, 1650], [420, 400, 1950]),
     reach('lk-kite-landing', [500, H.sand, 2100], [650, 128, 2250]),
     ...turbines,
     // Lighthouse gallery strip where the ladder tops out, 1024u up: only the ladder reaches it.
@@ -200,8 +200,8 @@ function triggers(): TriggerInput[] {
     // Sandbar across a 128u channel: only a running jump clears it.
     reach('lk-glass-guppy-sandbar', [SANDBAR.minX, H.sand, SANDBAR.minZ], [SANDBAR.maxX, 128, SANDBAR.minZ + 116]),
     ...exits,
-    // Open sea under the slab: respawn at the last checkpoint.
-    { id: 'sea', kind: 'water', min: [ISLAND.minX - 4096, -700, ISLAND.minZ - 4096], max: [ISLAND.maxX + 4096, -400, ISLAND.maxZ + 4096] },
+    // Open sea: the respawn volume starts just under the drawn surface. Nothing walkable sits below y 0.
+    { id: 'sea', kind: 'water', min: [ISLAND.minX - 4096, H.killPlane, ISLAND.minZ - 4096], max: [ISLAND.maxX + 4096, H.seaTrigger, ISLAND.maxZ + 4096] },
   ];
 }
 

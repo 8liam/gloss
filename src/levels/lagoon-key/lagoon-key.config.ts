@@ -29,8 +29,10 @@ export const LAGOON_HEIGHTS = {
   sand: 0,
   slabBottom: -64,
   boardwalk: 8,
-  /** Driftwood logs: above the 18u step, below the 56u jump. Teaches the jump. */
-  log: 24,
+  /** Driftwood log tops: 32u over the boardwalk, above the 18u step, below the 56u jump. Teaches the jump. */
+  log: 40,
+  /** Kite triggers start here: above a standing hull on a crest (48 + 72), so only a hop reaches them. */
+  kiteFloor: 130,
   /** Vent ledges: above the 56u jump, below the 74u crouch-jump. */
   ventLedge: 64,
   ventRoof: 176,
@@ -39,6 +41,9 @@ export const LAGOON_HEIGHTS = {
   turbineDeck: 1152,
   lighthouseTop: 1024,
   killPlane: -1024,
+  /** Sea surface (visual) and the top of the respawn volume just under it. */
+  sea: -24,
+  seaTrigger: -40,
 } as const;
 
 /** Dune crests: gentle standable sides, a flat top (a sharp apex wedges the hull), base buried in the slab. */
