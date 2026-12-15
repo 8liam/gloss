@@ -21,8 +21,9 @@ const side = (id: string, maxSeconds: number, then: StepInput[] = []): LegInput 
 /**
  * Chapter 3 in story order. Main: reach the atrium, hear Dash defect, repaint
  * the flat atrium (restore 60%), climb to the canopy and the radio, surf the
- * roof down. Side content runs hub to hub: pufferfish, axolotl, Dash's vine
- * climb, the sticky note, the seed vault, the dew leaf. Then the pier home.
+ * roof down. Side content runs hub to hub: the rest of the repaint, pufferfish,
+ * axolotl, Dash's vine climb, the sticky note, the seed vault, the dew leaf.
+ * Then the pier home.
  */
 export const walkthrough: WalkthroughInput = {
   area: 'greenhouse-arcology',
@@ -33,6 +34,7 @@ export const walkthrough: WalkthroughInput = {
     leg('wt-climb', 60),
     leg('wt-roof-descent', 30, { then: [{ kind: 'wait', seconds: GA_WALKTHROUGH_WAIT.talk }] }),
 
+    side('wt-repaint-edges', 40),
     side('wt-pufferfish-mika', 20, talk('npc-mika-greenhouse')),
     side('wt-pufferfish-shelf', 20),
     side('wt-axolotl-mika', 20, talk('npc-mika-tower')),

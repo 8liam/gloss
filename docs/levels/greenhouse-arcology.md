@@ -60,7 +60,7 @@ Beat by beat:
 - **Bunny-hop.** The atrium and the canopy are long flat runs between obstacles. Both are where the line holds jump.
 - **Surf.** The solar roof is a 60 degree planes brush (normal y about 0.5, inside the 50..70 comfortable band). It is the only way down from the canopy that keeps speed. Dropping straight off any other edge costs the run.
 - **Air strafe.** The dew leaf hangs off the balcony corridor east of the deck. The corridor has glass side rails, so Wren must leave the end of the corridor and curve onto the leaf in the air. The test shows a strafed approach lands and a straight-ahead jump never does.
-- **Painting.** The flat regions (x 800..2400 by z -1100..700, and the terraces A band) start grey. The repaint quest paints them in rings around the atrium. The walkthrough reaches 72 % restore there.
+- **Painting.** The flat regions start grey: the atrium (x 800..2400 by z -1100..700) and the A planters along the climb lane (x 2600..4100 by z -200..200). The planters' outer strips, under the terrace Flatteners, kept their shine. The repaint quest paints the atrium in rings and the climb paints the planters. The optional `wt-repaint-edges` leg hops the atrium's outer edge, which takes the area to 100 % for a fork run.
 
 ## Flatteners
 

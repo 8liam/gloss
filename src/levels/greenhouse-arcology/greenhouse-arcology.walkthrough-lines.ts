@@ -54,6 +54,8 @@ const VINE_END = VINE_CLIMB.points[VINE_CLIMB.points.length - 1] ?? CHECKPOINTS.
 
 /** Ring insets (from the flat region's edge) for the atrium repaint spiral, outermost first. */
 const REPAINT_RINGS = [250, 500, 750] as const;
+/** Inset of the optional edge ring: close enough to the flat region's edge to paint it, clear of the irrigation tower. */
+const REPAINT_EDGE_INSET = 150;
 const REPAINT = { x0: 700, x1: 2500, z0: -1200, z1: 800, chamfer: 250 } as const;
 
 /**
@@ -103,6 +105,8 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
   'wt-roof-descent': buildLine([RADIO_SPOT], CANOPY_RUN.slice(1), ROOF_SURF.slice(0, -2), [hint(SURF_EXIT, 'release-jump'), HUB]),
 
   // Side content, HUB to HUB.
+  // Hop the atrium's outer edge to finish the repaint (a fork run needs every area at 100%).
+  'wt-repaint-edges': buildLine([HUB, [600, F, -1600]], ring(REPAINT_EDGE_INSET), [[REPAINT.x0 + REPAINT_EDGE_INSET, F, REPAINT.z0 + REPAINT.chamfer], [600, F, -1600], HUB]),
   'wt-pufferfish-mika': buildLine(start(HUB, MIKA_SPOT, 'release-jump'), [MIKA_SPOT]),
   'wt-pufferfish-shelf': buildLine(start(MIKA_SPOT, [1700, F, -900], 'release-jump'), [
     [1700, F, -900],

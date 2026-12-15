@@ -26,10 +26,11 @@ export const level: LevelInput = {
     boundsMin: [-2100, -3100],
     boundsMax: [4700, 3700],
     initial: 'mixed',
-    // Clarity has reached the lower terraces: the atrium tiles and the A planters start flat.
+    // Clarity has reached the lower terraces: the atrium tiles and the middle of the A planters start flat.
+    // The planter strip runs along the climb lane; its outer edges, under the terrace Flatteners, kept their shine.
     flatRegions: [
       { min: [800, -1100], max: [2400, 700] },
-      { min: [2600, -400], max: [4400, 400] },
+      { min: [2600, -200], max: [4100, 200] },
     ],
   },
   killPlaneY: -512,
