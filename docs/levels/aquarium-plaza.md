@@ -89,7 +89,7 @@ Pars come from the headless autopilot, which plays each route through the real s
 | `ap-kiosk-refill` | 8.4 s | 50 s | Set by DESIGN.md. It is the area's first delivery, so the par is a soft introduction to carrying an orb. |
 | `ap-tank-ring` | 14.6 s | 19 s | About 1.3 times a clean lap. Dash's ghost is the real target. |
 | `ap-gate-clownfish` | 8.4 s | 11 s | About 1.3 times. Losing the surf costs more than the slack. |
-| `ap-gate-weather` | 9.5 s | 13 s | About 1.3 times, rounded up for the longer ladder. |
+| `ap-gate-weather` | 9.8 s | 13 s | About 1.3 times, rounded up for the longer ladder. |
 | `ap-gate-bubble` | 5.8 s | 8 s | About 1.3 times. |
 | `ap-gate-tetra` | 2.1 s | 3 s | About 1.3 times. Only a crouch-jump gets in at all. |
 
@@ -97,7 +97,9 @@ The route tests require each clean run to finish under 85% of par, so a small ph
 
 ## Walkthrough
 
-`aquarium-plaza.walkthrough.ts` plays the story in order in one continuous sim. Required legs: arrival (talk to Plain), descent through the pool, restore (an inward spiral through the flat quarter that reaches 74% restored), meet Mika, and the ferry home. Optional legs: lifeguard tower, clownfish gate, Mika's bench, tetra gate, cafe, kiosk delivery, Dash, ring climb, tank ring, diving board, bubble gate, weather tower, weather gate and back to the fountain.
+`aquarium-plaza.walkthrough.ts` plays the story in order. Required legs: arrival (talk to Plain), descent through the pool, restore (an inward spiral through the flat quarter that takes the plaza past 60% restored) and meet Mika. Optional legs: lifeguard tower, clownfish gate, Mika's bench, tetra gate, cafe, kiosk delivery, Dash, ring climb, tank ring, diving board, bubble gate, weather tower, weather gate and back to the fountain. Both sets end by the fountain, where the `exit-lagoon-key` spline starts. The playthrough driver follows it to the ferry dock to go home.
+
+The walkthrough test runs every leg through the real playthrough driver, from a save at chapter 1. It checks that each leg ends inside 90% of its time budget with no respawns, that all seven plaza quests complete, and that the walk home reaches Lagoon Key.
 
 ## Moodboard
 
