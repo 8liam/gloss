@@ -1,6 +1,6 @@
 import type { Vec3Tuple } from '../../lib/contracts';
-import { joinPieces } from './the-cloud.builders';
-import { TC_HALL, TC_LAYOUT } from './the-cloud.config';
+import { joinPieces, rampLanding } from './the-cloud.builders';
+import { TC_GAUNTLET, TC_HALL, TC_LAYOUT } from './the-cloud.config';
 import type { LinePiece } from './the-cloud.types';
 
 /**
@@ -51,7 +51,7 @@ const climb: LinePiece = {
  * The four points that ride one surf ramp, from its deck edge: the last hop
  * on the deck, onto the ramp, off its foot, and down onto the floor below.
  */
-function surf(deckEdgeX: number, deckY: number): Vec3Tuple[] {
+function surf({ deckEdgeX, deckY }: { readonly deckEdgeX: number; readonly deckY: number }): Vec3Tuple[] {
   return [
     [deckEdgeX - 100, deckY + 8, 0],
     [deckEdgeX + 100, deckY - 60, 0],
@@ -65,15 +65,20 @@ function surf(deckEdgeX: number, deckY: number): Vec3Tuple[] {
  * weave of server towers, the rack aisle threads the giant tower's doorway
  * and steps down 128u, and bridge 3 runs under the cloud arch to the hall.
  */
+const [SURF_1, SURF_2, SURF_3] = TC_GAUNTLET.ramps;
+const [TOWER_A_X, TOWER_B_X] = TC_GAUNTLET.weaveTowerX;
+const WEAVE_Z = TC_GAUNTLET.weaveLineZ;
+const BRIDGE_1_LOW_Y = SURF_2.deckY + 8;
+const AISLE_Y = rampLanding(SURF_2).y + 8;
 const gauntlet: LinePiece = {
   points: [
     LOBBY_POINT, // 0
-    ...surf(4400, 896), // 1-4 surf 1 (faces -Z) onto bridge 1
-    [7500, 296, 150], // 5 past the step, north of server tower A
-    [8100, 296, -150], // 6 south of server tower B
-    ...surf(8600, 288), // 7-10 surf 2 (faces +Z) into the rack aisle
-    [11350, -216, 0], // 11 through the giant tower's doorway, then the step down
-    ...surf(12200, -352), // 12-15 surf 3 (faces -Z) onto bridge 3, under the cloud arch
+    ...surf(SURF_1), // 1-4 surf 1 (faces -Z) onto bridge 1
+    [TOWER_A_X, BRIDGE_1_LOW_Y, WEAVE_Z], // 5 past the step, north of server tower A
+    [TOWER_B_X, BRIDGE_1_LOW_Y, -WEAVE_Z], // 6 south of server tower B
+    ...surf(SURF_2), // 7-10 surf 2 (faces +Z) into the rack aisle
+    [TC_GAUNTLET.stepX[1] - 50, AISLE_Y, 0], // 11 through the giant tower's doorway, then the step down
+    ...surf(SURF_3), // 12-15 surf 3 (faces -Z) onto bridge 3, under the cloud arch
     GAUNTLET_FINISH, // 16 finish gate
   ],
   hints: [],

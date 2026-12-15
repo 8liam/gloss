@@ -7,7 +7,9 @@ import {
   TC_FLAT_STRIP_HALF_WIDTH,
   TC_FLAT_STRIP_PIECE,
   TC_FLATTENERS,
+  TC_GAUNTLET,
   TC_GIANT_TOWER,
+  TC_HALL,
   TC_SOUND_RADIUS,
   TC_WEAVE_TOWER,
 } from './the-cloud.config';
@@ -25,8 +27,9 @@ import type { BrushInput, EntityInput, FlatRegion, Section, SplineInput, SurfRam
  *   bridge 1 low  y 288  x 7200..8600: weave north of tower A, south of tower B
  *   -> surf 2 (faces +Z)
  *   rack aisle    y -224 x 9500..11400: the giant server tower stands across it.
- *                 Its 64u doorway is the straight shortcut; the open south
- *                 lane is safe but jogs. Step down 128u past it.
+ *                 Its 64u doorway is the straight shortcut; the side bay,
+ *                 a balcony round its south side, is safe but doglegs.
+ *                 Step down 128u past it.
  *   aisle low     y -352 x 11400..12200
  *   -> surf 3 (faces -Z)
  *   bridge 3      y -864 x 13100..14400, under the cloud arch -> the original servers
@@ -39,11 +42,8 @@ import type { BrushInput, EntityInput, FlatRegion, Section, SplineInput, SurfRam
 const W = TC_BRIDGE_HALF_WIDTH;
 const STRIP = TC_FLAT_STRIP_HALF_WIDTH;
 
-const ramps: SurfRampSpec[] = [
-  { id: 'surf-1', deckEdgeX: 4400, deckY: 896, side: 1 },
-  { id: 'surf-2', deckEdgeX: 8600, deckY: 288, side: -1 },
-  { id: 'surf-3', deckEdgeX: 12200, deckY: -352, side: 1 },
-];
+const ramps: SurfRampSpec[] = [...TC_GAUNTLET.ramps];
+const [STEP_1_X, STEP_2_X] = TC_GAUNTLET.stepX;
 
 /** A stretch of floor on the line. */
 interface Floor {
@@ -59,15 +59,16 @@ function landingFloor(ramp: SurfRampSpec, id: string, endX: number, material: Ma
   return { id, x: [landing.x, endX], y: landing.y, material };
 }
 
-const [surf1, surf2, surf3] = ramps;
+const [surf1, surf2, surf3] = TC_GAUNTLET.ramps;
 const LANDINGS: Floor[] = [
-  ...(surf1 ? [landingFloor(surf1, 'bridge-1', 7200, 'glass')] : []),
-  ...(surf2 ? [landingFloor(surf2, 'rack-aisle', 11400, 'metal')] : []),
-  ...(surf3 ? [landingFloor(surf3, 'bridge-3', 14400, 'glass')] : []),
+  landingFloor(surf1, 'bridge-1', STEP_1_X, 'glass'),
+  landingFloor(surf2, 'rack-aisle', STEP_2_X, 'metal'),
+  landingFloor(surf3, 'bridge-3', TC_HALL.x0, 'glass'),
 ];
+/** Each step down is the deck the next ramp hangs off. */
 const STEPS: Floor[] = [
-  { id: 'bridge-1-low', x: [7200, 8600], y: 288, material: 'glass' },
-  { id: 'rack-aisle-low', x: [11400, 12200], y: -352, material: 'metal' },
+  { id: 'bridge-1-low', x: [STEP_1_X, surf2.deckEdgeX], y: surf2.deckY, material: 'glass' },
+  { id: 'rack-aisle-low', x: [STEP_2_X, surf3.deckEdgeX], y: surf3.deckY, material: 'metal' },
 ];
 const FLOORS = [...LANDINGS, ...STEPS];
 
@@ -99,9 +100,9 @@ function flankers(floor: Floor, index: number, endX: number): { entities: Entity
 }
 
 /** A crosser sweeping across a landing floor where a half-speed surf exit lands. */
-function crosser(floor: Floor, index: number): { entities: EntityInput[]; splines: SplineInput[] } {
+function crosser(floor: Floor): { entities: EntityInput[]; splines: SplineInput[] } {
   const c = TC_FLATTENERS.crosser;
-  const x = floor.x[0] + (c.landingInset[index] ?? c.landingInset[0]);
+  const x = floor.x[0] + c.landingInset;
   const id = `fl-${floor.id}-crosser`;
   const a: Vec3Tuple = [x, floor.y + c.height, -c.sweepHalfWidth];
   const b: Vec3Tuple = [x, floor.y + c.height, c.sweepHalfWidth];
@@ -112,7 +113,7 @@ function crosser(floor: Floor, index: number): { entities: EntityInput[]; spline
 }
 
 /** Each landing floor's flankers patrol on to the end of the step below it; its crosser sweeps the slow landing. */
-const patrols = LANDINGS.flatMap((floor, i) => [flankers(floor, i, STEPS[i]?.x[1] ?? floor.x[1]), crosser(floor, i)]);
+const patrols = LANDINGS.flatMap((floor, i) => [flankers(floor, i, STEPS[i]?.x[1] ?? floor.x[1]), crosser(floor)]);
 
 /** A server tower standing on the line: a solid rack body with screens on both long faces. */
 function weaveTower(id: string, x: number, floorY: number): BrushInput[] {
@@ -126,22 +127,24 @@ function weaveTower(id: string, x: number, floorY: number): BrushInput[] {
 }
 
 /**
- * The giant server tower across the rack aisle, x 10800..11200. A doorway
- * through its middle (the shortcut), a solid mass north of it, a thin jamb
- * south of it, then the open south lane.
+ * The giant server tower across the rack aisle. Solid from rack to rack
+ * except the doorway through its middle (the shortcut), with the side bay,
+ * a glass balcony, opening off the aisle's south side round it.
  */
 function giantTower(floorY: number): BrushInput[] {
-  const { doorHalfWidth: d, doorHeight, laneEdgeZ, topY } = TC_GIANT_TOWER;
-  const x: [number, number] = [10800, 11200];
+  const { x, doorHalfWidth: d, doorHeight, topY, bay } = TC_GIANT_TOWER;
   return [
     box([x[0], floorY, d], [x[1], topY, W], 'metal', { id: 'giant-tower', tags: ['landmark'] }),
-    box([x[0], floorY, laneEdgeZ], [x[1], floorY + doorHeight, -d], 'metal', { id: 'giant-tower-jamb', tags: ['landmark'] }),
-    box([x[0], floorY + doorHeight, laneEdgeZ], [x[1], topY, d], 'metal', { id: 'giant-tower-lintel', tags: ['landmark'] }),
+    box([x[0], floorY, -W], [x[1], topY, -d], 'metal', { id: 'giant-tower-south', tags: ['landmark'] }),
+    box([x[0], floorY + doorHeight, -d], [x[1], topY, d], 'metal', { id: 'giant-tower-lintel', tags: ['landmark'] }),
     // Screens up the west face, the doorway lit in a frame of light.
-    box([x[0] - 2, floorY + doorHeight + 40, laneEdgeZ + 16], [x[0], topY - 200, W - 16], 'screen', { solid: false, tags: ['landmark'] }),
+    box([x[0] - 2, floorY + doorHeight + 40, -W + 16], [x[0], topY - 200, W - 16], 'screen', { solid: false, tags: ['landmark'] }),
     box([x[0] - 2, floorY, -d - 8], [x[0], floorY + doorHeight + 8, -d], 'screen', { solid: false }),
     box([x[0] - 2, floorY, d], [x[0], floorY + doorHeight + 8, d + 8], 'screen', { solid: false }),
-    box([x[0] - 24, topY, laneEdgeZ - 24], [x[1] + 24, topY + 48, W + 24], 'chrome', { solid: false, tags: ['landmark'] }),
+    box([x[0] - 24, topY, -W - 24], [x[1] + 24, topY + 48, W + 24], 'chrome', { solid: false, tags: ['landmark'] }),
+    // The side bay: a glass balcony outside the racks, with a rail on its outer edge.
+    slab(bay.x, [bay.outerZ, -W], floorY, 'glass', { id: 'giant-tower-bay', tags: ['route'] }),
+    box([bay.x[0], floorY, bay.outerZ], [bay.x[1], floorY + 48, bay.outerZ + 8], 'glass', { solid: false }),
   ];
 }
 
@@ -188,10 +191,10 @@ export const gauntlet: Section = {
   brushes: [
     ...ramps.map((r) => surfRamp(r)),
     ...FLOORS.map((f) => slab(f.x, [-W, W], f.y, f.material, { id: f.id, tags: ['route'] })),
-    ...(bridge1Low ? [...weaveTower('weave-tower-a', 7500, bridge1Low.y), ...weaveTower('weave-tower-b', 8100, bridge1Low.y)] : []),
+    ...(bridge1Low ? TC_GAUNTLET.weaveTowerX.flatMap((x, i) => weaveTower(`weave-tower-${i === 0 ? 'a' : 'b'}`, x, bridge1Low.y)) : []),
     // Rack aisle walls: racks either side of the aisle and its step, screens facing in.
-    ...(aisle ? rackRow('aisle-rack-n', [aisle.x[0] + 200, 10700], [W + 16, W + 96], aisle.y, 224) : []),
-    ...(aisle ? rackRow('aisle-rack-s', [aisle.x[0] + 200, 10700], [-W - 96, -W - 16], aisle.y, 224) : []),
+    ...(aisle ? rackRow('aisle-rack-n', [aisle.x[0] + 200, TC_GIANT_TOWER.x[0] - 100], [W + 16, W + 96], aisle.y, 224) : []),
+    ...(aisle ? rackRow('aisle-rack-s', [aisle.x[0] + 200, TC_GIANT_TOWER.bay.x[0]], [-W - 96, -W - 16], aisle.y, 224) : []),
     ...(aisleLow ? rackRow('aisle-low-rack-n', [aisleLow.x[0] + 100, aisleLow.x[1] - 100], [W + 16, W + 96], aisleLow.y, 224) : []),
     ...(aisleLow ? rackRow('aisle-low-rack-s', [aisleLow.x[0] + 100, aisleLow.x[1] - 100], [-W - 96, -W - 16], aisleLow.y, 224) : []),
     ...(aisle ? giantTower(aisle.y) : []),

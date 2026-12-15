@@ -38,10 +38,30 @@ export const TC_LAYOUT = {
   packetLaneZ: -1100,
 } as const;
 
-/** The original servers' hall: where it starts along the run, and its floor. */
+/**
+ * The gauntlet's layout. Each surf ramp hangs off a deck edge and lands on a
+ * floor TC_SURF.landingOffset past and below it. Bridge 1 and the rack aisle
+ * each step down once, onto the deck the next ramp hangs off.
+ */
+export const TC_GAUNTLET = {
+  ramps: [
+    { id: 'surf-1', deckEdgeX: 4400, deckY: TC_LAYOUT.lobbyY, side: 1 },
+    { id: 'surf-2', deckEdgeX: 8600, deckY: 288, side: -1 },
+    { id: 'surf-3', deckEdgeX: 12200, deckY: -352, side: 1 },
+  ],
+  /** X of the step down on bridge 1 and in the rack aisle. Each lower part is the next ramp's deck. */
+  stepX: [7200, 11400],
+  /** Weave towers on bridge 1's lower part, and how far either side of them the fast line passes. */
+  weaveTowerX: [7500, 8100],
+  weaveLineZ: 150,
+} as const;
+
+const LAST_RAMP = TC_GAUNTLET.ramps[2];
+
+/** The original servers' hall: it starts where bridge 3 ends, on bridge 3's level. */
 export const TC_HALL = {
   x0: 14400,
-  floorY: -864,
+  floorY: LAST_RAMP.deckY + TC_SURF.landingOffset[1],
 } as const;
 
 /** Server rack bodies in a rack row: length along the row, and the gap between racks. */
@@ -71,11 +91,12 @@ export const TC_PACKETS = {
   halfWidth: 192,
   /**
    * The gate gap to the island, and how far the island sits below the last
-   * packet. The fall takes about 1.57 s, so a 400 u/s hop from the very edge
-   * lands about 630u out (short), and a 700 u/s bhop clears it from anywhere
-   * on the last packet (about 1100u).
+   * packet. The fall takes about 1.57 s. A 400 u/s hop from the lip,
+   * air-strafing all the way down, reaches about 690u before it drops below
+   * the island top (short); a bhop leaving near 770 u/s jumps about 1130u,
+   * enough to clear from anywhere on the last packet.
    */
-  gateGap: 720,
+  gateGap: 800,
   gateDrop: 512,
 } as const;
 
@@ -88,14 +109,14 @@ export const TC_FLATTENERS = {
   /** Chasers trailing up a side lane of each floor from behind the ramp: the stand-in for a moving flatten front. */
   front: { speed: 560, aggroRadius: 460, sideOffset: 400, height: 56, behind: 300, endInset: 400 },
   /**
-   * Crossers sweep across each landing floor just where a half-speed surf
-   * exit comes down (about 400 u/s lands this far past the floor's start).
-   * A full-speed exit is still well above them there and lands past their
-   * reach, so only a slow or bad landing gets hunted. Aggro stays under the
-   * full-speed flight height over them; hunt speed sits between a half-speed
-   * run and a full-speed one.
+   * Crossers sweep across each landing floor just ahead of where a
+   * half-speed surf exit comes down (about 400 u/s lands 550u past the
+   * floor's start). A full-speed exit is still in the air over them and
+   * lands past them, so only a slow or bad landing runs into one. They hunt
+   * slower than 400 u/s, so a run that keeps moving shakes one off after a
+   * single strike.
    */
-  crosser: { speed: 360, aggroRadius: 200, sweepHalfWidth: 160, height: 40, landingInset: [650, 650, 650] },
+  crosser: { speed: 360, aggroRadius: 200, sweepHalfWidth: 160, height: 40, landingInset: 650 },
   /**
    * The last bridge leads into the council room, where you stand still on
    * purpose. Its flankers patrol only the bridge's first stretch with a short
@@ -109,12 +130,20 @@ export const TC_FLATTENERS = {
 export const TC_WEAVE_TOWER = { halfX: 60, halfZ: 48, height: 700 } as const;
 
 /**
- * The giant server tower astride the rack aisle. Its doorway is the shortcut:
- * dead straight but only this wide and tall, so a drifting line scrapes the
- * jambs and bleeds speed. The open lane round its south side is safe but
- * makes you jog. Its top is the tallest thing in the Cloud.
+ * The giant server tower across the rack aisle, the tallest thing in the
+ * Cloud. Its doorway is the shortcut: dead straight on the line, but only
+ * this wide and tall, so an entry off the line slams into the tower's face.
+ * The side bay round its south side, a glass balcony outside the racks, is
+ * the safe way, but it doglegs out and back.
  */
-export const TC_GIANT_TOWER = { doorHalfWidth: 32, doorHeight: 160, laneEdgeZ: -96, topY: 2400 } as const;
+export const TC_GIANT_TOWER = {
+  x: [10800, 11200],
+  doorHalfWidth: 32,
+  doorHeight: 160,
+  topY: 2400,
+  /** Side bay: where it opens off the aisle and rejoins it, and its outer edge. */
+  bay: { x: [10600, 11400], outerZ: -440 },
+} as const;
 
 /** Wayfinding bubbles float this far above the line. */
 export const TC_BUBBLE_HEIGHT = 96;

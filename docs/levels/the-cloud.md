@@ -18,12 +18,12 @@ x:  -2000       -200 1400 1900 2300      4400    5300      7200      8600    950
      |            |y64 |y128| o |  e    fl   |  | y384  fN  |   fN     |  |  fN  [racks] | TOWER |   | -352 |  |  fN        arch   |     [lift] SRV|
      | S > > > > >|> > |> > | w | > > > > > >|\ |  >   x  > v  > A      |\ | >  x  > > > >[door ]> > v > > >|\ | >  x  > > (  ) > F P   > A    SRV|
      |            |    |    | e |            |  |       fS  |      B > |  |  fS  [racks] |=======|   |      |  |  fS        arch   |        P   SRV|
-     |                           K < < <                                         (======= is the open south lane round the giant tower)
-     |  W island y128  <== 720u gap ==  packets y864..640, stepping west from the lobby's south side
+     |                           K < < <                                         (======= is the side bay, a balcony round the giant tower)
+     |  W island y128  <== 800u gap ==  packets y864..640, stepping west from the lobby's south side
 ```
 
 - `S` spawn and `tc-gauntlet` start gate. `T` tower with the ladder on its west face. `K` packet-stream start gate and `cp-packets`.
-- `s1`, `s2`, `s3` the surf ramps. `v` a step down (96u on bridge 1, 128u in the aisle). `A`, `B` the weave towers. `[door]` the giant tower's doorway; `=====` its south lane.
+- `s1`, `s2`, `s3` the surf ramps. `v` a step down (96u on bridge 1, 128u in the aisle). `A`, `B` the weave towers. `[door]` the giant tower's doorway; `=======` the side bay round its south side.
 - `W` the `cloud-interior` wallpaper on the photo island. `F` gauntlet finish gate. `P` at the hall door: `tc-server-hall` (Pip's confession). `A` and `P` in the hall: `npc-council-ada` and `npc-council-plain`. `e` `npc-echo`. `SRV` the original servers.
 - `fN`, `fS`: flanking Flatteners. `x`: crossers. `fl`: the lobby sentry. Front chasers run up the north lane of bridge 1 and the south lane of the aisle.
 
@@ -38,7 +38,7 @@ x:  -2000       -200 1400 1900 2300      4400    5300      7200      8600    950
 5. Surf 1, a 60-degree glass ramp facing south, 512u of drop. The exit is ballistic: you fly over the crosser and land about 780u along bridge 1 at about 630 u/s.
 6. Bridge 1 steps down 96u onto its lower half, where two server towers stand on the centre line. The line goes north of tower A and south of tower B, then straightens for surf 2. Cutting tight saves a few frames; clipping a tower corner kills the run's speed.
 7. Surf 2 faces north. You land in the rack aisle at about 830 u/s, racks on both sides with their screens facing in.
-8. The giant server tower stands across the aisle, the tallest thing in the Cloud. Its doorway is 64u wide and 160u tall, dead straight on the line: the shortcut. With a 32u hull there is 16u of slack each side, so an air-strafe drift scrapes a jamb and bleeds speed. The open lane round the south side is safe but makes you jog 250u out and back. The fast line takes the doorway. Past the tower the aisle steps down 128u.
+8. The giant server tower stands across the aisle from rack to rack, the tallest thing in the Cloud. Its doorway is 64u wide and 160u tall, dead straight on the line: the shortcut. With a 32u hull there is 16u of slack each side. Come at it off the line and you hit the tower's face instead: an autopilot entry 40u off centre slams it, stalls, and the aisle's front chaser lands two strikes, a respawn and 8.1 s lost. The side bay, a glass balcony round the tower's south side outside the racks, is the safe way, but it doglegs 350u out and back: 0.7 s slower for the autopilot. The fast line takes the doorway. Past the tower the aisle steps down 128u.
 9. Surf 3 faces south again. You fly under the cloud arch onto bridge 3 at about 900 u/s, with the original servers glowing straight ahead, and cross the finish gate 100u short of the hall. Past it the walkthrough lets go of jump and slides into the hall through the confession trigger.
 
 Autopilot result: 33.3 s against par 150 s, top speed 929 u/s, no respawns, no Flattener touches at any of seven start phases, 100% of the flattened floors repainted. The flattened strip down each floor is 240u wide and cut into 200u pieces that follow the line through the weave, so one fast pass clears it all and the Fork ending stays in reach. The strip on bridge 3 stops at the finish gate.
@@ -55,11 +55,11 @@ Autopilot result: 33.3 s against par 150 s, top speed 929 u/s, no respawns, no F
 
 ### Packet stream (bhop gate, `tc-cloud-interior-packets`, par 25 s)
 
-From the lobby's south side, eight floating data packets step down 32u each toward the west. Their seams are 24u, narrower than the 32u hull, so a hop can never fall through one. The last packet ends at a 720u gap with a 512u drop to the holiday-photo island. The fall takes about 1.57 s.
+From the lobby's south side, eight floating data packets step down 32u each toward the west. Their seams are 24u, narrower than the 32u hull, so a hop can never fall through one. The last packet ends at an 800u gap with a 512u drop to the holiday-photo island. The fall takes about 1.57 s.
 
 - On foot: the best running jump, from the very edge with air-strafing all the way down, lands about 495u out and falls into the stream's kill trigger. A test runs exactly this and asserts it fails.
-- Mid speed: a run that hops and strafes but never passes 400 u/s lands about 630u out even from the edge, short of the island. A test caps the autopilot at 400 u/s and asserts it respawns at `cp-packets`.
-- Bhop: a chain leaves the stream near 770 u/s. Measured by a test: the autopilot takes off 24u from the edge and lands 1155u past it, a 1132u jump. That is more than the gap plus the packet's 256u length, so a bhop clears from anywhere on the last packet. The test asserts both.
+- Mid speed: a test stands Wren on the lip of the last packet running west at 400 u/s, hops, and lets the autopilot air-strafe all the way down. Measured: 691u out by the time the feet drop below the island top, 109u short. It respawns at `cp-packets`. The test asserts at least 64u to spare.
+- Bhop: a chain leaves the stream near 770 u/s. Measured by a test: the autopilot leaves from the lip and lands 1155u past it, a 1132u jump. That is more than the gap plus the packet's 256u length, so a bhop clears from anywhere on the last packet. The test asserts both.
 
 The wallpaper floats just past the finish gate. The island sits 128u above the shelf, so the way back is a drop, never a climb. Autopilot: 9.25 s against par 25 s.
 

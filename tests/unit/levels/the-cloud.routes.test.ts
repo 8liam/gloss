@@ -39,6 +39,12 @@ function run(routeId: string, checkpointId?: string, levelData: Level = parsed()
 const TICK_HZ = 64;
 /** A mid-speed player: hops and strafes like the autopilot, but never above this horizontal speed. */
 const MID_SPEED = 400;
+/** The lip hop starts this far back from the packet edge. */
+const LIP_INSET = 20;
+/** Long enough for the whole fall from the last packet into the kill trigger. */
+const HOP_SECONDS = 4;
+/** A 400 u/s lip hop must miss the island by at least this much. */
+const LIP_HOP_MARGIN = 64;
 
 /**
  * The autopilot on a route, with horizontal speed clamped to `cap` after every
@@ -150,11 +156,24 @@ describe('the-cloud: tc-cloud-interior-packets (bhop gate)', () => {
     expect(result.maxSpeed).toBeLessThan(450);
   });
 
-  it('cannot be finished at mid speed: a 400 u/s hop off the last packet falls short of the island', () => {
-    const { result, events } = runCapped(TC_ROUTES.packets, MID_SPEED, TC_PARS.packets, 'cp-packets');
-    expect(result.finished).toBe(false);
-    expect(result.maxSpeed).toBeLessThanOrEqual(MID_SPEED + 1);
-    expect(ofType(events, 'player/respawned')[0]?.checkpointId).toBe('cp-packets');
+  it('cannot be finished at mid speed: a 400 u/s hop off the lip of the last packet falls short, strafing all the way down', () => {
+    const s = sim(parsed(), 'cp-packets');
+    const islandY = PACKET_EDGE_Y - TC_PACKETS.gateDrop;
+    // Standing on the last packet's lip, already running west at 400 u/s.
+    s.sim.step({ ...EMPTY_INPUT_FRAME, yaw: s.sim.player.yaw });
+    Object.assign(s.sim.player.origin, { x: PACKET_EDGE_X + LIP_INSET, y: PACKET_EDGE_Y, z: PACKETS_START[2] });
+    Object.assign(s.sim.player.velocity, { x: -MID_SPEED, y: 0, z: 0 });
+    const pilot = createAutopilot(s.sim, TC_ROUTES.packets);
+    pilot.resync([s.sim.player.origin.x, s.sim.player.origin.y, s.sim.player.origin.z]);
+    let reach = 0;
+    for (let t = 0; t < HOP_SECONDS * TICK_HZ && ofType(s.events, 'player/respawned').length === 0; t++) {
+      s.sim.step(pilot.next({ snapshot: s.sim.snapshot(), surfNormal: s.sim.surfNormal(), ladderFacing: s.sim.ladderFacing(), ladderTop: s.sim.ladderTop() }));
+      if (s.sim.player.origin.y >= islandY) reach = Math.max(reach, PACKET_EDGE_X - s.sim.player.origin.x);
+    }
+    expect(ofType(s.events, 'player/jumped').length).toBeGreaterThan(0);
+    expect(ofType(s.events, 'player/respawned')[0]?.checkpointId).toBe('cp-packets');
+    // Measured: about 690u by the time the feet drop below the island top, against an 800u gap.
+    expect(reach).toBeLessThan(TC_PACKETS.gateGap - LIP_HOP_MARGIN);
   });
 
   it('a bhop off the last packet clears the gap from anywhere on that packet', () => {
