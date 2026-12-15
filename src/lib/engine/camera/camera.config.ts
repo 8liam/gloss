@@ -17,6 +17,8 @@ export const CAMERA_CONFIG = {
     maxDip: 0.18,
     stiffness: 70,
     damping: 11,
+    /** Fraction of maxDip * stiffness applied as downward velocity on landing. */
+    kick: 0.15,
   },
   /** Speed factor (0..1) used by chromatic aberration and speed lines. */
   speedFactor: { minSpeed: 420, maxSpeed: 1400, response: 5 },

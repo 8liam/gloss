@@ -1,6 +1,6 @@
 import { MathUtils, type PerspectiveCamera } from 'three/webgpu';
 import { toMetres, type PlayerSnapshot } from '../../contracts';
-import type { CameraPose } from '../engine.types';
+import type { CameraPose, ViewAngles } from '../engine.types';
 import { CAMERA_CONFIG as C } from './camera.config';
 
 /** Library view angles in degrees to three's camera: rotation (pitch, yaw, 0) in YXZ order. */
@@ -14,6 +14,8 @@ const smooth = (current: number, target: number, rate: number, dt: number): numb
 /**
  * First-person camera from the PlayerSnapshot, interpolated by alpha.
  * Adds speed FOV kick and a sprung landing dip; both off when motion effects are.
+ * Look angles come from `view` when given (latest local input, render rate),
+ * otherwise from the snapshot (tick rate).
  */
 export class CameraRig {
   private fovKick = 0;
@@ -31,11 +33,12 @@ export class CameraRig {
   onLanded(fallSpeed: number, motionEffects: boolean): void {
     if (!motionEffects) return;
     const strength = MathUtils.clamp(Math.abs(fallSpeed) / C.landing.fullFallSpeed, 0, 1);
-    this.dipVelocity -= strength * C.landing.maxDip * C.landing.stiffness * 0.15;
+    this.dipVelocity -= strength * C.landing.maxDip * C.landing.stiffness * C.landing.kick;
   }
 
-  update(player: PlayerSnapshot, alpha: number, dt: number, baseFov: number, motionEffects: boolean): void {
-    const lerp = (i: 0 | 1 | 2): number => MathUtils.lerp(player.prevPosition[i], player.position[i], alpha);
+  update(player: PlayerSnapshot, alpha: number, dt: number, baseFov: number, motionEffects: boolean, view: ViewAngles | null = null): void {
+    const prev = player.prevPosition;
+    const curr = player.position;
     const eye = MathUtils.lerp(player.prevEyeHeight, player.eyeHeight, alpha);
 
     // Spring the landing dip back to rest.
@@ -48,8 +51,12 @@ export class CameraRig {
       this.dipVelocity = 0;
     }
 
-    this.camera.position.set(toMetres(lerp(0)), toMetres(lerp(1) + eye) + punch, toMetres(lerp(2)));
-    applyViewAngles(this.camera, player.yaw, player.pitch);
+    this.camera.position.set(
+      toMetres(MathUtils.lerp(prev[0], curr[0], alpha)),
+      toMetres(MathUtils.lerp(prev[1], curr[1], alpha) + eye) + punch,
+      toMetres(MathUtils.lerp(prev[2], curr[2], alpha)),
+    );
+    applyViewAngles(this.camera, view?.yaw ?? player.yaw, view?.pitch ?? player.pitch);
 
     const kickT = MathUtils.smoothstep(player.speed, C.fovKick.minSpeed, C.fovKick.maxSpeed);
     this.fovKick = smooth(this.fovKick, motionEffects ? kickT * C.fovKick.maxDegrees : 0, C.fovKick.response, dt);

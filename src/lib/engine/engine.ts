@@ -4,7 +4,7 @@ import { CameraRig } from './camera/camera-rig';
 import { CAMERA_CONFIG } from './camera/camera.config';
 import { createSpeedLines, type SpeedLines } from './camera/speed-lines';
 import { ENGINE_CONFIG } from './engine.config';
-import type { CameraPose, Engine, EngineOptions } from './engine.types';
+import type { CameraPose, Engine, EngineOptions, ViewAngles } from './engine.types';
 import { GlossFieldTexture } from './gloss-field/gloss-field-texture';
 import { createMaterialFactory } from './materials/material-factory';
 import type { GlossBlend } from './materials/materials.types';
@@ -53,6 +53,7 @@ export async function createEngine(
   let visuals: LevelVisuals | null = null;
   let water: WaterSystem | null = null;
   let override: CameraPose | null = null;
+  let localView: ViewAngles | null = null;
   let lastFrame = performance.now();
 
   const buildWater = (): void => {
@@ -103,7 +104,7 @@ export async function createEngine(
       gloss.upload(snapshot.glossField);
       const fov = settings.graphics.fov;
       if (override) rig.applyPose(override, fov);
-      else rig.update(snapshot.player, alpha, dt, fov, quality.motionEffects);
+      else rig.update(snapshot.player, alpha, dt, fov, quality.motionEffects, localView);
       camera.updateMatrixWorld();
       sky.update(camera.position);
       visuals?.update(snapshot, alpha, camera.position, quality.lodDistance);
@@ -119,11 +120,13 @@ export async function createEngine(
       settings = next;
       const q = resolveQuality(next);
       const rebuild = needsRebuild(quality, q);
+      const prev = quality;
       quality = q;
       renderer.shadowMap.enabled = q.shadows;
       post.setQuality(q);
       if (rebuild) {
-        factory.setQuality(q);
+        // Materials only read glassMode and caustics; recompiling them is the expensive part.
+        if (prev.glassMode !== q.glassMode || prev.caustics !== q.caustics) factory.setQuality(q);
         sky.setQuality(q);
         buildWater();
         speedLines.dispose();
@@ -145,6 +148,10 @@ export async function createEngine(
 
     setCameraOverride(pose) {
       override = pose;
+    },
+
+    setLocalView(view) {
+      localView = view;
     },
 
     setGlossBlend(blend) {

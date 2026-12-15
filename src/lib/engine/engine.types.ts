@@ -8,6 +8,12 @@ export interface CameraPose {
   readonly pitch: number;
 }
 
+/** Look angles in degrees, library convention. */
+export interface ViewAngles {
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
 export interface Engine {
   readonly backend: RendererBackend;
   loadLevel(level: Level): void;
@@ -17,6 +23,12 @@ export interface Engine {
   onEvent(event: GameEvent): void;
   /** Debug only: overrides the snapshot camera with a free pose (fly camera, bench path). Null restores. */
   setCameraOverride(pose: CameraPose | null): void;
+  /**
+   * Latest local input look angles, sampled every rendered frame. The camera uses them
+   * instead of the snapshot's tick-rate yaw/pitch so mouse look is not quantised to 64 Hz.
+   * Position still interpolates by alpha. Null falls back to the snapshot.
+   */
+  setLocalView(view: ViewAngles | null): void;
   dispose(): void;
 }
 
