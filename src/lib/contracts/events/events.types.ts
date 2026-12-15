@@ -1,4 +1,4 @@
-import type { AreaId, CharacterId, EndingId } from '../ids/ids.config';
+import type { AreaId, CharacterId, CollectibleKind, EndingId } from '../ids/ids.config';
 import type { Vec3Tuple } from '../level/level.types';
 
 /**
@@ -18,11 +18,14 @@ export type GameEvent =
   | { type: 'checkpoint/reached'; checkpointId: string }
   | { type: 'trigger/entered'; triggerId: string; event?: string }
   | { type: 'interact'; entityId: string; event: string }
+  | { type: 'flattener/hunting'; flattenerId: string }
+  | { type: 'flattener/lost'; flattenerId: string }
   | { type: 'flattener/touched'; flattenerId: string; strike: 1 | 2 }
   | { type: 'orb/picked-up'; deliveryId: string }
   | { type: 'orb/delivered'; deliveryId: string; seconds: number }
-  | { type: 'route/finished'; routeId: string; seconds: number }
-  | { type: 'collectible/found'; kind: 'fish' | 'gadget' | 'wallpaper'; itemId: string }
+  | { type: 'route/started'; routeId: string; ghost: boolean }
+  | { type: 'route/finished'; routeId: string; seconds: number; beatGhost: boolean | null }
+  | { type: 'collectible/found'; kind: CollectibleKind; itemId: string }
   | { type: 'dialogue/line'; speaker: CharacterId; text: string }
   | { type: 'dialogue/ended'; dialogueId: string }
   | { type: 'quest/started'; questId: string }
@@ -30,7 +33,9 @@ export type GameEvent =
   | { type: 'quest/completed'; questId: string }
   | { type: 'choice/made'; choiceId: string; option: string }
   | { type: 'ending/reached'; ending: EndingId }
-  | { type: 'sound/play'; soundId: string; position?: Vec3Tuple };
+  | { type: 'sound/play'; soundId: string; position?: Vec3Tuple }
+  | { type: 'game/paused'; paused: boolean }
+  | { type: 'settings/changed' };
 
 export type GameEventType = GameEvent['type'];
 export type GameEventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;

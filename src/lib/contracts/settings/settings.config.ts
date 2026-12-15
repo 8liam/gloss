@@ -7,9 +7,19 @@ export const COLOURBLIND_MODES = ['off', 'deuteranopia', 'protanopia', 'tritanop
 
 export const FOV_MIN = 70;
 export const FOV_MAX = 120;
-export const FOV_DEFAULT = 95;
 export const RENDER_SCALE_MIN = 0.5;
 export const RENDER_SCALE_MAX = 2;
 export const SENSITIVITY_MIN = 0.1;
 export const SENSITIVITY_MAX = 10;
-export const SENSITIVITY_DEFAULT = 1.5;
+
+export const SETTINGS_DEFAULTS = {
+  graphics: {
+    preset: 'high',
+    renderScale: 1,
+    fov: 95,
+    antialias: 'smaa',
+    lensFlare: 1,
+  },
+  input: { sensitivity: 1.5 },
+  audio: { master: 0.8, music: 0.7, sfx: 0.8, ui: 0.7, ambience: 0.7 },
+} as const;

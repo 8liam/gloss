@@ -44,3 +44,9 @@ export type MaterialId = (typeof MATERIAL_IDS)[number];
 
 export const SKY_PRESET_IDS = ['noon-bay', 'golden-hour', 'greenhouse-mist', 'media-dusk', 'cloud-interior'] as const;
 export type SkyPresetId = (typeof SKY_PRESET_IDS)[number];
+
+export const COLLECTIBLE_KINDS = ['fish', 'gadget', 'wallpaper'] as const;
+export type CollectibleKind = (typeof COLLECTIBLE_KINDS)[number];
+
+/** Every id in data files is kebab-case. */
+export const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AREA_IDS, CHARACTER_IDS, MATERIAL_IDS, SKY_PRESET_IDS } from '../ids/ids.config';
+import { IdSchema } from '../ids/ids.schema';
 import {
   GLOSS_FIELD_MAX_RESOLUTION,
   GLOSS_FIELD_MIN_RESOLUTION,
@@ -15,10 +16,10 @@ import {
  * module exports a plain object that parses with LevelSchema.
  */
 
-const finite = z.number().finite();
+const finite = z.number();
 export const Vec3Schema = z.tuple([finite, finite, finite]);
 export const Vec2Schema = z.tuple([finite, finite]);
-const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'kebab-case id');
+const id = IdSchema;
 
 const MaterialIdSchema = z.enum(MATERIAL_IDS);
 
@@ -69,7 +70,7 @@ const entityCommon = { id, position: Vec3Schema };
 export const EntitySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('spawn'), ...entityCommon, yaw: finite }),
   z.object({ type: z.literal('checkpoint'), ...entityCommon, yaw: finite, radius: finite.positive() }),
-  z.object({ type: z.literal('orb-pickup'), ...entityCommon, deliveryId: id }),
+  z.object({ type: z.literal('orb-pickup'), ...entityCommon, deliveryId: id, radius: finite.positive() }),
   z.object({ type: z.literal('orb-dropoff'), ...entityCommon, deliveryId: id, radius: finite.positive() }),
   z.object({
     type: z.literal('npc'),
@@ -150,7 +151,7 @@ export const GlossFieldSchema = z.object({
   flatRegions: z.array(z.object({ min: Vec2Schema, max: Vec2Schema })).default([]),
 });
 
-export const LevelSchema = z.object({
+const LevelObjectSchema = z.object({
   formatVersion: z.literal(LEVEL_FORMAT_VERSION),
   id: z.enum(AREA_IDS),
   name: z.string().min(1),
@@ -164,4 +165,65 @@ export const LevelSchema = z.object({
   glossField: GlossFieldSchema,
   /** Y below which the player respawns at the last checkpoint. */
   killPlaneY: finite,
+});
+
+type Vec3 = readonly [number, number, number];
+const inverted = (min: Vec3, max: Vec3): boolean => min[0] >= max[0] || min[1] >= max[1] || min[2] >= max[2];
+
+/** Cross-reference checks: unique ids, valid refs, sane boxes, exactly one spawn. */
+export const LevelSchema = LevelObjectSchema.superRefine((level, ctx) => {
+  const issue = (message: string, path: (string | number)[]): void => {
+    ctx.addIssue({ code: 'custom', message, path });
+  };
+
+  const entityIds = new Set<string>();
+  level.entities.forEach((entity, i) => {
+    if (entityIds.has(entity.id)) issue(`duplicate entity id "${entity.id}"`, ['entities', i, 'id']);
+    entityIds.add(entity.id);
+  });
+  const splineIds = new Set(level.splines.map((spline) => spline.id));
+  const checkpointIds = new Set(level.entities.filter((e) => e.type === 'checkpoint').map((e) => e.id));
+  const pickups = new Set(level.entities.flatMap((e) => (e.type === 'orb-pickup' ? [e.deliveryId] : [])));
+  const dropoffs = new Set(level.entities.flatMap((e) => (e.type === 'orb-dropoff' ? [e.deliveryId] : [])));
+
+  const spawns = level.entities.filter((e) => e.type === 'spawn').length;
+  if (spawns !== 1) issue(`expected exactly one spawn, found ${spawns}`, ['entities']);
+
+  level.entities.forEach((entity, i) => {
+    if (entity.type === 'flattener' && !splineIds.has(entity.splineId))
+      issue(`unknown spline "${entity.splineId}"`, ['entities', i, 'splineId']);
+  });
+  pickups.forEach((d) => {
+    if (!dropoffs.has(d)) issue(`orb pickup "${d}" has no dropoff`, ['entities']);
+  });
+  dropoffs.forEach((d) => {
+    if (!pickups.has(d)) issue(`orb dropoff "${d}" has no pickup`, ['entities']);
+  });
+
+  level.brushes.forEach((brush, i) => {
+    if (brush.kind === 'aabb' && inverted(brush.min, brush.max)) issue('aabb min must be below max', ['brushes', i]);
+  });
+  level.ladders.forEach((ladder, i) => {
+    if (inverted(ladder.min, ladder.max)) issue('ladder min must be below max', ['ladders', i]);
+  });
+
+  const triggerIds = new Set<string>();
+  level.triggers.forEach((trigger, i) => {
+    if (triggerIds.has(trigger.id)) issue(`duplicate trigger id "${trigger.id}"`, ['triggers', i, 'id']);
+    triggerIds.add(trigger.id);
+    if (inverted(trigger.min, trigger.max)) issue('trigger min must be below max', ['triggers', i]);
+    if (trigger.checkpointId && !checkpointIds.has(trigger.checkpointId))
+      issue(`unknown checkpoint "${trigger.checkpointId}"`, ['triggers', i, 'checkpointId']);
+    if (trigger.kind === 'area-exit' && !trigger.targetArea) issue('area-exit needs targetArea', ['triggers', i]);
+    if (trigger.kind === 'event' && !trigger.event) issue('event trigger needs event', ['triggers', i]);
+  });
+
+  level.routes.forEach((route, i) => {
+    if (!splineIds.has(route.splineId)) issue(`unknown spline "${route.splineId}"`, ['routes', i, 'splineId']);
+  });
+  if (level.routes.filter((r) => r.kind === 'fast-line').length < 1) issue('level needs a fast-line route', ['routes']);
+
+  const { boundsMin, boundsMax } = level.glossField;
+  if (boundsMin[0] >= boundsMax[0] || boundsMin[1] >= boundsMax[1])
+    issue('gloss field boundsMin must be below boundsMax', ['glossField']);
 });

@@ -1,7 +1,9 @@
 import type { GameEvent, GameEventListener, GameEventOf, GameEventType } from './events.types';
 
-/** Typed synchronous pub/sub. No DOM, safe in Node. */
+/** Typed synchronous pub/sub. No DOM, safe in Node. A throwing listener never blocks the others. */
 export class EventBus {
+  constructor(private readonly onListenerError: (error: unknown, event: GameEvent) => void = () => {}) {}
+
   private readonly listeners = new Map<GameEventType, Set<(event: GameEvent) => void>>();
   private readonly anyListeners = new Set<(event: GameEvent) => void>();
 
@@ -23,8 +25,15 @@ export class EventBus {
   }
 
   emit<T extends GameEventType>(event: GameEventOf<T>): void {
-    this.listeners.get(event.type)?.forEach((listener) => listener(event));
-    this.anyListeners.forEach((listener) => listener(event));
+    const call = (listener: (e: GameEvent) => void): void => {
+      try {
+        listener(event);
+      } catch (error) {
+        this.onListenerError(error, event);
+      }
+    };
+    this.listeners.get(event.type)?.forEach(call);
+    this.anyListeners.forEach(call);
   }
 
   clear(): void {

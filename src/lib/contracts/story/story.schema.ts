@@ -1,14 +1,15 @@
 import { z } from 'zod';
-import { AREA_IDS, CHARACTER_IDS, ENDING_IDS, SKILL_IDS } from '../ids/ids.config';
+import { AREA_IDS, CHARACTER_IDS, COLLECTIBLE_KINDS, ENDING_IDS, SKILL_IDS } from '../ids/ids.config';
+import { IdSchema } from '../ids/ids.schema';
 import { QUEST_KINDS } from './story.config';
 
-const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'kebab-case id');
+const id = IdSchema;
 
 export const ObjectiveSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reach'), area: z.enum(AREA_IDS), triggerId: id }),
   z.object({ kind: z.literal('talk'), characterId: z.enum(CHARACTER_IDS), dialogueId: id }),
   z.object({ kind: z.literal('deliver'), area: z.enum(AREA_IDS), deliveryId: id, parSeconds: z.number().positive() }),
-  z.object({ kind: z.literal('collect'), itemKind: z.enum(['fish', 'gadget', 'wallpaper']), itemId: id }),
+  z.object({ kind: z.literal('collect'), itemKind: z.enum(COLLECTIBLE_KINDS), itemId: id }),
   z.object({ kind: z.literal('restore'), area: z.enum(AREA_IDS), percent: z.number().min(0).max(100) }),
   z.object({ kind: z.literal('finish-route'), area: z.enum(AREA_IDS), routeId: id, parSeconds: z.number().positive() }),
   z.object({ kind: z.literal('beat-ghost'), area: z.enum(AREA_IDS), routeId: id }),
@@ -36,7 +37,7 @@ export const QuestSchema = z.object({
       flags: z.array(z.string()).default([]),
       unlockAreas: z.array(z.enum(AREA_IDS)).default([]),
     })
-    .default({ fish: [], gadgets: [], wallpapers: [], flags: [], unlockAreas: [] }),
+    .prefault({}),
 });
 
 export const DialogueLineSchema = z.object({
@@ -70,9 +71,12 @@ export const EndingRuleSchema = z.object({
   requiresFlags: z.array(z.string()).default([]),
   /** Each area must be at least this restored. */
   requiresAllAreasRestored: z.number().min(0).max(100).default(0),
-  requiresAllFish: z.boolean().default(false),
-  choiceId: id,
-  choiceValue: id,
+  /** Every fish id listed must be rescued. The Fork ending lists them all. */
+  requiresFishIds: z.array(id).default([]),
+  /** Optional choice gate: the save's choices[choiceId] must equal choiceValue. */
+  choice: z.object({ choiceId: id, choiceValue: id }).optional(),
+  /** Higher wins when several endings qualify (Fork above Archive and Update). */
+  priority: z.number().int().default(0),
 });
 
 export type Objective = z.output<typeof ObjectiveSchema>;
@@ -81,3 +85,8 @@ export type Dialogue = z.output<typeof DialogueSchema>;
 export type DialogueLine = z.output<typeof DialogueLineSchema>;
 export type AmbientSet = z.output<typeof AmbientSetSchema>;
 export type EndingRule = z.output<typeof EndingRuleSchema>;
+export type ObjectiveInput = z.input<typeof ObjectiveSchema>;
+export type QuestInput = z.input<typeof QuestSchema>;
+export type DialogueInput = z.input<typeof DialogueSchema>;
+export type AmbientSetInput = z.input<typeof AmbientSetSchema>;
+export type EndingRuleInput = z.input<typeof EndingRuleSchema>;

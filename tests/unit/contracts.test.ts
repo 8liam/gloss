@@ -5,6 +5,8 @@ import {
   EventBus,
   LevelSchema,
   MOVEMENT_SETTINGS,
+  parseSave,
+  parseSettings,
   PHYSICS_DT,
   SaveSchema,
   SettingsSchema,
@@ -23,6 +25,8 @@ const minimalLevel: LevelInput = {
     { kind: 'obb', center: [0, 64, 256], halfExtents: [128, 8, 256], rotation: [0, 0, 60], material: 'glass', tags: ['surf'] },
   ],
   entities: [{ type: 'spawn', id: 'start', position: [0, 8, 0], yaw: 0 }],
+  splines: [{ id: 'fast', points: [[0, 8, 0], [0, 8, 400]] }],
+  routes: [{ id: 'speedrun', kind: 'fast-line', splineId: 'fast', parSeconds: 10 }],
   glossField: { resolution: 64, boundsMin: [-512, -512], boundsMax: [512, 512], initial: 'glossy' },
   killPlaneY: -512,
 };
@@ -38,16 +42,51 @@ describe('contracts', () => {
     expect(LevelSchema.safeParse({ ...minimalLevel, id: 'nowhere' }).success).toBe(false);
   });
 
+  it('rejects dangling references and duplicate ids', () => {
+    const bad: LevelInput = {
+      ...minimalLevel,
+      entities: [
+        ...minimalLevel.entities,
+        { type: 'flattener', id: 'f1', position: [0, 0, 0], splineId: 'missing', speed: 100, aggroRadius: 300 },
+        { type: 'flattener', id: 'f1', position: [0, 0, 0], splineId: 'fast', speed: 100, aggroRadius: 300 },
+      ],
+    };
+    const result = LevelSchema.safeParse(bad);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.message)).toEqual(
+      expect.arrayContaining(['duplicate entity id "f1"', 'unknown spline "missing"']),
+    );
+  });
+
   it('round-trips an empty save', () => {
     const save = createEmptySave();
     expect(SaveSchema.parse(JSON.parse(JSON.stringify(save)))).toEqual(save);
     expect(save.ending).toBeNull();
   });
 
-  it('builds default settings with keybinds and rejects out-of-range values', () => {
-    const settings = createDefaultSettings();
-    expect(settings.input.keybinds.jump).toBe('Space');
-    expect(SettingsSchema.safeParse({ ...settings, graphics: { ...settings.graphics, fov: 500 } }).success).toBe(false);
+  it('salvages a save with one corrupt field', () => {
+    const save = parseSave({ formatVersion: 1, fish: 'not-an-array', chapter: 3 });
+    expect(save?.fish).toEqual([]);
+    expect(save?.chapter).toBe(3);
+  });
+
+  it('builds independent default settings', () => {
+    const a = createDefaultSettings();
+    a.input.keybinds.jump = 'KeyX';
+    expect(createDefaultSettings().input.keybinds.jump).toBe('Space');
+  });
+
+  it('merges partial keybinds and resets an invalid section only', () => {
+    const settings = parseSettings({
+      formatVersion: 1,
+      input: { keybinds: { jump: 'KeyJ' } },
+      graphics: { fov: 500 },
+      audio: { master: 0.2 },
+    });
+    expect(settings.input.keybinds.jump).toBe('KeyJ');
+    expect(settings.input.keybinds.forward).toBe('KeyW');
+    expect(settings.graphics.fov).toBe(SettingsSchema.parse({ formatVersion: 1 }).graphics.fov);
+    expect(settings.audio.master).toBe(0.2);
   });
 
   it('locks physics at 64 Hz with the speed clamp off', () => {
