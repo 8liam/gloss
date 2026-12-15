@@ -137,8 +137,16 @@ const PATROLS: SplineInput[] = [
     // Across the west half of the quarter.
     id: 'patrol-quarter-west',
     points: [
-      [-150, H, 1250],
-      [-150, H, 1950],
+      [60, H, 900],
+      [460, H, 1500],
+    ],
+  },
+  {
+    // Beside the fast line's long run along z 250.
+    id: 'patrol-plaza-north',
+    points: [
+      [4600, H, 420],
+      [5800, H, 420],
     ],
   },
   {

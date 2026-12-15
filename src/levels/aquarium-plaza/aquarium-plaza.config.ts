@@ -31,8 +31,8 @@ export const AP_SURF = {
 
 /** Route pars. Quest pars come from story data; the rest are set here. */
 export const AP_PARS = {
-  /** About 1.3x the autopilot's clean run (25.9 s). */
-  fastLine: 34,
+  /** About 1.2x the autopilot's clean run (25.9 s). */
+  fastLine: 31,
   /** Quest par from DESIGN.md (`ap-kiosk-refill`, 50 s). */
   kioskRefill: 50,
   /** Level-set par for the tank ring, about 1.3x a clean lap (14.6 s); Dash's ghost is the real target. */

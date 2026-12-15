@@ -11,11 +11,11 @@ const F = AP_FLATTENERS;
 const checkpoints: EntityInput[] = [
   { type: 'checkpoint', id: 'cp-slide-deck', position: [3700, 776, -1000], yaw: -90, radius: 160 },
   { type: 'checkpoint', id: 'cp-east-landing', position: [7800, 8, -900], yaw: 180, radius: 200 },
-  { type: 'checkpoint', id: 'cp-fountain', position: [3300, 8, 1300], yaw: -90, radius: 128 },
+  { type: 'checkpoint', id: 'cp-fountain', position: [3480, 8, 1000], yaw: -90, radius: 128 },
   { type: 'checkpoint', id: 'cp-lifeguard-tower', position: [-550, 8, 2200], yaw: 180, radius: 96 },
   { type: 'checkpoint', id: 'cp-mika-bench', position: [4000, 8, 2000], yaw: 180, radius: 64 },
   { type: 'checkpoint', id: 'cp-cafe', position: [8300, 8, 300], yaw: 180, radius: 96 },
-  { type: 'checkpoint', id: 'cp-ring-tank', position: [5300, 8, 1400], yaw: -90, radius: 96 },
+  { type: 'checkpoint', id: 'cp-ring-tank', position: [5200, 8, 1150], yaw: -90, radius: 96 },
   { type: 'checkpoint', id: 'cp-ring-roof', position: [5680, 1096, 1400], yaw: 0, radius: 64 },
   { type: 'checkpoint', id: 'cp-board-stairs', position: [2200, 8, 1500], yaw: -90, radius: 96 },
   { type: 'checkpoint', id: 'cp-weather-tower', position: [8050, 8, 900], yaw: 180, radius: 96 },
@@ -46,7 +46,8 @@ const deliveries: EntityInput[] = [
 /** Flatteners patrol the flattened quarter, where a stop is most tempting. */
 const flatteners: EntityInput[] = [
   { type: 'flattener', id: 'flattener-clownfish-tank', position: [1300, F.hover, 2300], splineId: 'patrol-clownfish-tank', speed: F.speed, aggroRadius: F.aggroRadius },
-  { type: 'flattener', id: 'flattener-quarter-west', position: [-150, F.hover, 1250], splineId: 'patrol-quarter-west', speed: F.speed, aggroRadius: F.aggroRadius },
+  { type: 'flattener', id: 'flattener-quarter-west', position: [60, F.hover, 900], splineId: 'patrol-quarter-west', speed: F.speed, aggroRadius: F.aggroRadius },
+  { type: 'flattener', id: 'flattener-plaza-north', position: [4600, F.hover, 420], splineId: 'patrol-plaza-north', speed: F.speed, aggroRadius: F.aggroRadius },
   { type: 'flattener', id: 'flattener-quarter-east', position: [1650, F.hover, 950], splineId: 'patrol-quarter-east', speed: F.speed, aggroRadius: F.aggroRadius },
 ];
 
