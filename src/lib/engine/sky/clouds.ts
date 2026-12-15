@@ -12,17 +12,22 @@ import {
   type Object3D,
 } from 'three/webgpu';
 import {
+  Break,
   Fn,
+  If,
   Loop,
   cameraPosition,
   dot,
   exp,
   float,
+  interleavedGradientNoise,
   max,
   mix,
   mx_fractal_noise_float,
+  mx_noise_float,
   normalize,
   positionWorld,
+  screenCoordinate,
   smoothstep,
   time,
   uniform,
@@ -62,38 +67,55 @@ function createUniforms() {
 }
 type CloudUniforms = ReturnType<typeof createUniforms>;
 
-/** Raymarched cumulus slab on a back-faced dome: N density samples between cloudBase and cloudTop. */
+/**
+ * Raymarched 2.5D cumulus on a back-faced dome. A cheap 2D noise map sets how tall each puff
+ * grows above a flat base, so clouds read as domes with crisp edges; one 3D octave roughens
+ * the surface. March length is capped and the start jittered per pixel so low-elevation rays
+ * neither smear nor band. Shading runs from cloudShadeColor at the base to cloudColor on top.
+ */
 function raymarchedClouds(steps: number, u: CloudUniforms): Mesh {
   const { coverage, density, light, shade, sunDir } = u;
+  const M = SKY_CONFIG.cumulus;
+  const span = SKY_CONFIG.cloudTop - SKY_CONFIG.cloudBase;
 
   const shader = Fn(() => {
     const dir = normalize(positionWorld.sub(cameraPosition)).toVar();
-    const out = vec4(0, 0, 0, 0).toVar();
-    const up = max(dir.y, float(0.0001));
+    const up = max(dir.y, float(M.minUp));
     const t0 = float(SKY_CONFIG.cloudBase).sub(cameraPosition.y).div(up).max(0);
-    const t1 = float(SKY_CONFIG.cloudTop).sub(cameraPosition.y).div(up).max(0);
+    const t1 = float(SKY_CONFIG.cloudTop).sub(cameraPosition.y).div(up).max(0).min(t0.add(M.maxMarch));
     const stepLen = t1.sub(t0).div(steps);
+    const jitter = interleavedGradientNoise(screenCoordinate);
     const transmittance = float(1).toVar();
     const colour = vec3(0, 0, 0).toVar();
     const wind = vec3(...SKY_CONFIG.cloudWind).mul(time);
-    const sunAmount = dot(dir, sunDir).max(0);
-    const silver = sunAmount.pow(8).mul(0.6);
+    const silver = dot(dir, sunDir).max(0).pow(M.silverPower).mul(M.silverAmount);
+    const threshold = float(1).sub(coverage);
     Loop(steps, ({ i }) => {
-      const t = t0.add(stepLen.mul(float(i).add(0.5)));
+      const t = t0.add(stepLen.mul(float(i).add(jitter)));
       const p = cameraPosition.add(dir.mul(t)).add(wind);
-      const h = p.y.sub(SKY_CONFIG.cloudBase).div(SKY_CONFIG.cloudTop - SKY_CONFIG.cloudBase).clamp(0, 1);
-      const shape = smoothstep(0, 0.25, h).mul(float(1).sub(smoothstep(0.6, 1, h)));
-      const n = mx_fractal_noise_float(p.mul(SKY_CONFIG.cloudNoiseScale), 4).mul(0.5).add(0.5);
-      const d = n.sub(float(1).sub(coverage)).mul(shape).mul(density).max(0).mul(2.5);
+      const h = p.y.sub(SKY_CONFIG.cloudBase).div(span).clamp(0, 1);
+      const q = p.mul(SKY_CONFIG.cloudNoiseScale);
+      const xz = q.xz.mul(M.mapScale);
+      const map = mx_noise_float(xz).add(mx_noise_float(xz.mul(M.mapLacunarity)).mul(M.mapPersistence)).mul(0.5).add(0.5);
+      // Puff height as a fraction of the slab: 0 at the coverage threshold, domeHeight at map 1.
+      const top = map.sub(threshold).div(threshold.oneMinus().max(0.05)).max(0).pow(M.domePower).mul(M.domeHeight);
+      const detail = mx_noise_float(q.mul(M.detailScale)).mul(M.detailAmount);
+      const shape = top.sub(h).add(detail);
+      const base = smoothstep(0, M.baseSoftness, h);
+      const d = smoothstep(0, M.edge, shape).mul(base).mul(density);
       const absorb = exp(d.mul(stepLen).mul(-SKY_CONFIG.cloudExtinction));
-      const lit = mix(shade, light, h.mul(0.7).add(0.3)).add(silver).mul(SKY_CONFIG.cloudBrightness);
+      // Lit from above: shade at the flat base, light colour toward each dome's top.
+      const litAmount = h.div(top.max(0.001)).mul(M.heightLight).add(M.ambientLight).clamp(0, 1);
+      const lit = mix(shade, light, litAmount).add(silver).mul(SKY_CONFIG.cloudBrightness);
       colour.addAssign(lit.mul(transmittance).mul(float(1).sub(absorb)));
       transmittance.mulAssign(absorb);
+      If(transmittance.lessThan(M.opaqueCutoff), () => {
+        Break();
+      });
     });
     const horizonFade = float(1).sub(smoothstep(SKY_CONFIG.cloudFadeDistance * 0.4, SKY_CONFIG.cloudFadeDistance, t0));
-    const alpha = float(1).sub(transmittance).mul(horizonFade).mul(smoothstep(0.0, 0.08, dir.y));
-    out.assign(vec4(colour.div(max(float(1).sub(transmittance), float(0.001))), alpha));
-    return out;
+    const alpha = float(1).sub(transmittance).mul(horizonFade).mul(smoothstep(0, M.horizonCut, dir.y));
+    return vec4(colour.div(max(float(1).sub(transmittance), float(0.001))), alpha);
   });
 
   const material = new MeshBasicNodeMaterial({ side: BackSide, transparent: true, depthWrite: false, fog: false });

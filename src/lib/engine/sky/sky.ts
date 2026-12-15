@@ -9,11 +9,10 @@ import {
   Vector3,
   type CubeRenderTarget,
   type Texture,
-  type UniformNode,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { uniform, vec4 } from 'three/tsl';
+import { cameraPosition, mix, normalize, positionWorld, uniform, vec4 } from 'three/tsl';
 import { asVec4 } from '../tsl/tsl-types';
 import type { SkyPresetId } from '../../contracts';
 import type { ResolvedQuality } from '../quality/quality';
@@ -40,18 +39,37 @@ export function sunDirectionFor(preset: SkyPreset): Vector3 {
   return new Vector3(-Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), -Math.cos(azimuth) * Math.cos(elevation)).normalize();
 }
 
-/** SkyMesh with its radiance scaled by a shared gain uniform. */
-function gainedSkyMesh(gain: UniformNode<"float">): SkyMesh {
+function createSkyUniforms() {
+  return {
+    gain: uniform(1),
+    zenith: uniform(new Color(0xffffff)),
+    horizon: uniform(new Color(0xffffff)),
+    gradientMix: uniform(0),
+    gradientGain: uniform(1),
+  };
+}
+type SkyUniforms = ReturnType<typeof createSkyUniforms>;
+
+/**
+ * SkyMesh with its radiance scaled by a gain and blended toward an art-directed
+ * zenith-to-horizon gradient. The sun disc survives the blend because it is far
+ * brighter than the gradient.
+ */
+function gradedSkyMesh(u: SkyUniforms): SkyMesh {
   const sky = new SkyMesh();
   const base = sky.material.colorNode;
-  if (base) sky.material.colorNode = vec4(asVec4(base).rgb.mul(gain), 1);
+  if (!base) return sky;
+  const physical = asVec4(base).rgb.mul(u.gain);
+  const up = normalize(positionWorld.sub(cameraPosition)).y.max(0).pow(SKY_CONFIG.gradientExponent);
+  const gradient = mix(u.horizon, u.zenith, up).mul(u.gradientGain);
+  sky.material.colorNode = vec4(mix(physical, gradient, u.gradientMix), 1);
   return sky;
 }
 
 /** Physical sky (SkyMesh), sun, hemisphere fill, PMREM environment, fog and clouds. */
 export function createSky(renderer: WebGPURenderer, scene: Scene, quality: ResolvedQuality): Sky {
-  const skyGain = uniform(1);
-  const skyMesh = gainedSkyMesh(skyGain);
+  const skyUniforms = createSkyUniforms();
+  const skyMesh = gradedSkyMesh(skyUniforms);
   skyMesh.scale.setScalar(SKY_CONFIG.domeScale);
   skyMesh.frustumCulled = false;
   scene.add(skyMesh);
@@ -73,7 +91,7 @@ export function createSky(renderer: WebGPURenderer, scene: Scene, quality: Resol
 
   // Environment: the sky alone, prefiltered. Glass and chrome need this to read as glossy.
   const envScene = new Scene();
-  const envSky = gainedSkyMesh(skyGain);
+  const envSky = gradedSkyMesh(skyUniforms);
   envSky.scale.setScalar(SKY_CONFIG.domeScale);
   envScene.add(envSky);
   const pmrem = new PMREMGenerator(renderer);
@@ -101,7 +119,11 @@ export function createSky(renderer: WebGPURenderer, scene: Scene, quality: Resol
 
   const apply = (): void => {
     sunDirection.copy(sunDirectionFor(current));
-    skyGain.value = current.skyGain;
+    skyUniforms.gain.value = current.skyGain;
+    skyUniforms.zenith.value.set(current.skyZenith);
+    skyUniforms.horizon.value.set(current.skyHorizon);
+    skyUniforms.gradientMix.value = current.skyGradientMix;
+    skyUniforms.gradientGain.value = current.skyGradientGain;
     for (const s of [skyMesh, envSky]) {
       s.turbidity.value = current.turbidity;
       s.rayleigh.value = current.rayleigh;
