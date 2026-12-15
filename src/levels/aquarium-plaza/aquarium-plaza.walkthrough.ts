@@ -3,7 +3,11 @@ import { AP_LEG_SECONDS as T } from './aquarium-plaza.config';
 import { routes } from './aquarium-plaza.paths';
 import type { HintInput } from './aquarium-plaza.types';
 
-/** Authored hints of a level route, so a leg that drives a route's spline drives it the same way. */
+/**
+ * Authored hints of a level route, for a leg that drives that route's spline.
+ * The driver resyncs at each leg start, which skips a hint on point 0; these
+ * gates pass without their point-0 release-jump.
+ */
 function routeHints(routeId: string): HintInput[] {
   return [...(routes.find((r) => r.id === routeId)?.hints ?? [])];
 }
