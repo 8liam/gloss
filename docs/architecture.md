@@ -14,6 +14,7 @@ GLOSS keeps three layers apart. The engine and presentation may import game logi
 | `src/lib/gloss/` | Presentation | no | gloss-to-flat material cross-fade, gloss-field texture upload, outline pass |
 | `src/lib/audio/` | Presentation | no | adaptive score, synth, SFX, spatial audio, buses |
 | `src/components/` | Presentation | no | boot, title desktop, menus, settings, pause, HUD, Pip, dialogue box, photo mode |
+| `src/lib/tui/`, `src/tui/` | Presentation (terminal) | yes | the `npx gloss` front end on `tui`: software first-person renderer (half-block truecolor, z-buffer, gloss field sampled per pixel), held-key input to `InputFrame`, `GameSession` at 64 Hz, HUD, boot, consent, menus, settings, file-backed saves under `~/.config/gloss`. No audio. Entry `src/terminal-main.ts`, built to `dist/terminal/gloss.mjs` |
 | `src/utils/` | Pure helpers | yes | math, rng, easing |
 
 ## Rules
