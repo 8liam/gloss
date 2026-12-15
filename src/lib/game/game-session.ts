@@ -58,6 +58,8 @@ export class GameSession {
   private pendingArea: AreaId | null = null;
   private pendingSave: AutosaveReason | null = null;
   private interactHeld = false;
+  /** Set when a dialogue closes; interact stays dead until the key is released, so closing with it never re-opens. */
+  private interactMuted = false;
   private pausedState = false;
   private sessionState: SessionState = 'playing';
   private endingId: EndingId | null = null;
@@ -149,14 +151,16 @@ export class GameSession {
   step(input: InputFrame): void {
     const sim = this.requireSim();
     const blocked = DIALOGUE_BLOCKS_MOVEMENT && this.story.playingDialogue() !== null;
-    const frame: InputFrame = blocked ? { ...EMPTY_INPUT_FRAME, yaw: input.yaw, pitch: input.pitch } : input;
-    const edge = input.interact && !this.interactHeld;
-    this.interactHeld = input.interact;
+    if (!input.interact) this.interactMuted = false;
+    const interact = input.interact && !blocked && !this.interactMuted;
+    const frame: InputFrame = blocked ? { ...EMPTY_INPUT_FRAME, yaw: input.yaw, pitch: input.pitch } : { ...input, interact };
+    const edge = interact && !this.interactHeld;
+    this.interactHeld = interact;
     sim.step(frame);
     if (!sim.paused) {
       this.save.playtimeSeconds += PHYSICS_DT;
       this.syncRestored(sim);
-      if (edge && !blocked) this.interactNpc(sim);
+      if (edge) this.interactNpc(sim);
     }
     const target = this.pendingArea;
     this.pendingArea = null;
@@ -226,6 +230,7 @@ export class GameSession {
       }),
     );
     on.push(this.bus.on('quest/completed', () => this.requestSave('quest')));
+    on.push(this.bus.on('dialogue/ended', () => (this.interactMuted = true)));
     on.push(this.bus.on('ending/reached', (e) => this.onEnding(e)));
     on.push(this.bus.on('route/finished', (e) => this.onRouteFinished(e)));
   }
