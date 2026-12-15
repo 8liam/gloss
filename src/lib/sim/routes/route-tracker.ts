@@ -60,10 +60,6 @@ export class RouteTracker {
     return { id: this.run.gates.route.id, seconds: this.run.ticks / this.tickRate, parSeconds: this.run.gates.route.parSeconds };
   }
 
-  cancel(): void {
-    this.run = null;
-  }
-
   update(position: Vec3Tuple, yaw: number): RouteEvent[] {
     const events: RouteEvent[] = [];
     const starting = this.gates.find((g) => inGate(position, g.start, ROUTE_START_RADIUS));

@@ -3,13 +3,20 @@
 The autopilot plays a route through the real sim: `@unsurf/cs-movement` physics, real collision, real triggers. Every area ships its fast line as an autopilot test, so a geometry change that breaks the line fails CI.
 
 ```ts
-import { EventBus } from '../../contracts';
-import { GameSim, runAutopilot } from '../index';
+import { expect, it } from 'vitest';
+import { EventBus, LevelSchema } from '../../src/lib/contracts';
+import { GameSim, runAutopilot } from '../../src/lib/sim';
+import { myAreaLevel } from '../../src/levels/my-area/level';
 
-const sim = new GameSim(LevelSchema.parse(level), new EventBus());
-const result = runAutopilot(sim, 'my-fast-line', { maxSeconds: 60 });
-expect(result.finished, result.log.join('\n')).toBe(true);
-expect(result.seconds).toBeLessThan(route.parSeconds);
+it('plays the fast line under par', () => {
+  const level = LevelSchema.parse(myAreaLevel);
+  const route = level.routes.find((r) => r.kind === 'fast-line');
+  if (!route) throw new Error('no fast line');
+  const sim = new GameSim(level, new EventBus());
+  const result = runAutopilot(sim, route.id, { maxSeconds: 60 });
+  expect(result.finished, result.log.join('\n')).toBe(true);
+  expect(result.seconds).toBeLessThan(route.parSeconds);
+});
 ```
 
 `result.log` lists every hint that fired, with its tick, plus route, checkpoint, surf, orb, collectible and respawn events. Print it when a line fails.

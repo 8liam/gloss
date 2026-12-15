@@ -14,8 +14,5 @@ export const BHOP_CHAIN_MAX_GROUND_TICKS = 3;
 /** Surf ends after this many ticks without a surf contact, so one-tick gaps don't spam events. */
 export const SURF_END_GRACE_TICKS = 6;
 
-/** Centre of the standing hull above the origin (feet), for touch checks. */
-export const PLAYER_CENTRE_HEIGHT = 36;
-
 /** Downward probe for the surf plane under the hull, in units. */
 export const SURF_PROBE_DISTANCE = 4;
