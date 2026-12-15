@@ -1,0 +1,339 @@
+import { PlayerController, vec3, type Settings, type Vec3, type World } from '@unsurf/cs-movement';
+import {
+  createMovementSettings,
+  PHYSICS_DT,
+  type EntityOf,
+  type EventBus,
+  type InputFrame,
+  type Level,
+  type SimSnapshot,
+  type Vec3Tuple,
+} from '../contracts';
+import { createFlattener, type Flattener } from './flatteners/flattener';
+import { FLATTENER } from './flatteners/flatteners.config';
+import { Strikes } from './flatteners/strikes';
+import { GlossField } from './gloss/gloss-field';
+import { GlossMeter } from './gloss/gloss-meter';
+import { GLOSS_PAINT } from './gloss/gloss.config';
+import { Pickups } from './pickups/pickups';
+import { MovementTracker } from './player/movement-tracker';
+import { SURF_PROBE_DISTANCE } from './player/player.config';
+import type { Ghost } from './routes/ghost';
+import { RouteTracker } from './routes/route-tracker';
+import { DELIVERY_DEFAULT_PAR_SECONDS, SIM_TICK_HZ } from './sim.config';
+import type { GameSimOptions } from './sim.types';
+import { TriggerTracker } from './triggers/trigger-tracker';
+import { buildWorld } from './world/build-world';
+import { lerp } from '../../utils/math/scalar';
+import { distance3 } from '../../utils/math/tuple';
+
+type RespawnPoint = EntityOf<'spawn'> | EntityOf<'checkpoint'>;
+
+const tuple = (v: Vec3): Vec3Tuple => [v.x, v.y, v.z];
+
+/**
+ * Headless game simulation for one level. One `step` is one physics tick.
+ * Node-safe: no DOM, no renderer. Presentation reads `snapshot()` and
+ * listens on the EventBus.
+ */
+export class GameSim {
+  readonly world: World;
+  private readonly settings: Settings = createMovementSettings();
+  private controller: PlayerController;
+  private readonly movement = new MovementTracker();
+  private readonly meter = new GlossMeter();
+  readonly glossField: GlossField;
+  private readonly triggers: TriggerTracker;
+  private readonly flatteners: Flattener[];
+  private readonly strikes = new Strikes();
+  private readonly pickups: Pickups;
+  private readonly routes: RouteTracker;
+  private readonly respawnPoints = new Map<string, RespawnPoint>();
+  private readonly interactables: EntityOf<'interact'>[];
+  private readonly restoredMilestones = new Set<number>();
+  private checkpoint: RespawnPoint;
+  private tickCount = 0;
+  private interactHeld = false;
+  paused = false;
+
+  constructor(
+    readonly level: Level,
+    readonly bus: EventBus,
+    options: GameSimOptions = {},
+  ) {
+    this.world = buildWorld(level);
+    const spawn = level.entities.find((e): e is EntityOf<'spawn'> => e.type === 'spawn');
+    if (!spawn) throw new Error(`level "${level.id}" has no spawn`);
+    for (const e of level.entities) if (e.type === 'spawn' || e.type === 'checkpoint') this.respawnPoints.set(e.id, e);
+    this.checkpoint = (options.checkpointId && this.respawnPoints.get(options.checkpointId)) || spawn;
+    this.controller = this.spawnController(this.checkpoint);
+
+    this.glossField = new GlossField(level.glossField);
+    for (const m of GLOSS_PAINT.milestones) if (this.glossField.restoredPercent >= m) this.restoredMilestones.add(m);
+    this.triggers = new TriggerTracker(level.triggers);
+    const splines = new Map(level.splines.map((s) => [s.id, s]));
+    this.flatteners = level.entities.flatMap((e) => (e.type === 'flattener' ? [createFlattener(e, splines)] : []));
+    this.pickups = new Pickups(level.entities, new Set(options.foundItemIds ?? []), SIM_TICK_HZ);
+    this.routes = new RouteTracker(level.routes, level.splines, SIM_TICK_HZ);
+    this.interactables = level.entities.filter((e): e is EntityOf<'interact'> => e.type === 'interact');
+  }
+
+  /** The live controller. Read-only use: the sim owns its input. */
+  get player(): PlayerController {
+    return this.controller;
+  }
+
+  get tick(): number {
+    return this.tickCount;
+  }
+
+  get glossMeter(): number {
+    return this.meter.value;
+  }
+
+  get checkpointId(): string {
+    return this.checkpoint.id;
+  }
+
+  /** The ghost from the last finished route run. The caller serialises and stores it. */
+  get lastGhost(): Ghost | null {
+    return this.routes.lastGhost;
+  }
+
+  /** Race a stored ghost on its route, or stop with null. */
+  setGhost(routeId: string, ghost: Ghost | null): void {
+    this.routes.setGhost(routeId, ghost);
+  }
+
+  setPaused(paused: boolean): void {
+    if (paused === this.paused) return;
+    this.paused = paused;
+    this.bus.emit({ type: 'game/paused', paused });
+  }
+
+  private spawnController(point: RespawnPoint): PlayerController {
+    const c = new PlayerController(this.world, this.settings, vec3(...point.position));
+    c.yaw = point.yaw;
+    return c;
+  }
+
+  /** Normal of the surf plane under the hull, or null when not surfing. */
+  surfNormal(): Vec3Tuple | null {
+    const c = this.controller;
+    if (!this.movement.isSurfing) return null;
+    const end = vec3(c.origin.x, c.origin.y - SURF_PROBE_DISTANCE, c.origin.z);
+    const tr = this.world.trace(c.origin, end, c.mins, c.maxs);
+    return tr.normal && tr.fraction < 1 ? tuple(tr.normal) : null;
+  }
+
+  /** Facing of the gripped ladder (away from the wall), or null when not on one. */
+  ladderFacing(): Vec3Tuple | null {
+    const ladder = this.controller.onLadder;
+    return ladder ? tuple(ladder.facing) : null;
+  }
+
+  /** Respawn at the last checkpoint, or at `checkpointId` (which becomes the checkpoint). */
+  respawn(checkpointId?: string): void {
+    const point = (checkpointId && this.respawnPoints.get(checkpointId)) || this.checkpoint;
+    this.checkpoint = point;
+    this.controller = this.spawnController(point);
+    this.movement.reset();
+    this.triggers.reset();
+    this.strikes.reset();
+    for (const f of this.flatteners) f.reset();
+    this.meter.onRespawn();
+    this.bus.emit({ type: 'player/respawned', checkpointId: point.id });
+    this.emitMeter();
+  }
+
+  step(input: InputFrame): void {
+    if (this.paused) return;
+    if (this.tickCount === 0) this.bus.emit({ type: 'area/entered', area: this.level.id });
+    this.tickCount++;
+    this.applyInput(input);
+    this.controller.tick(PHYSICS_DT);
+    this.updateMovementAndGloss();
+    this.updateCheckpoints();
+    if (this.updateTriggers()) return;
+    if (this.controller.origin.y < this.level.killPlaneY) {
+      this.respawn();
+      return;
+    }
+    if (this.updateFlatteners()) return;
+    for (const e of this.pickups.update(this.hullCentre())) this.bus.emit(e);
+    for (const e of this.routes.update(tuple(this.controller.origin), this.controller.yaw)) this.bus.emit(e);
+    this.updateInteract(input.interact);
+  }
+
+  private applyInput(input: InputFrame): void {
+    const i = this.controller.input;
+    i.forward = input.forward;
+    i.back = input.back;
+    i.left = input.left;
+    i.right = input.right;
+    i.jump = input.jump;
+    i.duck = input.duck;
+    i.walk = input.walk;
+    i.reset = false;
+    this.controller.yaw = input.yaw;
+    this.controller.pitch = input.pitch;
+  }
+
+  private hullCentre(): Vec3Tuple {
+    const c = this.controller;
+    return [c.origin.x, c.origin.y + (c.mins.y + c.maxs.y) / 2, c.origin.z];
+  }
+
+  private updateMovementAndGloss(): void {
+    let hopChain = 0;
+    let cleanLanding = false;
+    for (const e of this.movement.update(this.controller)) {
+      switch (e.kind) {
+        case 'jumped':
+          hopChain = e.chain;
+          this.bus.emit({ type: 'player/jumped', speed: e.speed });
+          break;
+        case 'landed':
+          cleanLanding = e.clean;
+          this.bus.emit({ type: 'player/landed', speed: e.speed, fallSpeed: e.fallSpeed, clean: e.clean });
+          break;
+        case 'surf-start':
+          this.bus.emit({ type: 'player/surf-start', speed: e.speed });
+          break;
+        case 'surf-end':
+          this.bus.emit({ type: 'player/surf-end', speed: e.speed });
+          break;
+      }
+    }
+    const c = this.controller;
+    // Climbing counts as moving: a ladder is part of the line, not a stop.
+    const speed = c.onLadder ? Math.hypot(c.velocity.x, c.velocity.y, c.velocity.z) : c.horizontalSpeed;
+    this.meter.update({ speed, surfing: this.movement.isSurfing, hopChain, cleanLanding }, PHYSICS_DT);
+    this.emitMeter();
+    this.paintGloss();
+  }
+
+  private emitMeter(): void {
+    const change = this.meter.takeChange();
+    if (change !== null) this.bus.emit({ type: 'gloss/changed', meter: change });
+  }
+
+  private paintGloss(): void {
+    const meter = this.meter.value;
+    if (meter <= GLOSS_PAINT.meterThreshold) return;
+    const t = (meter - GLOSS_PAINT.meterThreshold) / (1 - GLOSS_PAINT.meterThreshold);
+    const radius = lerp(GLOSS_PAINT.minRadius, GLOSS_PAINT.maxRadius, t);
+    this.glossField.paint(this.controller.origin.x, this.controller.origin.z, radius, GLOSS_PAINT.rate * PHYSICS_DT);
+    const percent = this.glossField.restoredPercent;
+    for (const m of GLOSS_PAINT.milestones) {
+      if (percent < m || this.restoredMilestones.has(m)) continue;
+      this.restoredMilestones.add(m);
+      this.bus.emit({ type: 'area/restored', area: this.level.id, percent: m });
+    }
+  }
+
+  private updateCheckpoints(): void {
+    const origin = tuple(this.controller.origin);
+    for (const point of this.respawnPoints.values()) {
+      if (point.type !== 'checkpoint' || point === this.checkpoint) continue;
+      if (distance3(origin, point.position) > point.radius) continue;
+      this.checkpoint = point;
+      this.bus.emit({ type: 'checkpoint/reached', checkpointId: point.id });
+    }
+  }
+
+  /** Returns true when a trigger respawned the player. */
+  private updateTriggers(): boolean {
+    const c = this.controller;
+    const min: Vec3Tuple = [c.origin.x + c.mins.x, c.origin.y + c.mins.y, c.origin.z + c.mins.z];
+    const max: Vec3Tuple = [c.origin.x + c.maxs.x, c.origin.y + c.maxs.y, c.origin.z + c.maxs.z];
+    for (const t of this.triggers.update(min, max)) {
+      switch (t.kind) {
+        case 'kill':
+        case 'water':
+          this.respawn(t.checkpointId);
+          return true;
+        case 'area-exit':
+          if (t.targetArea) this.bus.emit({ type: 'area/exited', area: this.level.id, target: t.targetArea });
+          break;
+        case 'event':
+          this.bus.emit({ type: 'trigger/entered', triggerId: t.id, event: t.event });
+          break;
+      }
+    }
+    return false;
+  }
+
+  /** Returns true when a second strike respawned the player. */
+  private updateFlatteners(): boolean {
+    this.strikes.tick(PHYSICS_DT);
+    const centre = this.hullCentre();
+    for (const f of this.flatteners) {
+      const change = f.update(centre, PHYSICS_DT);
+      if (change === 'hunting') this.bus.emit({ type: 'flattener/hunting', flattenerId: f.id });
+      if (change === 'lost') this.bus.emit({ type: 'flattener/lost', flattenerId: f.id });
+    }
+    for (const f of this.flatteners) {
+      if (distance3(f.position, centre) > FLATTENER.touchRadius) continue;
+      const hit = this.strikes.touch();
+      if (!hit) continue;
+      this.bus.emit({ type: 'flattener/touched', flattenerId: f.id, strike: hit.strike });
+      if (hit.strike === 2) {
+        this.respawn();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private updateInteract(pressed: boolean): void {
+    const edge = pressed && !this.interactHeld;
+    this.interactHeld = pressed;
+    if (!edge) return;
+    const centre = this.hullCentre();
+    const target = this.interactables.find((e) => distance3(centre, e.position) <= e.radius);
+    if (target) this.bus.emit({ type: 'interact', entityId: target.id, event: target.event });
+  }
+
+  snapshot(): SimSnapshot {
+    const c = this.controller;
+    const carrying = this.pickups.carrying;
+    const routeTimer = this.routes.timer;
+    const deliveryPar = carrying
+      ? (this.level.routes.find((r) => r.id === carrying.deliveryId)?.parSeconds ?? DELIVERY_DEFAULT_PAR_SECONDS)
+      : DELIVERY_DEFAULT_PAR_SECONDS;
+    return {
+      tick: this.tickCount,
+      area: this.level.id,
+      paused: this.paused,
+      player: {
+        prevPosition: tuple(c.prevPos),
+        position: tuple(c.currPos),
+        prevEyeHeight: c.prevEye,
+        eyeHeight: c.currEye,
+        velocity: tuple(c.velocity),
+        speed: c.horizontalSpeed,
+        yaw: c.yaw,
+        pitch: c.pitch,
+        onGround: c.onGround,
+        surfing: this.movement.isSurfing,
+        ducked: c.ducked,
+        onLadder: c.onLadder !== null,
+        landPunch: c.landPunch,
+      },
+      glossMeter: this.meter.value,
+      strikes: this.strikes.count,
+      flatteners: this.flatteners.map((f) => f.snapshot()),
+      ghosts: this.routes.activeGhosts.map((g) => g.snapshot()),
+      glossField: this.glossField,
+      restoredPercent: this.glossField.restoredPercent,
+      carryingOrb: carrying?.deliveryId ?? null,
+      timer: carrying
+        ? { id: carrying.deliveryId, kind: 'delivery', seconds: this.pickups.deliverySeconds, parSeconds: deliveryPar }
+        : routeTimer
+          ? { ...routeTimer, kind: 'route' }
+          : null,
+      collected: new Set(this.pickups.collected),
+    };
+  }
+}
