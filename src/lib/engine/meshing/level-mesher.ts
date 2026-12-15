@@ -1,0 +1,267 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CapsuleGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Euler,
+  Group,
+  InstancedMesh,
+  MathUtils,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Quaternion,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+} from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toMetres, type Level, type LevelEntity, type MaterialId, type SimSnapshot } from '../../contracts';
+import type { MaterialFactory } from '../materials/material-factory';
+import { brushGeometry } from './brush-geometry';
+import { LADDER_CONFIG, MESHING_CONFIG } from './meshing.config';
+import { ENTITY_VISUALS, FALLBACK_PROP_ID, PRIMITIVE_DETAIL, PROP_LIBRARY, type PropPart } from './props.config';
+
+/** Called per chunk or instanced batch each frame with the squared camera distance; decides detail. */
+export type LodHook = (object: Object3D, distanceSq: number, lodDistance: number) => void;
+
+/** Default LOD: far chunks stop casting shadows, far instanced decor is hidden. */
+export const defaultLodHook: LodHook = (object, distanceSq, lodDistance) => {
+  const far = distanceSq > lodDistance * lodDistance;
+  if (object instanceof InstancedMesh) object.visible = !far;
+  else object.castShadow = !far && object.userData['castsShadow'] === true;
+};
+
+export interface LevelVisuals {
+  readonly root: Group;
+  update(snapshot: SimSnapshot, alpha: number, cameraPosition: Vector3, lodDistance: number): void;
+  dispose(): void;
+}
+
+const metresVec = (v: readonly [number, number, number]): Vector3 => new Vector3(toMetres(v[0]), toMetres(v[1]), toMetres(v[2]));
+
+function primitiveGeometry(part: PropPart): BufferGeometry {
+  const [a = 1, b = 1, c = 1] = part.size;
+  const d = PRIMITIVE_DETAIL;
+  switch (part.primitive) {
+    case 'sphere':
+      return new SphereGeometry(a, d.sphereW, d.sphereH);
+    case 'cylinder':
+      return new CylinderGeometry(a, a, b, d.radial, d.height);
+    case 'cone':
+      return new ConeGeometry(a, b, d.radial, d.height);
+    case 'torus':
+      return new TorusGeometry(a, b, d.torusTube, d.torusRadial);
+    case 'box':
+      return new BoxGeometry(a, b, c);
+    case 'capsule':
+      return new CapsuleGeometry(a, b, d.height * 4, d.radial);
+  }
+}
+
+function partMatrix(part: PropPart, position: Vector3, yawDeg: number, scale: number, extra?: Euler): Matrix4 {
+  const local = new Matrix4().compose(
+    new Vector3(...part.offset),
+    new Quaternion().setFromEuler(
+      new Euler(...(part.rotation ?? [0, 0, 0]).map((deg) => MathUtils.degToRad(deg)) as [number, number, number]),
+    ),
+    new Vector3(1, 1, 1),
+  );
+  const rot = extra ?? new Euler(0, MathUtils.degToRad(yawDeg), 0);
+  const world = new Matrix4().compose(position, new Quaternion().setFromEuler(rot), new Vector3(scale, scale, scale));
+  return world.multiply(local);
+}
+
+interface InstanceRequest {
+  readonly part: PropPart;
+  readonly matrices: Matrix4[];
+  readonly ids: string[];
+}
+
+/** Group instance requests by part identity so each part becomes one InstancedMesh. */
+class InstanceBatcher {
+  private readonly batches = new Map<PropPart, InstanceRequest>();
+
+  add(part: PropPart, matrix: Matrix4, id: string): void {
+    let batch = this.batches.get(part);
+    if (!batch) {
+      batch = { part, matrices: [], ids: [] };
+      this.batches.set(part, batch);
+    }
+    batch.matrices.push(matrix);
+    batch.ids.push(id);
+  }
+
+  build(factory: MaterialFactory, root: Group): { mesh: InstancedMesh; ids: string[]; matrices: Matrix4[] }[] {
+    return [...this.batches.values()].map(({ part, matrices, ids }) => {
+      const mesh = new InstancedMesh(primitiveGeometry(part), factory.getMaterial(part.material), matrices.length);
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = !(MESHING_CONFIG.noShadowMaterials as readonly MaterialId[]).includes(part.material);
+      mesh.receiveShadow = true;
+      mesh.name = `instanced/${part.primitive}/${part.material}`;
+      root.add(mesh);
+      return { mesh, ids, matrices };
+    });
+  }
+}
+
+/** Shared unit parts so all ladders batch into two InstancedMeshes; per-ladder size comes from the matrix. */
+const LADDER_RAIL: PropPart = { primitive: 'cylinder', size: [LADDER_CONFIG.railRadius, 1], offset: [0, 0, 0], material: LADDER_CONFIG.railMaterial };
+/** Unit-height upright cylinder; the instance matrix rotates it across the ladder and scales it to width. */
+const LADDER_RUNG: PropPart = { primitive: 'cylinder', size: [LADDER_CONFIG.rungRadius, 1], offset: [0, 0, 0], material: LADDER_CONFIG.rungMaterial };
+
+function railMatrix(position: Vector3, height: number): Matrix4 {
+  return new Matrix4().compose(position, new Quaternion(), new Vector3(1, height, 1));
+}
+
+function entityParts(entity: LevelEntity): readonly PropPart[] {
+  switch (entity.type) {
+    case 'prop': {
+      const lib: Record<string, readonly PropPart[]> = PROP_LIBRARY;
+      return lib[entity.propId] ?? PROP_LIBRARY[FALLBACK_PROP_ID];
+    }
+    case 'checkpoint':
+      return [ENTITY_VISUALS.checkpoint];
+    case 'orb-pickup':
+    case 'orb-dropoff':
+      return [ENTITY_VISUALS.orb];
+    case 'fish':
+    case 'gadget':
+    case 'wallpaper':
+      return [ENTITY_VISUALS.collectible];
+    case 'npc':
+      return [ENTITY_VISUALS.npc];
+    case 'spawn':
+    case 'flattener':
+    case 'sound':
+    case 'water':
+    case 'interact':
+      return [];
+  }
+}
+
+function entityYaw(entity: LevelEntity): number {
+  return 'yaw' in entity ? entity.yaw : 0;
+}
+
+/** Turn level data into render meshes: chunked merged brushes, instanced ladders, props and markers. */
+export function buildLevelVisuals(level: Level, factory: MaterialFactory, lodHook: LodHook = defaultLodHook): LevelVisuals {
+  const root = new Group();
+  root.name = `level/${level.id}`;
+
+  // Brushes: merge per material per XZ chunk.
+  const chunks = new Map<string, { material: MaterialId; geometries: BufferGeometry[] }>();
+  for (const brush of level.brushes) {
+    const geometry = brushGeometry(brush);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (!box) continue;
+    const c = box.getCenter(new Vector3());
+    const key = `${brush.material}:${Math.floor(c.x / MESHING_CONFIG.chunkSize)}:${Math.floor(c.z / MESHING_CONFIG.chunkSize)}`;
+    const entry = chunks.get(key) ?? { material: brush.material, geometries: [] };
+    entry.geometries.push(geometry);
+    chunks.set(key, entry);
+  }
+  const chunkMeshes: Mesh[] = [];
+  for (const [key, { material, geometries }] of chunks) {
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach((g) => g.dispose());
+    if (!merged) continue;
+    merged.computeBoundingSphere();
+    const mesh = new Mesh(merged, factory.getMaterial(material));
+    const casts = !(MESHING_CONFIG.noShadowMaterials as readonly MaterialId[]).includes(material);
+    mesh.castShadow = casts;
+    mesh.receiveShadow = true;
+    mesh.userData['castsShadow'] = casts;
+    mesh.name = `chunk/${key}`;
+    root.add(mesh);
+    chunkMeshes.push(mesh);
+  }
+
+  // Instanced: ladders, props and markers.
+  const batcher = new InstanceBatcher();
+  level.ladders.forEach((ladder, i) => {
+    const min = metresVec(ladder.min);
+    const max = metresVec(ladder.max);
+    const center = min.clone().add(max).multiplyScalar(0.5);
+    const height = max.y - min.y;
+    const facing = new Vector3(ladder.facing[0], 0, ladder.facing[2]).normalize();
+    const across = new Vector3(-facing.z, 0, facing.x);
+    const width = Math.abs(across.x) * (max.x - min.x) + Math.abs(across.z) * (max.z - min.z);
+    const id = ladder.id ?? `ladder-${i}`;
+    for (const side of [-0.5, 0.5]) {
+      batcher.add(LADDER_RAIL, railMatrix(center.clone().addScaledVector(across, side * width), height), id);
+    }
+    const rungRot = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), across);
+    for (let y = min.y + LADDER_CONFIG.rungSpacing; y < max.y; y += LADDER_CONFIG.rungSpacing) {
+      batcher.add(LADDER_RUNG, new Matrix4().compose(new Vector3(center.x, y, center.z), rungRot, new Vector3(1, width, 1)), id);
+    }
+  });
+  for (const entity of level.entities) {
+    const position = metresVec(entity.position);
+    const scale = entity.type === 'prop' ? entity.scale : 1;
+    const rotation =
+      entity.type === 'prop'
+        ? new Euler(...entity.rotation.map((deg) => MathUtils.degToRad(deg)) as [number, number, number], 'YXZ')
+        : undefined;
+    for (const part of entityParts(entity)) {
+      batcher.add(part, partMatrix(part, position, entityYaw(entity), scale, rotation), entity.id);
+    }
+  }
+  const batches = batcher.build(factory, root);
+
+  // Flatteners are dynamic: one instanced mesh sized to the level's flattener count.
+  const flattenerCount = level.entities.filter((e) => e.type === 'flattener').length;
+  const flatPart = ENTITY_VISUALS.flattener;
+  const flatteners = new InstancedMesh(primitiveGeometry(flatPart), factory.getMaterial(flatPart.material), Math.max(1, flattenerCount));
+  flatteners.count = 0;
+  flatteners.frustumCulled = false;
+  flatteners.castShadow = true;
+  root.add(flatteners);
+
+  const hidden = new Matrix4().makeScale(0, 0, 0);
+  const tmp = new Matrix4();
+  const tmpPos = new Vector3();
+  const lastCollectedSize = { value: -1 };
+
+  return {
+    root,
+    update(snapshot, alpha, cameraPosition, lodDistance) {
+      if (snapshot.collected.size !== lastCollectedSize.value) {
+        lastCollectedSize.value = snapshot.collected.size;
+        for (const { mesh, ids, matrices } of batches) {
+          ids.forEach((id, i) => mesh.setMatrixAt(i, snapshot.collected.has(id) ? hidden : (matrices[i] ?? hidden)));
+          mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+      flatteners.count = Math.min(snapshot.flatteners.length, flattenerCount);
+      snapshot.flatteners.slice(0, flatteners.count).forEach((f, i) => {
+        tmpPos.set(
+          toMetres(MathUtils.lerp(f.prevPosition[0], f.position[0], alpha)),
+          toMetres(MathUtils.lerp(f.prevPosition[1], f.position[1], alpha)) + flatPart.offset[1],
+          toMetres(MathUtils.lerp(f.prevPosition[2], f.position[2], alpha)),
+        );
+        flatteners.setMatrixAt(i, tmp.makeTranslation(tmpPos));
+      });
+      flatteners.instanceMatrix.needsUpdate = flatteners.count > 0;
+
+      for (const mesh of chunkMeshes) {
+        const sphere = mesh.geometry.boundingSphere;
+        if (sphere) lodHook(mesh, sphere.center.distanceToSquared(cameraPosition), lodDistance);
+      }
+      for (const { mesh } of batches) {
+        const sphere = mesh.boundingSphere;
+        if (sphere && mesh.count > 0 && sphere.radius < lodDistance) lodHook(mesh, sphere.center.distanceToSquared(cameraPosition), lodDistance);
+      }
+    },
+    dispose() {
+      root.traverse((o) => {
+        if (o instanceof Mesh) o.geometry.dispose();
+      });
+      root.removeFromParent();
+    },
+  };
+}
