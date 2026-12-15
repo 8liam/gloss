@@ -64,7 +64,7 @@ Each one patrols a spline. Hunt speed sits under the line speed of its section, 
 
 ## Gloss field
 
-The field is mixed. Five strips start flat: the avenue median, the gorge floor, the Low Feed street, the sinkhole rim and a corner of the island. Together they make about half the paintable ground. The repaint leg sweeps the Low Feed in lanes and reaches 74 % restored, past the 60 % the main quest asks for. The uplink run carries it to about 86 %. The walkthrough test checks both figures to within 2 points.
+The field is mixed. Five strips start flat: the avenue median, the gorge floor, the Low Feed street, the sinkhole rim and a corner of the island. Together they make about half the paintable ground. The repaint leg sweeps the Low Feed in lanes and reaches 74 % restored, past the 60 % the main quest asks for. The uplink run carries it to about 86 %. The walkthrough test checks both figures to within 2 points. On the side tour, studio-to-uplink sweeps both sides of the sticky block and the gorge edge before the climb, which takes the district to 100 % for a fork run.
 
 ## Pars
 
@@ -84,7 +84,7 @@ The required legs are arrival, meet-dash, repaint, uplink, then exit. The option
 - to-anchor and breaking-news
 - studio-to-uplink
 
-Every leg finishes with no respawn.
+Every leg finishes with no respawn. The playthrough driver ends a leg up to 128 units short of its spline end and walks up to an NPC before talking, so the side legs are built for that: captain-gap and slideshow run on past Captain and the gadget, legs that end at an NPC stop hopping early enough not to slide past, media-dusk stands still on the ledge before the drop, and to-dash reaches Dash round the south side of the headline start gate so the trial clock starts with the loop.
 
 ## Asset ids
 

@@ -250,6 +250,33 @@ const WALKTHROUGH: SplineInput[] = [
       [3480, 8, 1000],
     ],
   },
+  {
+    // Hop the flattened quarter's outer edges that the spiral leaves grey: along the south tank wall, then the north strip.
+    // Fountain to fountain. The way north passes east of the clownfish tank, clear of the slide's underside.
+    // The north pass stays east of x -450 so it never enters the ferry-dock exit.
+    id: 'wt-repaint-edges',
+    points: [
+      [3480, 8, 1000],
+      [2700, 8, 1150],
+      [2700, 8, 2450],
+      [2300, 8, 2650],
+      [1900, 8, 2700],
+      [1850, 8, 3130],
+      [-650, 8, 3130],
+      [-650, 8, 2880],
+      [1300, 8, 2880],
+      [1300, 8, 1350],
+      [1100, 8, 1150],
+      [-250, 8, 1150],
+      [-420, 8, 950],
+      [-420, 8, 700],
+      [-250, 8, 540],
+      [1400, 8, 540],
+      [2350, 8, 560],
+      [2700, 8, 700],
+      [3480, 8, 1000],
+    ],
+  },
   // The playthrough driver's way home: `exit-<area>` is its authored path to the area-exit trigger.
   { id: 'exit-lagoon-key', points: [[3480, 8, 1000], [2600, 8, 300], [-600, 8, 250], [-760, 8, 250]] },
 ];

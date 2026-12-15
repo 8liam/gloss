@@ -10,7 +10,7 @@ The playable floor runs from x -800 to 8800 and z -1800 to 3400, so about 9600 b
 
 - The hall and pool strip (z -1800 to -200). The arrival pier and glass tube sit 1024 units up. The shark pool is a sunken trench with water at y -512, crossed by surf ramps.
 - The plaza (z -200 to 3400). The fountain, the water-drop kiosk, the jellyfish ring tank, the shark tank, Mika's filter bench and the cafe all sit here.
-- The flat quarter (x -800 to 2400, z 600 to 3400). The gloss field is flat here and mixed everywhere else. It holds the lifeguard tower, the flattened clownfish tank and the three Flatteners.
+- The flat quarter (x -800 to 2400, z 600 to 3400). The gloss field is flat here, up to the south tank wall (z 3200) and around the south-east flat tank, and mixed everywhere else. Those tank tops stand 340 to 600 units up, out of any paint disc's reach, so they keep their shine. It holds the lifeguard tower, the flattened clownfish tank and the three Flatteners.
 
 Sky is `noon-bay`. Two area exits lead back to Lagoon Key: the gangway at the west end of the pier, and the ferry dock on the plaza's west wall.
 
@@ -106,7 +106,7 @@ The route tests require each clean run to finish under 85% of par, so a small ph
 
 ## Walkthrough
 
-`aquarium-plaza.walkthrough.ts` plays the story in order. Required legs: arrival (talk to Plain), descent through the pool, restore (an inward spiral through the flat quarter that takes the plaza past 60% restored) and meet Mika. Optional legs: lifeguard tower, clownfish gate, Mika's bench, tetra gate, cafe, kiosk delivery, Dash, ring climb, tank ring, diving board, bubble gate, weather tower, weather gate and back to the fountain. Both sets end by the fountain, where the `exit-lagoon-key` spline starts. The playthrough driver follows it to the ferry dock to go home.
+`aquarium-plaza.walkthrough.ts` plays the story in order. Required legs: arrival (talk to Plain), descent through the pool, restore (an inward spiral through the flat quarter that takes the plaza past 60% restored) and meet Mika. Optional legs: lifeguard tower, clownfish gate, Mika's bench, tetra gate, cafe, kiosk delivery, Dash, ring climb, tank ring, diving board, bubble gate, weather tower, weather gate, back to the fountain and repaint edges (a loop along the south tank wall and the north strip that takes the plaza to 100% for a fork run). Both sets end by the fountain, where the `exit-lagoon-key` spline starts. The playthrough driver follows it to the ferry dock to go home.
 
 The walkthrough test runs every leg through the real playthrough driver, from a save at chapter 1. It checks that each leg ends inside 90% of its time budget with no respawns, that all seven plaza quests complete, and that the walk home reaches Lagoon Key.
 

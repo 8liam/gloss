@@ -45,7 +45,8 @@ export const MD_WALKTHROUGH_SPLINES: SplineInput[] = [
   // Side tour, hub to hub.
   {
     id: 'wt-slideshow',
-    points: [MD_HUB, [8256, 8, 576], [8256, 8, 1184], [7616, 8, 1184], [7616, 8, 1696], [7616, 8, 2048]],
+    // Run over the gadget and on past it, so a leg that ends early still picks it up.
+    points: [MD_HUB, [8256, 8, 576], [8256, 8, 1184], [7616, 8, 1184], [7616, 8, 1696], [7616, 8, 2048], [7616, 8, 2160]],
   },
   {
     id: 'wt-newsroom-drop',
@@ -53,12 +54,13 @@ export const MD_WALKTHROUGH_SPLINES: SplineInput[] = [
   },
   {
     id: 'wt-captain-gap',
-    points: [[5312, -504, 624], [5248, -504, 384], [5248, -504, -2048], [5248, -1272, -3008], [5120, -1272, -3264]],
+    // Land on the island, run over Captain and on past him, so a leg that ends early still picks him up.
+    points: [[5312, -504, 624], [5248, -504, 384], [5248, -504, -2048], [5248, -1272, -3008], [5120, -1272, -3264], [5040, -1272, -3420]],
   },
   {
     id: 'wt-captain-return',
     points: [
-      [5120, -1272, -3264],
+      [5040, -1272, -3420],
       [5440, -1272, -3200],
       [5696, -1528, -3200],
       [5868, -1528, -3200], // ladder base
@@ -86,7 +88,7 @@ export const MD_WALKTHROUGH_SPLINES: SplineInput[] = [
   },
   {
     id: 'wt-to-mika-billboard',
-    points: [[5120, 392, -1792], [5504, -504, -1792], ...CLOCK_CLIMB, ...NORTH_STREET_WEST, [704, 8, 0], [704, 8, 1216], [1104, 8, 1312]],
+    points: [[5120, 392, -1792], [5440, 392, -1792], [5504, -504, -1792], ...CLOCK_CLIMB, ...NORTH_STREET_WEST, [704, 8, 0], [704, 8, 1216], [1104, 8, 1312]],
   },
   {
     id: 'wt-angelfish',
@@ -94,14 +96,27 @@ export const MD_WALKTHROUGH_SPLINES: SplineInput[] = [
   },
   {
     id: 'wt-to-dash',
-    points: [[3904, -376, 1152], [4736, -504, 1152], [4800, -504, 256], ...CLOCK_CLIMB, ...NORTH_STREET_WEST, [288, 8, -1168]],
+    // Come round the south side of the headline loop's start gate to Dash, so its clock doesn't start while Wren talks.
+    points: [[3904, -376, 1152], [4736, -504, 1152], [4800, -504, 256], ...CLOCK_CLIMB, ...NORTH_STREET_WEST, [560, 8, -960], [300, 8, -960], [240, 8, -1150]],
   },
   { id: 'wt-headline-loop', points: [[288, 8, -1168], ...HEADLINE_LOOP] },
   { id: 'wt-to-anchor', points: [[384, 8, -1152], [640, 8, -320], [640, 8, 1104], [-320, 8, 1104]] },
   { id: 'wt-breaking-news', points: [[-320, 8, 1104], ...BREAKING_NEWS_RUN] },
   {
     id: 'wt-studio-to-uplink',
-    // Run off the delivery speed, swing back west, then take the sticky block like the fast line.
-    points: [[6656, -504, 640], [6624, -504, 320], [6016, -504, 64], [5760, -504, 0], ...UPLINK_CLIMB],
+    // Paint the Low Feed's grey edges at run speed: both sides of the sticky block, then the north street west to the
+    // gorge edge and back. Then take the sticky block like the fast line.
+    points: [
+      [6656, -504, 640],
+      [7420, -504, 470], // release: run speed along the block's south side
+      [6900, -504, 640],
+      [6900, -504, -470],
+      [7420, -504, -470], // along the block's north side
+      [6900, -504, -640],
+      [4600, -504, -560], // release: turn south along the gorge edge
+      [4600, -504, 420],
+      [5760, -504, 0],
+      ...UPLINK_CLIMB,
+    ],
   },
 ];
