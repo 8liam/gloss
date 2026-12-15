@@ -33,8 +33,8 @@ const wallTanks: BrushInput[] = [
 /** Arrival pier, tube tunnel through the hall tanks, Plain's billboard. */
 const hall: BrushInput[] = [
   box({ id: 'pier', min: [-800, 0, -1256], max: [800, 1024, -744], material: 'concrete', tags: ['route'] }),
-  box({ id: 'pier-rail-n', min: [-720, 1024, -1256], max: [800, 1100, -1248], material: 'glass' }),
-  box({ id: 'pier-rail-s', min: [-720, 1024, -752], max: [800, 1100, -744], material: 'glass' }),
+  box({ id: 'pier-rail-n', min: [-720, 1024, -1256], max: [800, 1124, -1248], material: 'glass' }),
+  box({ id: 'pier-rail-s', min: [-720, 1024, -752], max: [800, 1124, -744], material: 'glass' }),
   ...tubeX('tube-a', [800, 2000], -1000, 1024, 192, 224),
   ...tank('tank-hall-n', [800, 0, -1700], [2000, 1200, -1224], ['landmark']),
   ...tank('tank-hall-s', [800, 0, -776], [2000, 1200, -300]),
