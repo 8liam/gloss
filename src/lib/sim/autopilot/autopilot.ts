@@ -27,6 +27,7 @@ export class Autopilot {
   private duckTicks = 0;
   private side: Side = 1;
   private yaw = 0;
+  private ladderIgnoreTicks = 0;
   private readonly fired: string[] = [];
 
   constructor(route: LevelRoute, spline: LevelSpline) {
@@ -48,6 +49,7 @@ export class Autopilot {
     this.pendingCrouchJump = false;
     this.duckAfterJump = false;
     this.duckTicks = 0;
+    this.ladderIgnoreTicks = 0;
     for (const h of this.hints) h.fired = h.s - A.hintLead < this.s;
   }
 
@@ -97,7 +99,13 @@ export class Autopilot {
     const desired = Math.hypot(dx, dz) > A.minSteerDistance ? yawFacing(dx, dz) : this.yaw;
     const frame: InputFrame = { ...EMPTY_INPUT_FRAME, yaw: desired, pitch: 0 };
 
-    if (view.ladderFacing) {
+    if (view.ladderFacing && view.ladderTop !== null && target[1] >= view.ladderTop - A.ladderTopMargin) {
+      this.ladderIgnoreTicks = A.ladderRegrabTicks;
+    }
+    const onLadder = view.ladderFacing !== null && this.ladderIgnoreTicks === 0;
+    if (this.ladderIgnoreTicks > 0) this.ladderIgnoreTicks--;
+
+    if (onLadder && view.ladderFacing) {
       frame.yaw = yawFacing(-view.ladderFacing[0], -view.ladderFacing[2]);
       frame.forward = true;
       frame.pitch = A.ladderPitch;

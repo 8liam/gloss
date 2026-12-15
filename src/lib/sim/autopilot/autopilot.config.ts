@@ -25,6 +25,10 @@ export const AUTOPILOT = {
   strafeDeadband: 6,
   /** Pitch held while on a ladder: level, so forward into the wall climbs. */
   ladderPitch: 0,
+  /** The climb is done once the lookahead point is within this of the ladder top (units, below it). */
+  ladderTopMargin: 16,
+  /** After the climb is done, the ladder is ignored this many ticks so the pilot doesn't grab it again. */
+  ladderRegrabTicks: 32,
   /** Default run limit for runAutopilot. */
   defaultMaxSeconds: 120,
 } as const;

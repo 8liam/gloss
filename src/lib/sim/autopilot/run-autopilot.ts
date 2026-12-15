@@ -24,6 +24,10 @@ export function createAutopilot(sim: GameSim, routeId: string): Autopilot {
   if (!route) throw new Error(`unknown route "${routeId}"`);
   const spline = sim.level.splines.find((s) => s.id === route.splineId);
   if (!spline) throw new Error(`route "${routeId}" has unknown spline "${route.splineId}"`);
+  for (const h of route.hints) {
+    if (h.at >= spline.points.length)
+      throw new Error(`route "${routeId}" hint ${h.action}@${h.at} is past the last spline point (${spline.points.length - 1})`);
+  }
   return new Autopilot(route, spline);
 }
 
@@ -42,17 +46,18 @@ export function runAutopilot(sim: GameSim, routeId: string, options: AutopilotOp
     if (event.type === 'route/finished' && event.routeId === routeId) finishedSeconds = event.seconds;
   });
 
-  pilot.resync(sim.snapshot().player.position);
+  const origin = (): [number, number, number] => [sim.player.origin.x, sim.player.origin.y, sim.player.origin.z];
+  pilot.resync(origin());
   let ticks = 0;
   try {
     while (ticks < maxTicks && finishedSeconds === null) {
       const snapshot = sim.snapshot();
       maxSpeed = Math.max(maxSpeed, snapshot.player.speed);
-      sim.step(pilot.next({ snapshot, surfNormal: sim.surfNormal(), ladderFacing: sim.ladderFacing() }));
+      sim.step(pilot.next({ snapshot, surfNormal: sim.surfNormal(), ladderFacing: sim.ladderFacing(), ladderTop: sim.ladderTop() }));
       for (const hint of pilot.takeFired()) log.push(`t${sim.tick} hint ${hint}`);
       if (respawned) {
         respawned = false;
-        pilot.resync(sim.snapshot().player.position);
+        pilot.resync(origin());
       }
       ticks++;
     }

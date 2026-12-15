@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runAutopilot } from '../../../src/lib/sim';
+import { createAutopilot, runAutopilot } from '../../../src/lib/sim';
 import { fixtureSim, ofType } from './helpers';
 
 const ROUTE_ID = 'fixture-fast-line';
@@ -44,5 +44,12 @@ describe('autopilot on the fixture course', () => {
 
   it('throws on an unknown route', () => {
     expect(() => runAutopilot(sim, 'nope')).toThrow(/unknown route/);
+  });
+
+  it('throws on a hint past the last spline point', () => {
+    const { sim: bad } = fixtureSim({}, (level) => {
+      level.routes[0]?.hints.push({ at: 12, action: 'jump' });
+    });
+    expect(() => createAutopilot(bad, ROUTE_ID)).toThrow(/jump@12 is past the last spline point \(11\)/);
   });
 });

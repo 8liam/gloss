@@ -18,7 +18,7 @@ describe('gloss meter', () => {
   it('fills while bhopping and drains when stopped', () => {
     const { sim, events } = fixtureSim();
     const pilot = createAutopilot(sim, 'fixture-fast-line');
-    for (let i = 0; i < 4 * 64; i++) sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null }));
+    for (let i = 0; i < 4 * 64; i++) sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null, ladderTop: null }));
     const filled = sim.glossMeter;
     expect(filled).toBeGreaterThan(0.6);
     expect(ofType(events, 'gloss/changed').length).toBeGreaterThan(3);
@@ -71,7 +71,7 @@ describe('gloss field', () => {
     const pilot = createAutopilot(sim, 'fixture-fast-line');
     const percents: number[] = [];
     for (let i = 0; i < 6 * 64; i++) {
-      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null }));
+      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null, ladderTop: null }));
       if (i % 32 === 0) percents.push(sim.snapshot().restoredPercent);
     }
     expect(percents[0]).toBe(0);

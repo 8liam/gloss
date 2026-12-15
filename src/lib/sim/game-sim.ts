@@ -144,6 +144,11 @@ export class GameSim {
     return ladder ? tuple(ladder.facing) : null;
   }
 
+  /** Top Y of the gripped ladder, or null when not on one. */
+  ladderTop(): number | null {
+    return this.controller.onLadder?.max.y ?? null;
+  }
+
   /** Respawn at the last checkpoint, or at `checkpointId` (which becomes the checkpoint). */
   respawn(checkpointId?: string): void {
     const point = (checkpointId && this.respawnPoints.get(checkpointId)) || this.checkpoint;

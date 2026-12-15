@@ -10,6 +10,8 @@ export interface AutopilotView {
   readonly surfNormal: Vec3Tuple | null;
   /** Facing of the gripped ladder, else null. */
   readonly ladderFacing: Vec3Tuple | null;
+  /** Top Y of the gripped ladder, else null. */
+  readonly ladderTop: number | null;
 }
 
 export interface AutopilotOptions {

@@ -74,7 +74,7 @@ describe('respawns', () => {
     const pilot = createAutopilot(sim, 'fixture-fast-line');
     let ticks = 0;
     while (ofType(events, 'orb/picked-up').length === 0 && ticks++ < 10 * 64)
-      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null }));
+      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null, ladderTop: null }));
     expect(sim.snapshot().carryingOrb).toBe('parcel');
     expect(sim.snapshot().timer).toMatchObject({ kind: 'delivery', parSeconds: 18 });
     expect(sim.snapshot().collected.has('orb-start')).toBe(true);
