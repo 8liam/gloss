@@ -22,7 +22,7 @@ import {
   vec3,
   vec4,
   viewportDepthTexture,
-  viewportSharedTexture,
+  viewportTexture,
 } from 'three/tsl';
 import { toMetres, type Level } from '../../contracts';
 import { rgb } from '../materials/material-factory';
@@ -78,12 +78,16 @@ type SunUniforms = ReturnType<typeof createSunUniforms>;
 const usesReflector = (quality: ResolvedQuality, body: WaterBody): boolean =>
   quality.reflections && Math.max(body.size[0], body.size[1]) <= W.reflectorMaxSize;
 
+/** Framebuffer copy the refraction samples. */
+type BehindTexture = ReturnType<typeof viewportTexture>;
+
 /** `disposables` collects GPU resources the material owns beyond itself (the reflector's render targets). */
 function surfaceMaterial(
   quality: ResolvedQuality,
   sun: SunUniforms,
   waterMesh: Mesh,
   body: WaterBody,
+  behindTexture: BehindTexture,
   disposables: { dispose(): void }[],
 ): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: true });
@@ -115,7 +119,7 @@ function surfaceMaterial(
   const thickness = positionView.z.sub(sceneZ).max(0);
   const rawDepth = viewportDepthTexture(screenUV).x;
   const rawThickness = positionView.z.sub(perspectiveDepthToViewZ(rawDepth, cameraNear, cameraFar)).max(0);
-  const behind = viewportSharedTexture(refractUv).rgb;
+  const behind = behindTexture.sample(refractUv).rgb;
   const absorb = smoothstep(0, W.absorptionDepth, thickness);
   const tint = mix(rgb(W.shallowColor), rgb(W.deepColor), absorb);
   const refracted = mix(behind.mul(tint).mul(W.refractionGain), tint, absorb.mul(W.absorptionOpacity));
@@ -148,11 +152,15 @@ export function createWater(level: Level, quality: ResolvedQuality): WaterSystem
   );
   const meshes: Mesh[] = [];
   const disposables: { dispose(): void }[] = [];
+  // One framebuffer copy per render target. viewportSharedTexture keeps a single texture for
+  // every target, so a body drawn inside another body's reflector pass resized it mid-frame and
+  // WebGPU rejected the submit ("Destroyed texture used in a submit").
+  const behindTexture: BehindTexture = viewportTexture();
   for (const body of bodies) {
     const geometry = new PlaneGeometry(body.size[0], body.size[1], 1, 1);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new Mesh(geometry);
-    mesh.material = surfaceMaterial(quality, sun, mesh, body, disposables);
+    mesh.material = surfaceMaterial(quality, sun, mesh, body, behindTexture, disposables);
     mesh.position.copy(body.center);
     mesh.receiveShadow = false;
     mesh.castShadow = false;

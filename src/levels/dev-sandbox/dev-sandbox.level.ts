@@ -97,6 +97,8 @@ export const DEV_SANDBOX_LEVEL = {
     { type: 'checkpoint', id: 'cp-ramp', position: v(50, 0, 55), yaw: 180, radius: u(4) },
     { type: 'water', id: 'lagoon', position: v(-30, -0.4, -50), size: [u(40), u(60)] },
     { type: 'water', id: 'open-sea', position: v(0, -1.2, -20), size: [u(2400), u(2400)] },
+    // Second reflective body: each one draws inside the other's reflector pass (WebGPU regression cover).
+    { type: 'water', id: 'tide-pool', position: v(30, 0.05, -45), size: [u(16), u(16)] },
     { type: 'orb-pickup', id: 'orb-a', position: v(-30, 0.3, -30), deliveryId: 'dev-delivery', radius: u(1.5) },
     { type: 'orb-dropoff', id: 'orb-b', position: v(20, 0, 5), deliveryId: 'dev-delivery', radius: u(2) },
     { type: 'fish', id: 'fish-dev', position: v(-20, 0, -15), fishId: 'dev-fish' },
