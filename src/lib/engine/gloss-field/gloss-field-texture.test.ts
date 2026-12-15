@@ -42,4 +42,26 @@ describe('GlossFieldTexture', () => {
     expect(bytes[2]).toBe(0);
     expect(cleared).toBe(true);
   });
+
+  it('copies every cell when the view resolution or bounds differ, even with a small or no dirty rect', () => {
+    const g = new GlossFieldTexture();
+    g.load(spec);
+    const cells = new Float32Array(32 * 32).fill(0.25);
+    g.upload({
+      resolution: 32,
+      boundsMin: [0, 0],
+      boundsMax: [320, 320],
+      cells,
+      dirty: { x0: 0, z0: 0, x1: 0, z1: 0 },
+      clearDirty: () => undefined,
+    });
+    const bytes = g.debugBytes();
+    expect(bytes.length).toBe(32 * 32);
+    expect(bytes[31 * 32 + 31]).toBe(64);
+
+    // Same resolution, moved bounds, not dirty: still a full copy.
+    const moved = new Float32Array(32 * 32).fill(1);
+    g.upload({ resolution: 32, boundsMin: [100, 0], boundsMax: [420, 320], cells: moved, dirty: null, clearDirty: () => undefined });
+    expect(g.debugBytes()[17 * 32 + 5]).toBe(255);
+  });
 });

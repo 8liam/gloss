@@ -20,7 +20,8 @@ function createDataTexture(resolution: number): DataTexture {
  * sync with the sim's GlossFieldView. `glossNode` is the per-fragment gloss
  * value (0 flat, 1 glossy) every material samples.
  *
- * Upload: only the dirty rect is copied from the view into the CPU buffer.
+ * Upload: only the dirty rect is copied from the view into the CPU buffer
+ * (the whole field when the view's resolution or bounds changed).
  * three's WebGPU renderer has no partial texture upload, so the GPU copy is
  * the whole (at most 512x512 R8 = 256 KiB) texture, once per dirty frame.
  */
@@ -32,6 +33,8 @@ export class GlossFieldTexture {
   /** The sampled node itself: swapping its `.value` retargets every material. */
   private readonly sampled = texture(this.tex, this.uv);
   private resolution = 1;
+  /** Source-unit bounds of the loaded field: [minX, minZ, maxX, maxZ]. */
+  private readonly bounds: [number, number, number, number] = [0, 0, 0, 0];
 
   /** Per-fragment gloss, 0..1. Outside the field bounds it reads GLOSS_OUTSIDE_VALUE. */
   readonly glossNode = select(
@@ -52,6 +55,10 @@ export class GlossFieldTexture {
     }
     const [minX, minZ] = spec.boundsMin;
     const [maxX, maxZ] = spec.boundsMax;
+    this.bounds[0] = minX;
+    this.bounds[1] = minZ;
+    this.bounds[2] = maxX;
+    this.bounds[3] = maxZ;
     this.boundsMin.value.set(toMetres(minX), toMetres(minZ));
     this.boundsInvSize.value.set(1 / toMetres(maxX - minX), 1 / toMetres(maxZ - minZ));
 
@@ -72,11 +79,19 @@ export class GlossFieldTexture {
     this.tex.needsUpdate = true;
   }
 
-  /** Copy the view's dirty rect into the texture and clear it. No-op when clean. */
+  /**
+   * Copy the view's dirty rect into the texture and clear it. No-op when clean.
+   * If the view's resolution or bounds differ from the loaded field, the texture is
+   * rebuilt and every cell is copied, dirty or not.
+   */
   upload(view: GlossFieldView): void {
-    const dirty = view.dirty;
-    if (!dirty) return;
-    if (view.resolution !== this.resolution) {
+    const mismatch =
+      view.resolution !== this.resolution ||
+      view.boundsMin[0] !== this.bounds[0] ||
+      view.boundsMin[1] !== this.bounds[1] ||
+      view.boundsMax[0] !== this.bounds[2] ||
+      view.boundsMax[1] !== this.bounds[3];
+    if (mismatch) {
       this.load({
         resolution: view.resolution,
         boundsMin: [view.boundsMin[0], view.boundsMin[1]],
@@ -84,13 +99,24 @@ export class GlossFieldTexture {
         initial: 'glossy',
         flatRegions: [],
       });
+      const last = view.resolution - 1;
+      this.copyRect(view, 0, 0, last, last);
+      view.clearDirty();
+      return;
     }
+    const dirty = view.dirty;
+    if (!dirty) return;
+    this.copyRect(view, dirty.x0, dirty.z0, dirty.x1, dirty.z1);
+    view.clearDirty();
+  }
+
+  private copyRect(view: GlossFieldView, rx0: number, rz0: number, rx1: number, rz1: number): void {
     const res = this.resolution;
     const data = this.bytes();
-    const x0 = Math.max(0, dirty.x0);
-    const x1 = Math.min(res - 1, dirty.x1);
-    const z0 = Math.max(0, dirty.z0);
-    const z1 = Math.min(res - 1, dirty.z1);
+    const x0 = Math.max(0, rx0);
+    const x1 = Math.min(res - 1, rx1);
+    const z0 = Math.max(0, rz0);
+    const z1 = Math.min(res - 1, rz1);
     for (let z = z0; z <= z1; z++) {
       const row = z * res;
       for (let x = x0; x <= x1; x++) {
@@ -99,7 +125,6 @@ export class GlossFieldTexture {
       }
     }
     this.tex.needsUpdate = true;
-    view.clearDirty();
   }
 
   /** Test hook: the CPU-side byte buffer. */
