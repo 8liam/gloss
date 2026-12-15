@@ -3,7 +3,7 @@ import type { EndingPresentationInput } from '../story-data.schema';
 import { FINAL_CHOICE_FLAG, FINAL_CHOICE_ID, MAX_RESTORED_PERCENT } from '../story.config';
 import { FISH_DATA } from './collectibles.data';
 
-/** Fork outranks the others: a completionist gets it whatever they pick. */
+/** Fork outranks the others: a completionist gets it with either final option. */
 const FORK_PRIORITY = 10;
 const CHOICE_PRIORITY = 1;
 

@@ -1,6 +1,6 @@
 # GLOSS story bible
 
-This is the source of truth for story, tasks, jokes and the ids each level must provide. Story data lives in `src/lib/story/data/`. The tables under "Tasks" and "Level contracts" are generated from that data by `levelContract()` and checked by `tests/unit/story/story-data.test.ts`, so change the data first and the doc second.
+This is the source of truth for story, tasks, jokes and the ids each level must provide. Story data lives in `src/lib/story/data/`. The tables under "Tasks" and "Level contracts" are derived from that data (`levelContract()` returns the per-area ids), and `tests/unit/story/story-data.test.ts` fails if any quest or contract id is missing from this file. Change the data first and the doc second.
 
 ## Premise
 
@@ -28,7 +28,7 @@ Wren is never gendered and never gets a pronoun of any kind. That rules out masc
 
 ### Wren Sato
 
-A syncer from Lagoon Key. Fast, quiet, bad at standing still. Speaks in two to five words, usually a yes. The player is the one doing the talking, with their feet.
+A syncer from Lagoon Key. Fast, quiet, bad at standing still. Speaks in two to five words, usually a yes. Wren's feet do the rest of the talking.
 
 ### Pip
 
@@ -106,7 +106,7 @@ The final choice is `final-choice` in dialogue `final-council`, with options `ar
 | Update | `choices.final-choice == update` | 1 |
 | Fork (secret, true) | flag `final-choice-made`, every area in `AREA_IDS` at `restoredPercent` 100, and every fish in the fish registry rescued | 10 |
 
-Fork outranks both, so a completionist gets Fork whichever option they pick. Lagoon Key starts at 100% because it is never flattened. Missing one fish, or one area at 99%, falls back to the chosen ending.
+Fork outranks both, so a completionist gets Fork with either option. Lagoon Key starts at 100% because it is never flattened. Missing one fish, or one area at 99%, falls back to the chosen ending.
 
 ### Archive
 

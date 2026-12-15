@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AREA_IDS, SKILL_IDS } from '../../../src/lib/contracts';
 import {
+  AREA_ID_PREFIX,
   BANNED_REFERENCES,
   GENDERED_WORDS,
   WREN_BANNED_PRONOUNS,
@@ -65,6 +66,14 @@ describe('story data', () => {
     expect(new Set(triggerIds).size).toBe(triggerIds.length);
     const deliveryIds = contracts.flatMap((c) => c.deliveries.map((d) => d.deliveryId));
     expect(new Set(deliveryIds).size).toBe(deliveryIds.length);
+  });
+
+  it('prefixes every trigger, delivery and route id with its area', () => {
+    AREA_IDS.forEach((area) => {
+      const c = levelContract(area);
+      const ids = [...c.triggers.map((t) => t.triggerId), ...c.deliveries.map((d) => d.deliveryId), ...c.routes.map((r) => r.routeId)];
+      ids.forEach((id) => expect(id.startsWith(`${AREA_ID_PREFIX[area]}-`), `${area}: ${id}`).toBe(true));
+    });
   });
 
   it('every fish is rescuable through a quest', () => {

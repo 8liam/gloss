@@ -12,7 +12,7 @@ export interface Harness {
   events: GameEvent[];
 }
 
-/** Fresh save, a bus that rethrows listener errors, and a runtime that ends dialogue itself. */
+/** Fresh save, a bus that rethrows listener errors, and a runtime that waits for dialogue/ended like a real dialogue box. */
 export function createHarness(save: SaveData = createEmptySave(), seed?: number): Harness {
   const bus = new EventBus((error) => {
     throw error;
