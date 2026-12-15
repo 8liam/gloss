@@ -32,9 +32,10 @@ const uplinkClimb = (release: number, crouch: number): HintInput[] => [
 
 /**
  * Story-order playthrough of the Media District. Main legs: arrive, meet
- * Plain, meet Dash, repaint the Low Feed past 60%, reach the uplink, leave.
- * Side legs run as one tour from the uplink back to the uplink, so the exit
- * leg starts in the same place with or without them.
+ * Plain, meet Dash, repaint the Low Feed past 60%, reach the uplink.
+ * Side legs run as one tour from the uplink back to the uplink, so the
+ * `exit-lagoon-key` spline starts in the same place with or without them.
+ * Legs never leave the area; the playthrough driver walks the exit spline.
  */
 export const walkthrough: WalkthroughInput = {
   area: 'media-district',
@@ -96,6 +97,5 @@ export const walkthrough: WalkthroughInput = {
       hints: [arrive(1), { at: 3, action: 'hold-jump' }, ...uplinkClimb(4, 5)],
     },
 
-    { id: 'exit', splineId: 'wt-exit', maxSeconds: S.short },
   ],
 };
