@@ -12,17 +12,21 @@ import { buildLine, hint, type LineStep } from './greenhouse-arcology.line';
 const FOOT = 8;
 const at = (top: number): number => top + FOOT;
 
-const { terracesA, tier1, tier2, terracesB, canopy } = LAYOUT;
+const { terracesA, tier1, tier2, terracesB, canopy, shaft } = LAYOUT;
 
 /** Spawn on the atrium tiles, facing east toward the terraces. */
 export const SPAWN: Vec3Tuple = [700, FOOT, 0];
 /** Junction south of the solar roof where the descent ends and side trips start and finish. */
 export const HUB: Vec3Tuple = [100, FOOT, -2300];
 
-/** Lane (z) from the top terrace to the vault shaft, square-on to the shaft's west wall. */
-export const VAULT_LANE = 1976;
-/** Seed catalogue orb on the top terrace, on a straight of the vault lane (the pilot cuts corners). */
-export const SEED_ORB: Vec3Tuple = [2000, TIER3_TOP + 36, VAULT_LANE];
+/** Seed catalogue orb in the far north-east corner of the fern garden, the furthest floor from the vault. */
+export const SEED_ORB: Vec3Tuple = [4400, 36, 3380];
+/** The orb's spot on the garden floor, for lines that run through it. */
+const SEED_ORB_FLOOR: Vec3Tuple = [SEED_ORB[0], FOOT, SEED_ORB[2]];
+/** X of the north-south lane into the vault shaft: its east side, so a drop from the north falls clear of the ladder on the west wall. */
+const VAULT_X = shaft.xMax - 56;
+/** Vault floor at the bottom of the shaft, by the south wall where a drop from the north lands. Inside the drop-off radius. */
+export const VAULT_FLOOR: Vec3Tuple = [VAULT_X, FOOT, shaft.zMin + 40];
 
 /** Where the roof surf meets the lawn, south of the wedge. */
 export const SURF_EXIT: Vec3Tuple = [60, FOOT, -1500];
@@ -98,6 +102,9 @@ export const ROOF_SURF: LineStep[] = [
 /** The intended speedrun line, spawn to the lawn. */
 export const FAST_LINE = buildLine(ATRIUM_RUN, TERRACES_A, TRELLIS_1, TERRACES_B, TRELLIS_2, CANOPY_RUN, ROOF_SURF);
 
+/** Two steps west of the trellis-2 top: the pilot keeps facing the wall until it is off the ladder. */
+const CANOPY_LANDING: Vec3Tuple = [1450, at(canopy.top), 2100];
+
 /** Dash's vine climb: both trellises and every planter in between, from the foot of the A terraces to the canopy. */
 export const VINE_CLIMB = buildLine(
   [hint(CHECKPOINTS.terraces, 'release-jump')],
@@ -105,31 +112,53 @@ export const VINE_CLIMB = buildLine(
   TRELLIS_1,
   TERRACES_B,
   TRELLIS_2.slice(0, 3),
-  [[1450, at(canopy.top), 2100]],
+  [CANOPY_LANDING],
 );
 
-/** Sticky-note line: the misting deck to the top-terrace glass, along the north lane. */
-export const STICKY_NOTE_LINE = buildLine([
-  hint(CHECKPOINTS.deck, 'release-jump'),
-  [3600, at(tier2.top), 1800],
-  ...stepClimb(facesB, -1, tier2.top, 1800),
-  [1680, at(TIER3_TOP), 1800],
+/** Lawn south of the roof to the first planter, run to the release point: shared by the sticky-note line and the seed vault. */
+const LAWN_TO_TERRACES: LineStep[] = [[1000, FOOT, -1550], hint([1700, FOOT, 0], 'release-jump')];
+
+/**
+ * Sticky-note line: the whole terrace line, from the lawn up both planter
+ * runs to the top-terrace glass, along the north lane.
+ */
+export const STICKY_NOTE_LINE = buildLine(
+  [CHECKPOINTS.lawn],
+  LAWN_TO_TERRACES,
+  TERRACES_A,
+  TRELLIS_1,
+  [[3600, at(tier2.top), 1800]],
+  stepClimb(facesB, -1, tier2.top, 1800),
+  [[1680, at(TIER3_TOP), 1800]],
+);
+
+/** From the top terrace down into the fern garden and east to the catalogue orb. Not timed: the delivery starts at the pickup. */
+export const SEED_ORB_APPROACH = buildLine([
+  CHECKPOINTS.topTerrace,
+  [2000, at(TIER3_TOP), 2100],
+  [2000, FOOT, 2500],
+  [3600, FOOT, 2960],
+  [4460, FOOT, 2960],
+  // Hook round the corner so Wren takes the orb already heading west.
+  [4540, FOOT, 3200],
+  SEED_ORB_FLOOR,
 ]);
 
 /**
- * Seed vault delivery: the catalogue orb waits on the top terrace. Carry it
- * east down the B planters along the vault lane, then drop down the ladder
- * shaft to the vault floor. The lane meets the shaft square-on from the west,
- * so the fall stays clear of the ladder on the north wall.
+ * Seed vault delivery, from the catalogue orb in the far north-east corner
+ * of the fern garden to the vault at the foot of a shaft in the canopy. The
+ * deck and the plant-room glass wall the garden off from the atrium, so the
+ * carry goes all the way round: west along the garden, south down the lawn
+ * past the roof, then the whole climb (four crouch-jumps, a trellis, three
+ * crouch-jumps, a trellis) and a drop down the shaft.
  */
-export const SEED_VAULT_LINE = buildLine([
-  CHECKPOINTS.topTerrace,
-  [1800, at(TIER3_TOP), VAULT_LANE],
-  [SEED_ORB[0], at(TIER3_TOP), VAULT_LANE],
-  [2500, TIER3_TOP - 56, VAULT_LANE],
-  [2900, TIER3_TOP - 120, VAULT_LANE],
-  [3150, at(tier2.top), VAULT_LANE],
-  [3296, at(tier2.top), VAULT_LANE],
-  [3296, 8, VAULT_LANE],
-]);
-
+export const SEED_VAULT_LINE = buildLine(
+  // The lawn corner is wide: the carry arrives at hop speed (1000+ u/s) and would clip the pufferfish shelf on a tight turn.
+  [SEED_ORB_FLOOR, [-200, FOOT, 3380], [-200, FOOT, -2000], [400, FOOT, -2450], [1150, FOOT, -2300], [1150, FOOT, -1550]],
+  LAWN_TO_TERRACES.slice(1),
+  TERRACES_A,
+  TRELLIS_1,
+  TERRACES_B,
+  TRELLIS_2.slice(0, 3),
+  [CANOPY_LANDING, [VAULT_X, at(canopy.top), 1700], [VAULT_X, at(canopy.top), shaft.zMax + 40], VAULT_FLOOR],
+);

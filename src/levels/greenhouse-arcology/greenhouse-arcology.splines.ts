@@ -1,5 +1,5 @@
 import type { LevelRoute, LevelSpline, Vec3Tuple } from '../../lib/contracts';
-import { GA_PARS } from './greenhouse-arcology.config';
+import { GA_FLATTENER, GA_PARS } from './greenhouse-arcology.config';
 import type { Line, RouteHint } from './greenhouse-arcology.line';
 import { FAST_LINE, SEED_VAULT_LINE, STICKY_NOTE_LINE, VINE_CLIMB } from './greenhouse-arcology.lines';
 import { WALKTHROUGH_LINES } from './greenhouse-arcology.walkthrough-lines';
@@ -16,30 +16,38 @@ function routed(id: string, line: Line, route: RouteSpline['route']): RouteSplin
   return { id, points: line.points, closed: false, hints: line.hints, route };
 }
 
-function patrol(id: string, points: Vec3Tuple[], closed = true): RouteSpline {
-  return { id, points, closed, hints: [] };
+function patrol(id: string, points: readonly Vec3Tuple[], closed: boolean): RouteSpline {
+  return { id, points: [...points], closed, hints: [] };
 }
+
+/**
+ * Flattener patrols, open lines it ping-pongs along. Each runs beside a stretch where stopping is
+ * tempting, high enough to clear every brush along it:
+ * - terrace: south of the A planters at y=300, 320u off the lane, from the first face to the last.
+ * - tier1: over the east service corridor, 420u east of the trellis-1 foot, below the deck lip.
+ * - canopy: along the canopy's north edge, 420u north of the trellis-2 top; the radio is 880u away.
+ */
+export const PATROLS = {
+  terrace: [
+    [2450, 300, -320],
+    [3750, 300, -320],
+  ],
+  tier1: [
+    [4520, 300, 1000],
+    [4520, 300, 1300],
+  ],
+  canopy: [
+    [1100, 1040, 2520],
+    [1560, 1040, 2520],
+  ],
+} as const satisfies Record<keyof typeof GA_FLATTENER, readonly Vec3Tuple[]>;
 
 export const routeSplines: RouteSpline[] = [
   routed('ga-fast-line', FAST_LINE, { id: 'ga-fast-line', kind: 'fast-line', parSeconds: GA_PARS.fastLine }),
   routed('ga-vine-climb', VINE_CLIMB, { id: 'ga-vine-climb', kind: 'time-trial', parSeconds: GA_PARS.vineClimb }),
   routed('ga-sticky-note-line', STICKY_NOTE_LINE, { id: 'ga-sticky-note-line', kind: 'time-trial', parSeconds: GA_PARS.stickyNoteLine }),
   routed('ga-seed-vault', SEED_VAULT_LINE, { id: 'ga-seed-vault', kind: 'delivery', parSeconds: GA_PARS.seedVault }),
-  // Flatteners hover between terraces, off the line: they punish a stall at a step face, not a clean run.
-  patrol('patrol-terraces', [
-    [2700, 150, -520],
-    [3700, 300, -520],
-  ], false),
-  patrol('patrol-tier-1', [
-    [4360, 340, 500],
-    [4360, 340, 1300],
-  ], false),
-  patrol('patrol-canopy', [
-    [700, 1040, 2450],
-    [1500, 1040, 2450],
-    [1500, 1040, 2520],
-    [700, 1040, 2520],
-  ]),
+  ...Object.entries(PATROLS).map(([zone, points]) => patrol(`patrol-${zone}`, points, false)),
 ];
 
 export const walkthroughSplines: LevelSpline[] = Object.entries(WALKTHROUGH_LINES).map(([id, line]) => ({

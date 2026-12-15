@@ -29,7 +29,8 @@ export const walkthrough: WalkthroughInput = {
   legs: [
     leg('wt-arrival', 20, { then: talk('npc-dash-greenhouse') }),
     leg('wt-repaint-atrium', 60),
-    leg('wt-climb', 60, { then: [{ kind: 'wait', seconds: GA_WALKTHROUGH_WAIT.radio }] }),
+    // No stand-still at the radio: the canopy Flattener picks Wren up at the trellis top, so Ada's call is heard on the move.
+    leg('wt-climb', 60),
     leg('wt-roof-descent', 30, { then: [{ kind: 'wait', seconds: GA_WALKTHROUGH_WAIT.talk }] }),
 
     side('wt-pufferfish-mika', 20, talk('npc-mika-greenhouse')),
@@ -41,8 +42,9 @@ export const walkthrough: WalkthroughInput = {
     side('wt-sticky-note-approach', 30),
     side('wt-sticky-note-line', 45),
     side('wt-seed-vault-tender', 20, talk('npc-mist-tender')),
-    side('wt-seed-vault-run', 30),
-    side('wt-vault-climb', 30, talk('npc-gardener')),
+    side('wt-seed-orb', 30),
+    side('wt-seed-vault-run', 75),
+    side('wt-vault-climb', 40, talk('npc-gardener')),
     side('wt-dew-leaf', 30),
     side('wt-dew-leaf-return', 60),
 

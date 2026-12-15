@@ -12,8 +12,10 @@ import {
   TERRACES_B,
   TRELLIS_1,
   TRELLIS_2,
+  SEED_ORB_APPROACH,
   SEED_VAULT_LINE,
   STICKY_NOTE_LINE,
+  VAULT_FLOOR,
   VINE_CLIMB,
 } from './greenhouse-arcology.lines';
 
@@ -23,9 +25,10 @@ import {
  * ends at HUB too, so a main-story playthrough can skip it and still chain.
  */
 const F = 8;
-const { tier2, canopy, irrigationTower: tower, shelf } = LAYOUT;
+const { tier2, canopy, irrigationTower: tower, shelf, shaft } = LAYOUT;
 const DECK = tier2.top + F;
 const TOP = TIER3_TOP + F;
+const CANOPY = canopy.top + F;
 
 /** Where each leg ends, for the next leg's first point. */
 const DASH_SPOT: Vec3Tuple = [1380, F, -380];
@@ -36,10 +39,15 @@ const SHELF_EXIT: Vec3Tuple = [1500, F, -1950];
 const TOWER_MIKA_SPOT: Vec3Tuple = [1980, F, -900];
 const TOWER_FOOT: Vec3Tuple = [2300, F, -1520];
 const STICKY_END: Vec3Tuple = [1680, TOP, 1800];
-const TENDER_SPOT: Vec3Tuple = [1700, TOP, 1880];
-const VAULT_FLOOR: Vec3Tuple = [3296, F, 1976];
+const TENDER_SPOT: Vec3Tuple = [1700, TOP, 1990];
 const GARDENER_SPOT: Vec3Tuple = [3500, DECK, 2060];
 const LEAF_SPOT: Vec3Tuple = [4200, 200, 2660];
+/** Past the wallpaper on the line in from the balcony, still on the leaf, so the leg cannot end while Wren is in the air above it. */
+const LEAF_END: Vec3Tuple = [4300, 200, 2667];
+/** First point of the canopy run, the heading off the vine-climb finish. */
+const CANOPY_HEADING: Vec3Tuple = [1050, CANOPY, 1700];
+/** Foot of the vault ladder on the shaft's west wall. */
+const VAULT_LADDER_FOOT: Vec3Tuple = [shaft.xMin + 20, F, (shaft.zMin + shaft.zMax) / 2];
 const VINE_END = VINE_CLIMB.points[VINE_CLIMB.points.length - 1] ?? CHECKPOINTS.canopy;
 
 /** Ring insets (from the flat region's edge) for the atrium repaint spiral, outermost first. */
@@ -113,21 +121,26 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
   ]),
   'wt-vine-climb-dash': buildLine([TOWER_FOOT, hint([2000, F, -1500], 'release-jump'), DASH_SPOT]),
   'wt-vine-climb-run': buildLine(start(DASH_SPOT, [1900, F, 0], 'release-jump'), [[1900, F, 0]], stepsOf(VINE_CLIMB)),
-  'wt-sticky-note-approach': buildLine([
-    VINE_END,
-    [1800, TOP, 1500],
-    [2400, TOP - 64, 1500],
-    [2800, TOP - 128, 1500],
-    hint([3300, DECK, 1500], 'release-jump'),
-    CHECKPOINTS.deck,
+  // Off the canopy and down the solar roof to the lawn, where the sticky-note line starts.
+  'wt-sticky-note-approach': buildLine(start(VINE_END, CANOPY_HEADING, 'hold-jump'), CANOPY_RUN, ROOF_SURF.slice(0, -2), [
+    hint(SURF_EXIT, 'release-jump'),
+    CHECKPOINTS.lawn,
   ]),
   'wt-sticky-note-line': STICKY_NOTE_LINE,
   'wt-seed-vault-tender': buildLine(start(STICKY_END, TENDER_SPOT, 'release-jump'), [TENDER_SPOT]),
-  'wt-seed-vault-run': buildLine([TENDER_SPOT], stepsOf(SEED_VAULT_LINE).slice(1)),
-  'wt-vault-climb': buildLine(start(VAULT_FLOOR, [3296, F, 2048], 'release-jump'), [
-    [3296, F, 2048],
-    [3296, DECK, 2048],
-    [3296, DECK, 2140],
+  'wt-seed-orb': buildLine([TENDER_SPOT], stepsOf(SEED_ORB_APPROACH).slice(1)),
+  'wt-seed-vault-run': SEED_VAULT_LINE,
+  // Up the vault ladder onto the canopy, off its east edge onto the top terrace, down the B planters to the gardener.
+  'wt-vault-climb': buildLine(start(VAULT_FLOOR, VAULT_LADDER_FOOT, 'release-jump'), [
+    VAULT_LADDER_FOOT,
+    [VAULT_LADDER_FOOT[0], CANOPY, VAULT_LADDER_FOOT[2]],
+    [shaft.xMin - 80, CANOPY, VAULT_LADDER_FOOT[2]],
+    [shaft.xMin - 80, CANOPY, 1500],
+    [canopy.xMax - 20, CANOPY, 1500],
+    [1700, TOP, 1500],
+    [2400, TOP - 64, 1500],
+    [2800, TOP - 128, 1500],
+    [3300, DECK, 1500],
     GARDENER_SPOT,
   ]),
   'wt-dew-leaf': buildLine([
@@ -135,10 +148,12 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
     [4200, DECK, 1500],
     [3760, DECK, 1750],
     [3760, DECK, 2490],
-    [3820, 380, 2600],
-    hint([4060, 200, 2650], 'release-jump'),
+    // Release in the air off the balcony, so Wren lands on the leaf and runs instead of hopping over the wallpaper.
+    hint([3820, 380, 2600], 'release-jump'),
+    [4060, 200, 2650],
     LEAF_SPOT,
+    LEAF_END,
   ]),
-  'wt-dew-leaf-return': buildLine([LEAF_SPOT, [4200, F, 3100], [-300, F, 3150], hint([-300, F, -1400], 'release-jump'), HUB]),
+  'wt-dew-leaf-return': buildLine([LEAF_END, [4200, F, 3100], [-300, F, 3150], hint([-300, F, -1400], 'release-jump'), HUB]),
   'wt-exit': buildLine([HUB, [-1000, F, -1500], [-1900, F, -1500]]),
 };

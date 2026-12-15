@@ -24,15 +24,19 @@ export const GA_TERRACE = {
 /** Solar-glass roof pitch, degrees from horizontal. Inside the 50-70 comfortable surf band. */
 export const GA_ROOF_PITCH = 60;
 
-/** Flattener patrols. Hunting speed in u/s, aggro radius in units. */
+/**
+ * Flattener hunters, in u/s and units. Each one patrols beside the line, not on it, so it can only
+ * acquire a runner from the side or behind, and each hunts slower than the line moves past it:
+ * run speed between planter faces is 250 and a ladder climbs at 200. A player who stops inside the
+ * aggro radius is caught; one who keeps moving is not.
+ */
 export const GA_FLATTENER = {
-  terrace: { speed: 220, aggroRadius: 240 },
-  tier1: { speed: 220, aggroRadius: 200 },
-  canopy: { speed: 240, aggroRadius: 220 },
+  terrace: { id: 'flattener-terraces', speed: 160, aggroRadius: 450 },
+  tier1: { id: 'flattener-tier-1', speed: 100, aggroRadius: 480 },
+  canopy: { id: 'flattener-canopy', speed: 150, aggroRadius: 470 },
 } as const;
 
-/** Walkthrough stand-still times, seconds: an NPC chat, and Ada's radio call on the canopy. */
+/** Walkthrough stand-still time after an NPC chat, seconds. */
 export const GA_WALKTHROUGH_WAIT = {
   talk: 2,
-  radio: 6,
 } as const;

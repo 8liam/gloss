@@ -10,9 +10,9 @@ type LadderInput = NonNullable<LevelInput['ladders']>[number];
  *   ground        y=0      lawn (west), atrium (south), fern garden (north)
  *   terraces A    y=64..256  four planter steps east along z=0, crouch-jump each
  *   tier 1        y=256    landing north to the first vine trellis
- *   tier 2 deck   y=512    misting deck, seed-vault shaft, monstera balcony
+ *   tier 2 deck   y=512    misting deck, monstera balcony
  *   terraces B    y=576..704 three planter steps west along the deck
- *   canopy        y=960    radio mast; the solar-glass roof falls west from its edge
+ *   canopy        y=960    radio mast, seed-vault shaft; the solar-glass roof falls west from its edge
  */
 export const LAYOUT = {
   ground: { min: [-1400, -3000], max: [4600, 3600] },
@@ -20,7 +20,8 @@ export const LAYOUT = {
   terracesA: { faceX: 2600, endX: 4400, zMin: -400, zMax: 400, steps: 4 },
   tier1: { min: [3752, 400], max: [4400, 1400], top: 256 },
   tier2: { xMin: 1600, xMax: 4400, zMin: 1400, zMax: 2200, top: 512 },
-  shaft: { xMin: 3200, xMax: 3392, zMin: 1880, zMax: 2072 },
+  /** Seed-vault shaft down through the canopy's south-east corner to the vault on the garden floor. */
+  shaft: { xMin: 1300, xMax: 1492, zMin: 1100, zMax: 1292 },
   terracesB: { faceX: 3000, zMin: 1400, zMax: 2200, steps: 3 },
   canopy: { xMin: 600, xMax: 1600, zMin: 1000, zMax: 2600, top: 960 },
   roof: { zMin: -1400, zMax: 2600 },
@@ -34,6 +35,8 @@ export const LAYOUT = {
    */
   leaf: { min: [3980, 2500], max: [4400, 2900], top: 192 },
   irrigationTower: { min: [2200, -1300], max: [2400, -1100], top: 448 },
+  /** Plant-room glass across the east service corridor, so the garden only reaches the atrium around the west lawn. */
+  plantRoom: { xMin: 4400, xMax: 4600, zMin: 1400, zMax: 1432 },
   shelf: { xMin: 1600, xMax: 1800, zMin: -1720, zMax: -1500, floor: 64, ceiling: 130, top: 200, wall: 16 },
   pier: { min: [-2000, -1700], max: [-1400, -1300] },
   envelope: { height: 1400, thickness: 32 },
@@ -84,15 +87,12 @@ function terraces(): BrushInput[] {
   ];
 }
 
-/** Tier-2 deck, built around the open seed-vault shaft. */
+/** Tier-2 misting deck with the railed monstera balcony off its north edge. */
 function deck(): BrushInput[] {
-  const { tier2: t, shaft: s, balcony, stalk } = LAYOUT;
+  const { tier2: t, balcony, stalk } = LAYOUT;
   const rail = t.top + RAIL_HEIGHT;
   return [
-    box('deck-west', [t.xMin, 0, t.zMin], [s.xMin, t.top, t.zMax], 'concrete', ['route']),
-    box('deck-east', [s.xMax, 0, t.zMin], [t.xMax, t.top, t.zMax], 'concrete', ['route']),
-    box('deck-shaft-south', [s.xMin, 0, t.zMin], [s.xMax, t.top, s.zMin], 'concrete'),
-    box('deck-shaft-north', [s.xMin, 0, s.zMax], [s.xMax, t.top, t.zMax], 'concrete'),
+    box('deck', [t.xMin, 0, t.zMin], [t.xMax, t.top, t.zMax], 'concrete', ['route']),
     box('deck-rail-west', [t.xMin, t.top, t.zMax - 16], [balcony.xMin, rail, t.zMax], 'glass'),
     box('deck-rail-east', [balcony.xMax, t.top, t.zMax - 16], [t.xMax, rail, t.zMax], 'glass'),
     box('monstera-balcony', [balcony.xMin, t.top - SLAB, t.zMax], [balcony.xMax, t.top, balcony.zMax], 'wood'),
@@ -102,16 +102,19 @@ function deck(): BrushInput[] {
   ];
 }
 
-/** Canopy block and the solar-glass roof wedge that falls west from its edge (the descent surf). */
+/** Canopy block, built around the seed-vault shaft, and the solar-glass roof wedge that falls west from its edge (the descent surf). */
 function canopyAndRoof(): BrushInput[] {
-  const { canopy: c, roof } = LAYOUT;
+  const { canopy: c, roof, shaft: s } = LAYOUT;
   const pitch = (GA_ROOF_PITCH * Math.PI) / 180;
   const nx = -Math.sin(pitch);
   const ny = Math.cos(pitch);
   // Slope plane through the canopy edge (c.xMin, c.top): dot(n, p) = dist.
   const slopeDist = nx * c.xMin + ny * c.top;
   return [
-    box('canopy', [c.xMin, 0, c.zMin], [c.xMax, c.top, c.zMax], 'glass', ['landmark']),
+    box('canopy-south', [c.xMin, 0, c.zMin], [c.xMax, c.top, s.zMin], 'glass', ['landmark']),
+    box('canopy-north', [c.xMin, 0, s.zMax], [c.xMax, c.top, c.zMax], 'glass', ['landmark']),
+    box('canopy-west', [c.xMin, 0, s.zMin], [s.xMin, c.top, s.zMax], 'glass', ['landmark']),
+    box('canopy-east', [s.xMax, 0, s.zMin], [c.xMax, c.top, s.zMax], 'glass', ['landmark']),
     {
       id: 'solar-roof',
       kind: 'planes',
@@ -130,7 +133,7 @@ function canopyAndRoof(): BrushInput[] {
 
 /** The arcology's glass envelope around the ground, open on the west for the pier. */
 function envelope(): BrushInput[] {
-  const { ground: g, pier, envelope: e } = LAYOUT;
+  const { ground: g, pier, envelope: e, plantRoom: r } = LAYOUT;
   const [x0, z0] = g.min;
   const [x1, z1] = g.max;
   const t = e.thickness;
@@ -141,6 +144,7 @@ function envelope(): BrushInput[] {
     box('envelope-east', [x1, 0, z0], [x1 + t, h, z1], 'glass', ['landmark']),
     box('envelope-west-south', [x0 - t, 0, z0], [x0, h, pier.min[1]], 'glass', ['landmark']),
     box('envelope-west-north', [x0 - t, 0, pier.max[1]], [x0, h, z1], 'glass', ['landmark']),
+    box('plant-room-glass', [r.xMin, 0, r.zMin], [r.xMax, h, r.zMax], 'glass'),
   ];
 }
 
@@ -160,16 +164,16 @@ function gates(): BrushInput[] {
 
 /** Render-only dressing: vines on the trellis walls, solar panels, misting towers, bonsai planters. */
 function decor(): BrushInput[] {
-  const { tier2: t, canopy: c } = LAYOUT;
+  const { tier2: t, canopy: c, shaft: s } = LAYOUT;
   return [
     box('vines-trellis-1', [3980, 256, t.zMin - 8], [4220, t.top, t.zMin - 2], 'foliage', [], false),
     box('vines-trellis-2', [c.xMax + 2, 704, 1980], [c.xMax + 8, c.top, 2220], 'foliage', [], false),
-    box('vines-shaft', [3210, 0, 2064], [3382, t.top, 2070], 'foliage', [], false),
+    box('vines-shaft', [s.xMin + 2, 0, s.zMin + 10], [s.xMin + 8, c.top, s.zMax - 10], 'foliage', [], false),
     box('canopy-solar-panels', [700, c.top + 200, 1100], [1500, c.top + 216, 2500], 'glass', ['landmark'], false),
     box('misting-tower-north', [2168, 0, 1068], [2232, 640, 1132], 'metal', ['landmark']),
     box('misting-tower-south', [868, 0, -1932], [932, 640, -1868], 'metal', ['landmark']),
     box('radio-mast', [1030, c.top, 2430], [1070, c.top + 320, 2470], 'metal', ['landmark']),
-    box('vault-fans', [3220, 0, 1890], [3372, 24, 1900], 'metal', [], false),
+    box('vault-fans', [s.xMin + 20, 0, s.zMax - 10], [s.xMax - 20, 24, s.zMax], 'metal', [], false),
   ];
 }
 
@@ -181,13 +185,16 @@ function ladder(id: string, x: [number, number], y: [number, number], z: [number
 }
 
 const { tier1, tier2, shaft, canopy, irrigationTower } = LAYOUT;
+/** Z span of the vault ladder: the whole west wall bar a 10u margin, so any touch on that wall grabs it. */
+const VAULT_LADDER_Z = [shaft.zMin + 10, shaft.zMax - 10] as const;
 /** Top terrace (B3) floor. */
 const TIER3_TOP = tier2.top + GA_TERRACE.stepRise * LAYOUT.terracesB.steps;
 
 export const ladders: LadderInput[] = [
   ladder('trellis-1', [4068, 4132], [tier1.top, tier2.top], [tier2.zMin - LADDER_THICKNESS, tier2.zMin], [0, 0, -1]),
   ladder('trellis-2', [canopy.xMax, canopy.xMax + LADDER_THICKNESS], [TIER3_TOP, canopy.top], [2068, 2132], [1, 0, 0]),
-  ladder('vault-shaft', [3264, 3328], [0, tier2.top], [shaft.zMax - LADDER_THICKNESS, shaft.zMax], [0, 0, -1]),
+  // On the shaft's west wall: a drop from the north falls clear of it, and the climb out tops onto the canopy.
+  ladder('vault-shaft', [shaft.xMin, shaft.xMin + LADDER_THICKNESS], [0, canopy.top], [VAULT_LADDER_Z[0], VAULT_LADDER_Z[1]], [1, 0, 0]),
   ladder('irrigation', [2268, 2332], [0, irrigationTower.top], [irrigationTower.max[1], irrigationTower.max[1] + LADDER_THICKNESS], [0, 0, 1]),
 ];
 

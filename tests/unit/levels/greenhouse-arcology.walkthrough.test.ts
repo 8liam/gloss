@@ -8,6 +8,7 @@ import {
   type GameEvent,
   type Vec3Tuple,
 } from '../../../src/lib/contracts';
+import { PLAYTHROUGH } from '../../../src/lib/game/playthrough/playthrough.config';
 import { Autopilot, GameSim, SplinePath } from '../../../src/lib/sim';
 import { level as levelInput } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.level';
 import { walkthrough as walkthroughInput } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.walkthrough';
@@ -20,8 +21,6 @@ import { walkthrough as walkthroughInput } from '../../../src/levels/greenhouse-
 const level = LevelSchema.parse(levelInput);
 const walkthrough = WalkthroughSchema.parse(walkthroughInput);
 
-/** A leg must begin this close to its spline's first point (units), so legs really chain. */
-const START_TOLERANCE = 128;
 /** The end counts as reached inside this horizontal radius and height band (units)... */
 const END_RADIUS = 40;
 const END_HEIGHT = 64;
@@ -36,7 +35,8 @@ const RESTORE_FOR_RADIO = 60;
 interface LegResult {
   readonly id: string;
   readonly optional: boolean;
-  readonly startGap: number;
+  /** Horizontal and vertical distance from the player to the spline's first point when the leg starts. */
+  readonly startGap: { readonly xz: number; readonly y: number };
   readonly reached: boolean;
   readonly seconds: number;
   readonly respawns: number;
@@ -63,7 +63,7 @@ beforeAll(() => {
     if (!spline) throw new Error(`leg ${leg.id}: no spline ${leg.splineId}`);
     const first = spline.points[0] ?? [0, 0, 0];
     const end = spline.points[spline.points.length - 1] ?? first;
-    const startGap = Math.hypot(origin()[0] - first[0], origin()[1] - first[1], origin()[2] - first[2]);
+    const startGap = { xz: Math.hypot(origin()[0] - first[0], origin()[2] - first[2]), y: Math.abs(origin()[1] - first[1]) };
     const pilot = new Autopilot({ id: leg.id, kind: 'time-trial', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints }, spline);
     const path = new SplinePath(spline.points);
     let segment = path.project(origin()).segment;
@@ -108,7 +108,9 @@ describe('greenhouse-arcology walkthrough', () => {
     it(`leg ${leg.id}${leg.optional ? ' (optional)' : ''} reaches its spline end without respawning`, () => {
       const result = legs.find((l) => l.id === leg.id);
       expect(result, `leg ${leg.id} ran`).toBeDefined();
-      expect(result?.startGap, 'starts where the last leg stopped').toBeLessThan(START_TOLERANCE);
+      // The same start check as the playthrough driver: XZ and height tolerances, separately.
+      expect(result?.startGap.xz, 'starts where the last leg stopped (XZ)').toBeLessThan(PLAYTHROUGH.legStartTolerance);
+      expect(result?.startGap.y, 'starts where the last leg stopped (height)').toBeLessThan(PLAYTHROUGH.legStartHeightTolerance);
       expect(result?.reached, `reached within ${leg.maxSeconds}s`).toBe(true);
       expect(result?.respawns).toBe(0);
     });
@@ -135,6 +137,6 @@ describe('greenhouse-arcology walkthrough', () => {
   });
 
   it('ends on the pier back to Lagoon Key', () => {
-    expect(events.at(-1)?.type === 'area/exited' || events.some((e) => e.type === 'area/exited' && e.target === 'lagoon-key')).toBe(true);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'area/exited', target: 'lagoon-key' }));
   });
 });

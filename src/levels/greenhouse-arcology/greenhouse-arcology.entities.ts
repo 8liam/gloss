@@ -2,6 +2,7 @@ import type { LevelInput } from '../../lib/contracts';
 import { GA_FLATTENER } from './greenhouse-arcology.config';
 import { LAYOUT, TIER3_TOP } from './greenhouse-arcology.geometry';
 import { CHECKPOINTS, SEED_ORB, SPAWN } from './greenhouse-arcology.lines';
+import { PATROLS } from './greenhouse-arcology.splines';
 
 type EntityInput = LevelInput['entities'][number];
 
@@ -24,7 +25,7 @@ const npcs: EntityInput[] = [
     dialogueId: 'ga-gardener',
     ambientId: 'ga-citizens',
   },
-  { type: 'npc', id: 'npc-mist-tender', position: [1760, TIER3_TOP, 1880], yaw: EAST, characterId: 'citizen', ambientId: 'ga-citizens' },
+  { type: 'npc', id: 'npc-mist-tender', position: [1760, TIER3_TOP, 1990], yaw: EAST, characterId: 'citizen', ambientId: 'ga-citizens' },
 ];
 
 /** Checkpoints in line order: the sim only advances to a later one. */
@@ -46,11 +47,11 @@ const items: EntityInput[] = [
   { type: 'orb-dropoff', id: 'orb-seed-vault', position: [(shaft.xMin + shaft.xMax) / 2, 36, (shaft.zMin + shaft.zMax) / 2], deliveryId: 'ga-seed-vault', radius: 96 },
 ];
 
-const flatteners: EntityInput[] = [
-  { type: 'flattener', id: 'flattener-terraces', position: [2700, 150, -520], splineId: 'patrol-terraces', ...GA_FLATTENER.terrace },
-  { type: 'flattener', id: 'flattener-tier-1', position: [4360, 340, 500], splineId: 'patrol-tier-1', ...GA_FLATTENER.tier1 },
-  { type: 'flattener', id: 'flattener-canopy', position: [700, 1040, 2450], splineId: 'patrol-canopy', ...GA_FLATTENER.canopy },
-];
+/** Each Flattener starts on the first point of its patrol. Speeds and radii live in GA_FLATTENER. */
+const flatteners: EntityInput[] = (Object.keys(PATROLS) as (keyof typeof PATROLS)[]).map((zone) => {
+  const { id, speed, aggroRadius } = GA_FLATTENER[zone];
+  return { type: 'flattener', id, position: [...PATROLS[zone][0]], splineId: `patrol-${zone}`, speed, aggroRadius };
+});
 
 /** One sound per landmark machine. */
 const sounds: EntityInput[] = [
@@ -58,7 +59,7 @@ const sounds: EntityInput[] = [
   { type: 'sound', id: 'sound-misting-tower-south', position: [900, 600, -1900], soundId: 'misting-tower', radius: 900 },
   { type: 'sound', id: 'sound-irrigation-pump', position: [2300, 200, -1200], soundId: 'irrigation-pump', radius: 700 },
   { type: 'sound', id: 'sound-canopy-radio', position: [1050, canopy.top + 200, 2450], soundId: 'canopy-radio', radius: 800 },
-  { type: 'sound', id: 'sound-vault-fans', position: [3296, 60, 1976], soundId: 'vault-fans', radius: 500 },
+  { type: 'sound', id: 'sound-vault-fans', position: [(shaft.xMin + shaft.xMax) / 2, 60, (shaft.zMin + shaft.zMax) / 2], soundId: 'vault-fans', radius: 500 },
   { type: 'sound', id: 'sound-solar-inverter', position: [320, 480, 600], soundId: 'solar-inverter', radius: 1200 },
   { type: 'sound', id: 'sound-koi-waterfall', position: [2600, 120, 3000], soundId: 'waterfall', radius: 1000 },
 ];
