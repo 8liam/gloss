@@ -2,6 +2,7 @@ import { createEmptySave, EventBus, HUB_AREA_ID, type AreaId } from '../../contr
 import { availableAreas, getLevel, getWalkthrough } from '../../../levels/registry';
 import { getStoryData } from '../../story';
 import { GameSession } from '../game-session';
+import { createDashGhostSource } from '../ghosts/dash-ghost';
 import type { LevelSource } from '../game.types';
 import { chapterOrder, mainQuestOf, PlaythroughDriver } from './playthrough-driver';
 import type { PlaythroughOptions, PlaythroughReport, WalkthroughSource } from './playthrough.types';
@@ -30,8 +31,10 @@ export function runPlaythrough(options: PlaythroughOptions): PlaythroughReport {
     new EventBus((error) => {
       throw error;
     });
-  const session = new GameSession({ levels, bus, save: createEmptySave(), ...(options.sink ? { sink: options.sink } : {}) });
-  const driver = new PlaythroughDriver(session, options.target);
+  const ghostWarnings: string[] = [];
+  const dashGhosts = createDashGhostSource(undefined, (message) => ghostWarnings.push(message));
+  const session = new GameSession({ levels, bus, dashGhosts, save: createEmptySave(), ...(options.sink ? { sink: options.sink } : {}) });
+  const driver = new PlaythroughDriver(session, options.target, { allowDirectEnter: options.allowDirectEnter === true });
   const includeOptional = options.target === 'fork';
   const walkthroughOf = (area: AreaId) => walkthroughs(area) ?? driver.fail(`no walkthrough for ${area}`);
   const ended = (): boolean => session.state === 'ending';
@@ -68,7 +71,7 @@ export function runPlaythrough(options: PlaythroughOptions): PlaythroughReport {
       areas: [...driver.areas.values()],
       legs: driver.legs,
       questsCompleted: driver.questsCompleted,
-      warnings: driver.warnings,
+      warnings: [...driver.warnings, ...ghostWarnings],
       totalSeconds: driver.totalSeconds,
     };
   } finally {

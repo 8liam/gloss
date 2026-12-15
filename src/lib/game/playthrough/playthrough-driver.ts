@@ -8,6 +8,9 @@ import {
   type InputFrame,
   type LevelEntity,
   type LevelRoute,
+  type LevelSpline,
+  type LevelTrigger,
+  type Vec3Tuple,
   type Walkthrough,
   type WalkthroughLeg,
   type WalkthroughStep,
@@ -17,13 +20,18 @@ import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT, ROUTE_RESTART_DISTANCE } f
 import { FINAL_CHOICE_ID, getStoryData } from '../../story';
 import { yawFacing } from '../../../utils/math/angles';
 import { distanceXZ } from '../../../utils/math/tuple';
+import { MAX_RESTORED_PERCENT } from '../game.config';
 import type { GameSession } from '../game-session';
 import { feet } from '../interactables';
-import { FORK_FINAL_OPTION, PLAYTHROUGH, UNLOGGED_EVENTS } from './playthrough.config';
+import { FORK_FINAL_OPTION, FROM_PLAYTHROUGH_OPTION, PLAYTHROUGH, UNLOGGED_EVENTS } from './playthrough.config';
 import { PlaythroughError } from './playthrough-error';
-import type { AreaReport, LegReport, PlaythroughTarget } from './playthrough.types';
+import type { AreaReport, DriverOptions, LegReport, PlaythroughTarget } from './playthrough.types';
 
-const MAX_PERCENT = 100;
+/** Outcome of driving the autopilot along a spline. */
+interface DriveResult {
+  readonly ticks: number;
+  readonly respawns: number;
+}
 
 /**
  * Plays walkthrough legs through a GameSession: the autopilot drives each
@@ -44,6 +52,7 @@ export class PlaythroughDriver {
   constructor(
     readonly session: GameSession,
     readonly target: PlaythroughTarget,
+    private readonly options: DriverOptions = {},
   ) {
     this.off = session.bus.onAny((event) => this.record(event));
   }
@@ -67,19 +76,78 @@ export class PlaythroughDriver {
     }
   }
 
-  /** Leave the current area through its exit trigger to `target`, or enter directly when the level has none. */
+  /**
+   * Walk out of the current area into its area-exit trigger to `target`, so
+   * GameSim emits area/exited and the session switches areas. The path is the
+   * level's `exit-<target>` spline when it has one, else a straight line from
+   * the player to the trigger. No trigger fails, unless `allowDirectEnter`.
+   */
   travel(target: AreaId): void {
     const sim = this.sim();
     const from = sim.level.id;
     if (from === target) return;
+    if (!this.session.isUnlocked(target)) this.fail(`cannot enter ${target} from ${from}: area is locked`);
     const exit = sim.level.triggers.find((t) => t.kind === 'area-exit' && t.targetArea === target);
-    if (exit) {
-      this.session.bus.emit({ type: 'area/exited', area: from, target });
-      this.tick({ ...EMPTY_INPUT_FRAME, yaw: sim.player.yaw });
-    } else if (this.session.enterArea(target)) {
-      this.warnings.push(`${from} has no area-exit trigger to ${target}; entered ${target} directly`);
+    if (exit) this.walkToExit(sim, exit, target);
+    else if (!this.options.allowDirectEnter) this.fail(`${from} has no area-exit trigger to ${target}`);
+    else if (this.session.enterArea(target)) this.warnings.push(`${from} has no area-exit trigger to ${target}; entered ${target} directly`);
+    if (this.session.area !== target) this.fail(`cannot enter ${target} from ${from}`);
+  }
+
+  private walkToExit(sim: GameSim, exit: LevelTrigger, target: AreaId): void {
+    const name = `${sim.level.id} exit to ${target}`;
+    const splineId = `${PLAYTHROUGH.exitSplinePrefix}${target}`;
+    const authored = sim.level.splines.find((s) => s.id === splineId);
+    const centre: Vec3Tuple = [(exit.min[0] + exit.max[0]) / 2, exit.min[1], (exit.min[2] + exit.max[2]) / 2];
+    const spline: LevelSpline = authored ?? { id: splineId, closed: false, points: [feet(sim), centre] };
+    const start = spline.points[0];
+    if (!start) return this.fail(`${name}: spline "${spline.id}" has no points`);
+    this.assertAtStart(name, sim, start);
+    const route: LevelRoute = { id: splineId, kind: 'fast-line', splineId, parSeconds: PLAYTHROUGH.travelSeconds, hints: [] };
+    const result = this.drive(name, sim, route, spline, PLAYTHROUGH.travelSeconds, true, () => this.session.sim !== sim);
+    if (this.session.sim === sim) this.fail(`${name}: did not reach trigger "${exit.id}" within ${PLAYTHROUGH.travelSeconds}s`);
+    this.legs.push({ area: sim.level.id, legId: `travel-${target}`, seconds: result.ticks / PHYSICS_TICK_HZ, respawns: result.respawns, skipped: [] });
+  }
+
+  /**
+   * Run the autopilot along a spline through `session.step` until `done` or
+   * `maxSeconds`. Resyncs after respawns and counts them; a required drive
+   * fails past PLAYTHROUGH.maxRequiredLegRespawns.
+   */
+  private drive(
+    name: string,
+    sim: GameSim,
+    route: LevelRoute,
+    spline: LevelSpline,
+    maxSeconds: number,
+    required: boolean,
+    done: () => boolean,
+  ): DriveResult {
+    const pilot = new Autopilot(route, spline);
+    pilot.resync(feet(sim));
+    const maxTicks = Math.ceil(maxSeconds * PHYSICS_TICK_HZ);
+    let respawns = 0;
+    let ticks = 0;
+    for (; ticks < maxTicks && !done(); ticks++) {
+      this.respawned = false;
+      this.tick(pilot.next({ snapshot: sim.snapshot(), surfNormal: sim.surfNormal(), ladderFacing: sim.ladderFacing(), ladderTop: sim.ladderTop() }));
+      if (this.session.sim !== sim) break;
+      if (!this.respawned) continue;
+      respawns++;
+      if (required && respawns > PLAYTHROUGH.maxRequiredLegRespawns)
+        this.fail(`${name}: respawned ${respawns} times (limit ${PLAYTHROUGH.maxRequiredLegRespawns})`);
+      pilot.resync(feet(sim));
     }
-    if (this.session.area !== target) this.fail(`cannot enter ${target} from ${from}: area is locked`);
+    return { ticks, respawns };
+  }
+
+  /** A leg must start near its spline's first point, in XZ and in height. */
+  private assertAtStart(name: string, sim: GameSim, start: Vec3Tuple): void {
+    const at = feet(sim);
+    const away = distanceXZ(at, start);
+    if (away > PLAYTHROUGH.legStartTolerance) this.fail(`${name}: player is ${Math.round(away)}u from the spline start`);
+    const rise = Math.abs(at[1] - start[1]);
+    if (rise > PLAYTHROUGH.legStartHeightTolerance) this.fail(`${name}: player is ${Math.round(rise)}u above or below the spline start`);
   }
 
   /** One tick through the session, closing any choice-less dialogue the tick opened. */
@@ -141,26 +209,19 @@ export class PlaythroughDriver {
     if (!start || !end) return this.fail(`${name}: spline "${spline.id}" has no points`);
     for (const h of leg.hints)
       if (h.at >= spline.points.length) this.fail(`${name}: hint ${h.action}@${h.at} is past the last spline point`);
-    const away = distanceXZ(feet(sim), start);
-    if (away > PLAYTHROUGH.legStartTolerance) this.fail(`${name}: player is ${Math.round(away)}u from the spline start`);
+    this.assertAtStart(name, sim, start);
 
     const route: LevelRoute = { id: leg.id, kind: 'fast-line', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints };
-    const pilot = new Autopilot(route, spline);
-    pilot.resync(feet(sim));
     const mustLeave = distanceXZ(start, end) < ROUTE_RESTART_DISTANCE;
     let left = false;
-    const maxTicks = Math.ceil(leg.maxSeconds * PHYSICS_TICK_HZ);
-    let ticks = 0;
-    for (; ticks < maxTicks; ticks++) {
+    const arrived = (): boolean => {
       const at = feet(sim);
       if (distanceXZ(at, start) >= ROUTE_RESTART_DISTANCE) left = true;
-      if ((left || !mustLeave) && distanceXZ(at, end) <= ROUTE_FINISH_RADIUS && Math.abs(at[1] - end[1]) <= ROUTE_GATE_HALF_HEIGHT) break;
-      this.respawned = false;
-      this.tick(pilot.next({ snapshot: sim.snapshot(), surfNormal: sim.surfNormal(), ladderFacing: sim.ladderFacing(), ladderTop: sim.ladderTop() }));
-      if (this.session.sim !== sim) this.fail(`${name}: left the area mid-leg (legs must stay inside their area)`);
-      if (this.respawned) pilot.resync(feet(sim));
-    }
-    if (ticks >= maxTicks) this.fail(`${name}: did not reach the spline end within ${leg.maxSeconds}s`);
+      return (left || !mustLeave) && distanceXZ(at, end) <= ROUTE_FINISH_RADIUS && Math.abs(at[1] - end[1]) <= ROUTE_GATE_HALF_HEIGHT;
+    };
+    const { ticks, respawns } = this.drive(name, sim, route, spline, leg.maxSeconds, !leg.optional, arrived);
+    if (this.session.sim !== sim) this.fail(`${name}: left the area mid-leg (legs must stay inside their area)`);
+    if (!arrived()) this.fail(`${name}: did not reach the spline end within ${leg.maxSeconds}s`);
 
     const skipped: string[] = [];
     for (const step of leg.then) {
@@ -168,7 +229,7 @@ export class PlaythroughDriver {
       const note = this.runStep(name, step);
       if (note) skipped.push(note);
     }
-    this.legs.push({ area, legId: leg.id, seconds: ticks / PHYSICS_TICK_HZ, skipped });
+    this.legs.push({ area, legId: leg.id, seconds: ticks / PHYSICS_TICK_HZ, respawns, skipped });
   }
 
   /** Runs one then-step. Returns a note when the step had nothing to do. */
@@ -223,8 +284,10 @@ export class PlaythroughDriver {
     }
     const final = choiceId === FINAL_CHOICE_ID;
     if (final && this.target === 'fork') this.assertForkReady(name);
-    const value = option !== 'from-playthrough' ? option : final ? this.finalOption() : choice.options[0]?.value;
-    if (value === undefined || !this.session.choose(choiceId, value)) this.fail(`${name}: option "${option}" is not offered by "${choiceId}"`);
+    if (option === FROM_PLAYTHROUGH_OPTION && !final)
+      return this.fail(`${name}: choice "${choiceId}" needs an explicit option; "${FROM_PLAYTHROUGH_OPTION}" is only for the final choice`);
+    const value = option === FROM_PLAYTHROUGH_OPTION ? this.finalOption() : option;
+    if (!this.session.choose(choiceId, value)) this.fail(`${name}: option "${option}" is not offered by "${choiceId}"`);
     return null;
   }
 
@@ -235,7 +298,7 @@ export class PlaythroughDriver {
   /** Fork needs every area at 100% and every fish before the final choice. Say what is missing. */
   private assertForkReady(name: string): void {
     const save = this.session.save;
-    const areas = AREA_IDS.filter((a) => (save.areas[a]?.restoredPercent ?? 0) < MAX_PERCENT).map(
+    const areas = AREA_IDS.filter((a) => (save.areas[a]?.restoredPercent ?? 0) < MAX_RESTORED_PERCENT).map(
       (a) => `${a} at ${Math.floor(save.areas[a]?.restoredPercent ?? 0)}%`,
     );
     const fish = getStoryData()
