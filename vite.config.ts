@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         'audio-lab': fileURLToPath(new URL('./audio-lab.html', import.meta.url)),
+        'ui-lab': fileURLToPath(new URL('./ui-lab.html', import.meta.url)),
       },
       output: { manualChunks: undefined },
     },
