@@ -77,19 +77,21 @@ Session listeners:
 
 | Event | Session reaction |
 | --- | --- |
-| `area/exited` | Queue a switch when it came from the current area and the target is open. |
+| `area/exited` | Queue a switch when it came from the current area and the target is open and has a level. Otherwise ignore it. |
 | `checkpoint/reached` | `save.lastCheckpointId = id`, autosave `checkpoint`. |
 | `quest/completed` | Autosave `quest`. |
 | `ending/reached` | `state = 'ending'`, `ending = id`, `save.ending` and `endingsSeen` (the story also writes them), autosave `ending`. |
 | `route/finished` | If the run beat the stored ghost (or none was stored), put `sim.lastGhost` in the ghost store and add the route to `save.ghostRoutes`. |
 
-Autosave reasons are `area`, `checkpoint`, `quest`, `ending` and `boot`. Listeners only mark a save as due; the write happens once at the end of the public call, after the story settled, so the save is consistent (chapter advanced, rewards applied). The sink gets a `structuredClone` of the save.
+Autosave reasons are `area`, `checkpoint`, `quest`, `ending` and `boot`. Listeners only mark a save as due, and when several land in one call the highest by `AUTOSAVE_PRIORITY` wins (ending, area, quest, checkpoint, boot); the write happens once at the end of the public call, after the story settled, so the save is consistent (chapter advanced, rewards applied). The sink gets a `structuredClone` of the save.
 
 ### Ghosts
 
 - `GhostStore` holds the player's best ghost per route. It is synchronous because the session reads it inside a tick. The browser store loads every ghost from IndexedDB (`GHOST_STORE_NAME`) into memory before the session starts, then writes through in the background.
 - Dash's ghost for a route is the autopilot's own line, recorded in a scratch `GameSim` on its own bus (so the story never sees Dash's run), with the spawn moved to the route's first spline point. It plays back `DASH_GHOST.timeScale` (1.1x) slower, so a clean autopilot run beats it. Generation is deterministic and cached per level object and route.
 - On `enterArea`, every ghost route of the area gets Dash's ghost before the first tick, so `route/started.ghost` is true and `route/finished.beatGhost` is a boolean. The race target is always Dash; racing your own best is a later UI feature.
+- Dash starts standing still on the route's first spline point. A route whose real start needs momentum (a run-up, a drop-in) can fail or give a slow ghost; begin its spline at the run-up.
+- When generation fails, the source returns null and passes the reason to its `warn` logger (`createDashGhostSource(generate, warn)`, default `console.warn`). `runPlaythrough` collects these into `report.warnings`.
 - Generating a ghost runs the route once in the scratch sim, about the route's length in sim time. In the browser that is a short hitch on the first entry to an area.
 
 ### Gloss resets per visit
@@ -116,9 +118,9 @@ From `createEmptySave()`:
 
 Required legs always run. Optional legs run only for `fork`. Each leg:
 
-- must start within 256u (XZ) of its spline's first point. The previous leg should end there.
-- runs the stock `Autopilot` on the leg's spline and hints (an ad-hoc `fast-line` route, no sim change), through `session.step`, resyncing after respawns, until the player is inside the end gate (route finish radius) or `maxSeconds` runs out. Closed splines and short loops must first get 384u from the start.
-- then runs its steps. `interact` walks straight at the entity until 40u away and presses interact for one tick; an NPC with nothing to say is skipped. `choose` answers the open dialogue; `from-playthrough` on the final choice picks the target, or `archive` for fork. A choice already in the save is skipped on re-runs. `wait` stands still.
+- must start within 128u (XZ) and 64u (height) of its spline's first point (`PLAYTHROUGH.legStartTolerance`, `legStartHeightTolerance`). The previous leg should end there.
+- runs the stock `Autopilot` on the leg's spline and hints (an ad-hoc `fast-line` route, no sim change), through `session.step`, resyncing after respawns, until the player is inside the end gate (route finish radius) or `maxSeconds` runs out. Closed splines and short loops must first get 384u from the start. Respawns are counted per leg (`LegReport.respawns`); a required leg fails past `PLAYTHROUGH.maxRequiredLegRespawns` (3).
+- then runs its steps. `interact` walks straight at the entity until 40u away and presses interact for one tick; an NPC with nothing to say is skipped. `choose` answers the open dialogue; `from-playthrough` on the final choice picks the target, or `archive` for fork. Any other choice needs an explicit option: `from-playthrough` there fails. A choice already in the save is skipped on re-runs. `wait` stands still.
 
 Dialogues without a choice are closed as soon as they open, like a player clicking through. A choice dialogue with no `choose` step blocks movement, and the leg times out naming it.
 
@@ -128,13 +130,22 @@ The driver stops at `ending/reached`. In the-cloud's walkthrough, every optional
 
 Every failure throws a `PlaythroughError` that names the area and leg (or quest), the player position, the chapter, the open dialogue, the active objectives and the last 40 events.
 
-Moving between areas fires the exit trigger's event (`area/exited`) instead of walking to it, so the session's area gate still runs. When a level has no exit trigger to the target, the driver calls `enterArea` directly and records a warning in the report.
+### Leaving an area
+
+The driver walks out through the level's `area-exit` trigger to the target, through real physics, so `GameSim` emits `area/exited` and the session switches areas. The walk is reported as a leg named `travel-<target>`, with the same respawn limit as a required leg, and fails after `PLAYTHROUGH.travelSeconds` (30s).
+
+The path is:
+
+- the level's spline `exit-<target>` when it has one (for example `exit-lagoon-key` in every area, to go back to the hub). It must start within the leg start tolerance of where the area's last leg ends, and end inside the trigger. It has no route hints, so keep it to walkable ground.
+- otherwise a straight line from the player's feet to the trigger's centre at its floor. This only works when nothing lies between the last leg's end and the exit; add an `exit-<target>` spline when something does.
+
+A level with no exit trigger to the target fails the run. `allowDirectEnter` (driver option, also on `runPlaythrough`) enters the area directly with a warning instead; only fixture tests use it. The full playthrough tests require `report.warnings` to be empty.
 
 ## Tests
 
 - `tests/unit/game/game-session.test.ts`: NPC talk and quest offers, dialogue order and input blocking, gated area switching, autosave and resume. Also pause, and Dash ghosts: deterministic, cached and raced from the first tick.
 - `tests/unit/game/story-endings.test.ts`: all three endings through the session's own plumbing with no physics, on fixture levels.
-- `tests/unit/game/playthrough.test.ts`: the driver on the fixture course, required legs of every area that has a level and walkthrough, and the full playthrough to each ending. The full playthrough is skipped until all six areas have both on main.
+- `tests/unit/game/playthrough.test.ts`: the driver on the fixture course, required legs of every area that has a level and walkthrough (each must reach a story milestone with no skipped steps), a guard that every level has a walkthrough, and the full playthrough to each ending with no warnings, plus a determinism check. The full playthrough is skipped until all six areas have both on main.
 
 ## What `main.ts` must wire
 
