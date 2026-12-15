@@ -118,10 +118,12 @@ describe('lagoon-key walkthrough', () => {
   const sim = new GameSim(level, bus);
   const times: string[] = [];
 
-  it('has main-story legs first and side content marked optional', () => {
+  it('has main-story legs first, side content optional, and a required leg back to the dock last', () => {
     const firstOptional = walkthrough.legs.findIndex((l) => l.optional);
+    const last = walkthrough.legs.length - 1;
     expect(firstOptional).toBeGreaterThan(0);
-    expect(walkthrough.legs.slice(firstOptional).every((l) => l.optional)).toBe(true);
+    expect(walkthrough.legs.slice(firstOptional, last).every((l) => l.optional)).toBe(true);
+    expect(walkthrough.legs[last]).toMatchObject({ id: 'to-piers', optional: false });
   });
 
   for (const leg of walkthrough.legs) {

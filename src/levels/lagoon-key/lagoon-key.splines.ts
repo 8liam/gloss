@@ -1,6 +1,6 @@
-import type { LevelInput } from '../../lib/contracts';
+import type { AreaId, LevelInput } from '../../lib/contracts';
 import { LAGOON_FLATTENER as F } from './lagoon-key.config';
-import { FAR_BEACH } from './lagoon-key.layout';
+import { EXIT_GATES, FAR_BEACH } from './lagoon-key.layout';
 import type { Vec3 } from './lagoon-key.builders';
 
 type SplineInput = NonNullable<LevelInput['splines']>[number];
@@ -100,7 +100,7 @@ export const WT = {
     [-3320, 16, 2400], // Ada
   ],
   toDock: [
-    [-3320, 16, 2400], // 0
+    [-3220, 16, 2380], // 0 where wake-up leaves the player beside Ada
     [-3000, 16, 2328], // 1
     [-1720, 16, 2328], // 2 first log: jump
     [-1500, 16, 2328], // 3 second log: jump
@@ -110,6 +110,15 @@ export const WT = {
     [2600, 8, 2100], // 7
     [2600, 8, 2400], // 8 dock gate
     [2600, 8, 2560], // 9 orb
+    [2600, 8, 2680], // 10 past the orb: the runner stops up to 128u short of the end, by first-orb's start
+  ],
+  // The three deliveries, as the playthrough runner drives them. It stops 128u short of a leg's end,
+  // so each line stops hopping about 700u out (point 2) and aims past its dropoff, at the lighthouse wall.
+  firstOrb: [
+    [2600, 8, 2600], // 0 orb
+    [2600, 8, 2200], // 1
+    [-1600, 8, -1378], // 2 stop hopping
+    [-2420, 8, -2060], // 3 past the dropoff: the runner stops on it, inside the door trigger
   ],
   lampRoom: [
     [-2330, 8, -2000], // 0
@@ -119,10 +128,10 @@ export const WT = {
     [-2600, 8, -1788], // 4 ladder base
     [-2600, 1040, -1788], // 5 ladder top
     [-2600, 1032, -1860], // 6 clock ledge
-    [-2740, 1032, -1860], // 7 clock, Ada
+    [-2760, 1032, -1870], // 7 clock, Ada: over 128u from the ladder top, so the runner stops on the gallery
   ],
   toRidge: [
-    [-2740, 1032, -1860], // 0
+    [-2760, 1032, -1870], // 0
     [-2740, 1032, -1740], // 1 off the gallery
     [-2700, 8, -1600], // 2
     [-1000, 8, -1250], // 3
@@ -132,7 +141,7 @@ export const WT = {
     [1900, 520, -1200], // 7
   ],
   turbine1: [
-    [1900, 520, -1200], // 0
+    [1800, 520, -1200], // 0 where to-ridge stops
     [1960, 520, -1200], // 1 run
     [2216, 520, -1200], // 2 ladder base
     [2216, 1168, -1200], // 3
@@ -141,7 +150,7 @@ export const WT = {
     [2400, 520, -760], // 6
   ],
   turbine2: [
-    [2400, 520, -760], // 0
+    [2300, 520, -740], // 0 where turbine-1 lands
     [2460, 520, -730], // 1 run
     [2560, 520, -700], // 2
     [2866, 520, -700], // 3 ladder base
@@ -151,7 +160,7 @@ export const WT = {
     [3050, 520, -260],
   ],
   turbine3: [
-    [3050, 520, -260], // 0
+    [2950, 520, -250], // 0 where turbine-2 lands
     [3100, 520, -300], // 1 run
     [3100, 520, -1300], // 2
     [3366, 520, -1300], // 3 ladder base
@@ -161,7 +170,7 @@ export const WT = {
     [3550, 520, -860],
   ],
   toFilters: [
-    [3550, 520, -860], // 0
+    [3420, 520, -900], // 0 where turbine-3 lands
     [2400, 520, 400], // 1
     [2200, 520, 560], // 2 off the ridge
     [2200, 8, 900], // 3
@@ -175,7 +184,7 @@ export const WT = {
     [-2290, 16, 2360], // 1 run
     [-3200, 16, 2440], // 2
     [-3200, 8, 2120], // 3 crouch-jump
-    [-3200, 72, 1950], // 4 in the vent
+    [-3200, 72, 1890], // 4 in the vent, against the back: the runner stops only once over the ledge
   ],
   filter2: [
     [-3200, 72, 1950], // 0
@@ -183,7 +192,7 @@ export const WT = {
     [-3200, 8, 2200], // 2
     [-2800, 16, 2440], // 3
     [-2800, 8, 2120], // 4 crouch-jump
-    [-2800, 72, 1950], // 5 in the vent
+    [-2800, 72, 1890], // 5 in the vent, against the back: the runner stops only once over the ledge
   ],
   filter3: [
     [-2800, 72, 1950], // 0
@@ -191,7 +200,7 @@ export const WT = {
     [-2800, 8, 2200], // 2
     [-2400, 16, 2440], // 3
     [-2400, 8, 2120], // 4 crouch-jump
-    [-2400, 72, 1950], // 5 in the vent
+    [-2400, 72, 1890], // 5 in the vent, against the back: the runner stops only once over the ledge
   ],
   toKite: [
     [-2400, 72, 1950], // 0
@@ -201,21 +210,21 @@ export const WT = {
     [-530, 8, 1135], // 4 kite owner
   ],
   kite: [
-    [-530, 8, 1135],
+    [-500, 8, 1100], // beside the kite owner
     [-250, 56, 1350], // 1 crest one
     [300, 56, 1800], // 2 crest two
-    [575, 8, 2180], // 3 landing
+    [640, 8, 2260], // 3 landing: past the trigger, so the runner stops inside it
   ],
   toDash: [
-    [575, 8, 2180], // 0
-    [520, 8, 2210], // 1 run
+    [700, 8, 2300], // 0 where kite-chase lands
+    [640, 8, 2320], // 1 run
     [0, 8, 2500], // 2
     [-1250, 16, 2710], // 3 Dash
   ],
   duneLoop: [[-1250, 16, 2710], ...DUNE_LOOP, [-1100, 8, 2600]],
   toHut: [
-    [-1100, 8, 2600], // 0
-    [-1180, 8, 2600], // 1 run
+    [-1200, 8, 2600], // 0 where the dune loop stops
+    [-1280, 8, 2600], // 1 run
     [-3250, 16, 2600], // 2
     [-3280, 16, 2445], // 3 Ada
   ],
@@ -225,19 +234,20 @@ export const WT = {
     [-3500, 8, 0], // 2
     [-1000, 8, -2700], // 3 stop hopping
     [400, 8, -2950], // 4
-    [400, 8, -3530], // 5 orb
+    [400, 8, -3590], // 5 past the orb, so the runner stops on it
   ],
-  toSouthPier: [
-    [-2330, 8, -2130], // 0
-    [1300, 8, 2000], // 1 stop hopping
-    [1600, 8, 2650], // 2
-    [1600, 8, 3340], // 3 orb
+  ferryNorth: [
+    [400, 8, -3530], // 0 orb
+    [400, 8, -2950], // 1
+    [-1700, 8, -2319], // 2 stop hopping
+    [-2443, 8, -2093], // 3 past the dropoff
   ],
   toMika: [
-    [-2330, 8, -1870], // 0
-    [-2380, 8, -1800], // 1 run
-    [-2400, 8, -1650], // 2
-    [-3090, 8, -1730], // 3 Mika
+    [-2320, 8, -2130], // 0 where ferry-north stops
+    [-2330, 8, -2070], // 1 run
+    [-2350, 8, -1780], // 2
+    [-2400, 8, -1650], // 3
+    [-3090, 8, -1730], // 4 Mika
   ],
   guppy: [
     [-3090, 8, -1730], // 0
@@ -245,7 +255,29 @@ export const WT = {
     [-1700, 16, 2300], // 2
     [-1700, 8, 2780], // 3 running jump
     [-1700, 8, 3050], // 4 sandbar
-    [-1700, 8, 3350], // 5 past the guppy
+    [-1700, 8, 3420], // 5 past the guppy, so the runner stops on it
+  ],
+  toSouthPier: [
+    [-1700, 8, 3300], // 0 where glass-guppy stops
+    [-1700, 8, 3240], // 1 run
+    [-1700, 8, 2990], // 2 running jump back over the channel
+    [-1600, 8, 2450], // 3 hop, south of the dune loop gate
+    [1300, 8, 2450], // 4 stop hopping
+    [1600, 8, 2650], // 5
+    [1600, 8, 3390], // 6 past the orb, so the runner stops on it
+  ],
+  ferrySouth: [
+    [1600, 8, 3340], // 0 orb
+    [1600, 8, 2700], // 1
+    [-1600, 8, -1021], // 2 stop hopping
+    [-2420, 8, -2000], // 3 past the dropoff
+  ],
+  // Back to the dock after the last delivery: both orb ferry ends and the first orb end here.
+  toPiers: [
+    [-2330, 8, -1940], // 0 between where first-orb and ferry-south stop
+    [2058, 8, 1657], // 1 stop hopping
+    [2600, 8, 2100], // 2
+    [2600, 8, 2520], // 3 through the dock gate; the runner stops about 128u short, south of the gate
   ],
 } as const satisfies Record<string, readonly Vec3[]>;
 
@@ -255,6 +287,21 @@ export type WalkthroughSplineKey = keyof typeof WT;
 export function wtSplineId(key: WalkthroughSplineKey): string {
   return `wt-${key.replace(/[A-Z0-9]/g, (c) => `-${c.toLowerCase()}`)}`;
 }
+
+/**
+ * Paths from the end of the walkthrough (through the dock gate) down each
+ * exit pier into its area-exit trigger. The runner walks these, by id
+ * `exit-<area>`, when leaving the hub. The gaps between piers are open sea,
+ * so each line turns onto its pier on the sand.
+ */
+/** Where to-piers leaves the player: just south of the dock gate. */
+const DOCK_EXIT_START: Vec3 = [2600, 8, 2420];
+const PIER_TURN_Z = 2500;
+const EXIT_TRIGGER_Z = 3420;
+export const EXITS: readonly { area: AreaId; points: readonly Vec3[] }[] = EXIT_GATES.map((g) => ({
+  area: g.area,
+  points: [DOCK_EXIT_START, [g.x, 8, PIER_TURN_Z], [g.x, 8, EXIT_TRIGGER_Z]],
+}));
 
 const spline = (id: string, points: readonly Vec3[], closed = false): SplineInput => ({
   id,
@@ -272,5 +319,6 @@ export function lagoonSplines(): SplineInput[] {
     spline('patrol-far-beach-west', PATROL_WEST, true),
     spline('patrol-far-beach-east', PATROL_EAST, true),
     ...(Object.keys(WT) as WalkthroughSplineKey[]).map((key) => spline(wtSplineId(key), WT[key])),
+    ...EXITS.map((e) => spline(`exit-${e.area}`, e.points)),
   ];
 }
