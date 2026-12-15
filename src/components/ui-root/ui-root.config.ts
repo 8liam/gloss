@@ -7,6 +7,9 @@ export const OVERLAY_SCREENS = ['settings', 'pause', 'photo'] as const;
 /** Screens during which the HUD redraws each frame. */
 export const LIVE_SCREENS = ['hud', 'pause', 'photo'] as const;
 
+/** Base screens that stay mounted when shown again, so focus and state survive an overlay closing. */
+export const REUSED_BASE_SCREENS = ['title', 'hud'] as const;
+
 export const UI_ROOT_CLASS = 'gloss-ui';
 
 /** Toast copy for bus events. "{x}" fields are filled at runtime. */

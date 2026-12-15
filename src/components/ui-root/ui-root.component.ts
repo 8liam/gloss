@@ -19,7 +19,7 @@ import { fillTemplate } from '../title/title.logic';
 import { createTitle } from '../title/title.component';
 import { createToasts } from '../toasts/toasts.component';
 import { FLAT_TOASTS, TOAST_TITLES } from '../toasts/toasts.config';
-import { EVENT_TOASTS, LIVE_SCREENS, OVERLAY_SCREENS, UI_ROOT_CLASS } from './ui-root.config';
+import { EVENT_TOASTS, LIVE_SCREENS, OVERLAY_SCREENS, REUSED_BASE_SCREENS, UI_ROOT_CLASS } from './ui-root.config';
 import { a11yClasses } from './ui-root.logic';
 import type { UiDeps, UiHandle, UiScreen } from './ui-root.types';
 
@@ -30,6 +30,7 @@ interface Mounted {
 }
 
 const isOverlay = (screen: UiScreen): boolean => (OVERLAY_SCREENS as readonly string[]).includes(screen);
+const isReusedBase = (screen: UiScreen): boolean => (REUSED_BASE_SCREENS as readonly string[]).includes(screen);
 const isLive = (screen: UiScreen): boolean => (LIVE_SCREENS as readonly string[]).includes(screen);
 
 /** Mount the whole UI shell into `container`. Returns a handle to drive it. */
@@ -48,7 +49,14 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
   const hud = createHud();
   hudLayer.append(hud.root);
   const pip = createPip({ onSpeak: (text) => hooks.onBlip('pip', text) });
-  const dialogue = createDialogue({ onBlip: (id, text) => hooks.onBlip(id, text) });
+  const dialogue = createDialogue({
+    onBlip: (id, text) => hooks.onBlip(id, text),
+    onChoice: (choiceId, option) => bus.emit({ type: 'choice/made', choiceId, option }),
+    onEnded: (dialogueId) => {
+      // The runtime ends a dialogue itself when autoEndDialogue is set. Skip if it already did.
+      if (deps.story?.playingDialogue()?.id === dialogueId) bus.emit({ type: 'dialogue/ended', dialogueId });
+    },
+  });
   const toasts = createToasts();
   chatterLayer.append(dialogue.root, pip.root, toasts.root);
 
@@ -138,8 +146,7 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
     switch (screen) {
       case 'settings': {
         const returnTo = baseScreen === 'hud' ? 'pause' : 'title';
-        const view = createSettings({ store: settingsStore, onUiSound: sound, onClose: () => show(returnTo) });
-        return view;
+        return createSettings({ store: settingsStore, onUiSound: sound, onClose: () => show(returnTo) });
       }
       case 'pause': {
         const view = createPause({
@@ -158,6 +165,7 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
       case 'photo':
         return createPhotoMode({
           onUiSound: sound,
+          photosensitive: () => settingsStore.get().accessibility.photosensitive,
           onChange: (state) => {
             setHudHidden(state.hideHud);
             hooks.onPhotoChange?.(state);
@@ -187,6 +195,7 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
   };
 
   function show(screen: UiScreen): void {
+    let rebuilt = false;
     const wantsHudBase = screen === 'pause' || screen === 'photo';
     if (isOverlay(screen)) {
       if (wantsHudBase && baseScreen !== 'hud') {
@@ -200,14 +209,18 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
       const view = buildOverlay(screen);
       if (view) mountOverlay(view);
       if (screen === 'photo') hudHidden = true;
+    } else if (isReusedBase(screen) && screen === baseScreen && base) {
+      // Closing an overlay over the same base: keep it, and let the overlay hand focus back to its opener.
+      clearOverlay();
     } else {
       clearOverlay();
       const view = buildBase(screen);
       if (view) mountBase(screen, view);
+      rebuilt = true;
     }
     current = screen;
     syncVisibility();
-    if (!isOverlay(screen)) base?.focus?.();
+    if (rebuilt) base?.focus?.();
   }
 
   const startGame = (mode: 'continue' | 'new'): void => {
@@ -237,7 +250,11 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
       if (e.paused && (current === 'hud' || current === 'photo')) show('pause');
       else if (!e.paused && (current === 'pause' || current === 'settings')) show('hud');
     }),
-    bus.on('dialogue/line', (e) => dialogue.push(e.speaker, e.text)),
+    bus.on('dialogue/line', (e) => {
+      const playing = deps.story?.playingDialogue() ?? null;
+      if (playing?.choice) dialogue.setChoice(playing.id, playing.choice);
+      dialogue.push(e.speaker, e.text, playing?.id);
+    }),
     bus.on('checkpoint/reached', () => {
       hud.checkpoint(settingsStore.get().accessibility.photosensitive);
       pipTopic('checkpoint');
@@ -291,6 +308,7 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
       hud.destroy();
       pip.destroy();
       dialogue.destroy();
+      toasts.destroy();
       root.remove();
     },
   };

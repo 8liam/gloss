@@ -1,11 +1,11 @@
-import { EventBus } from '../../lib/contracts';
+import { EventBus, type Dialogue } from '../../lib/contracts';
 import { createSaveStore, createSettingsStore, createUiPrefsStore } from '../../lib/persistence';
 import { button, h } from '../shared/dom';
 import { mountUi } from '../ui-root/ui-root.component';
 import { UI_SCREENS } from '../ui-root/ui-root.config';
-import type { UiScreen } from '../ui-root/ui-root.types';
+import type { UiScreen, UiStory } from '../ui-root/ui-root.types';
 import { createFakeSim } from './fake-sim';
-import { LAB_DIALOGUE, LAB_FAST_BOOT, LAB_LOG_MAX, LAB_PARAMS, LAB_STRINGS as S } from './ui-lab.config';
+import { LAB_CHOICE_DIALOGUE, LAB_DIALOGUE, LAB_FAST_BOOT, LAB_LOG_MAX, LAB_PARAMS, LAB_STRINGS as S } from './ui-lab.config';
 import type { LabEventButton } from './ui-lab.types';
 import './ui-lab.css';
 
@@ -30,8 +30,24 @@ function startLab(): void {
   const saveStore = createSaveStore();
   const prefsStore = createUiPrefsStore();
 
+  // Fake story slice: tracks the playing dialogue and ends it after a choice, as the runtime does.
+  let playing: Dialogue | null = null;
+  const story: UiStory = {
+    getDialogue: (id) => (id === LAB_CHOICE_DIALOGUE.id ? LAB_CHOICE_DIALOGUE : null),
+    playingDialogue: () => playing,
+  };
+  bus.on('dialogue/ended', (e) => {
+    note(`bus: dialogue/ended ${e.dialogueId}`);
+    if (playing?.id === e.dialogueId) playing = null;
+  });
+  bus.on('choice/made', (e) => {
+    note(`bus: choice/made ${e.choiceId}=${e.option}`);
+    if (playing?.choice?.choiceId === e.choiceId) bus.emit({ type: 'dialogue/ended', dialogueId: playing.id });
+  });
+
   const ui = mountUi(host, {
     bus,
+    story,
     getSnapshot: sim.snapshot,
     settingsStore,
     saveStore,
@@ -59,6 +75,13 @@ function startLab(): void {
         const next = LAB_DIALOGUE[line % LAB_DIALOGUE.length];
         line += 1;
         if (next) bus.emit({ type: 'dialogue/line', speaker: next.speaker, text: next.text });
+      },
+    },
+    {
+      label: 'Choice dialogue',
+      run: () => {
+        playing = LAB_CHOICE_DIALOGUE;
+        for (const l of LAB_CHOICE_DIALOGUE.lines) bus.emit({ type: 'dialogue/line', speaker: l.speaker, text: l.text });
       },
     },
     { label: 'Flat toast', run: () => bus.emit({ type: 'flattener/hunting', flattenerId: 'lab-flattener' }) },

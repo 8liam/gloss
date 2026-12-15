@@ -106,3 +106,52 @@
     transform: translateY(3px);
   }
 }
+
+/* End-of-dialogue choice. Chatter layers ignore the pointer, so the options opt back in. */
+.gloss-ui .dialogue.has-choice {
+  pointer-events: auto;
+}
+
+.gloss-ui .dialogue__choice {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gloss-ui .dialogue__prompt {
+  margin: 0;
+  font: 600 15px/1.4 var(--font-ui);
+  color: var(--ink);
+}
+
+.gloss-ui .dialogue__options {
+  display: grid;
+  gap: 6px;
+}
+
+.gloss-ui .dialogue__option {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 43, 95, 0.4);
+  font: 600 15px/1.2 var(--font-ui);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(to bottom, #ffffff 0%, #eef3f8 50%, #dde6f0 51%, #eef3f8 100%);
+}
+
+.gloss-ui .dialogue__option:hover,
+.gloss-ui .dialogue__option:focus-visible {
+  outline: 2px solid var(--glass-blue);
+  outline-offset: 1px;
+  background: linear-gradient(to bottom, #f6fbff 0%, #d9ecfa 50%, #bfe0f6 51%, #d9ecfa 100%);
+}
+
+.gloss-ui .dialogue.is-flat .dialogue__option {
+  border-radius: 0;
+  border: 2px solid var(--flat-outline);
+  background: var(--flat-panel);
+  font-family: var(--font-flat);
+  font-weight: 400;
+  text-transform: lowercase;
+}

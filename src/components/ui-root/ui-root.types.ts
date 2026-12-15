@@ -1,4 +1,4 @@
-import type { CharacterId, EventBus, SimSnapshot } from '../../lib/contracts';
+import type { CharacterId, Dialogue, EventBus, SimSnapshot } from '../../lib/contracts';
 import type { SaveStore, SettingsStore, UiPrefsStore } from '../../lib/persistence';
 import type { BootStrings, BootTiming } from '../boot/boot.types';
 import type { CreditsSection } from '../credits/credits.types';
@@ -24,12 +24,25 @@ export interface UiHooks {
   onPhotoChange?(state: PhotoState): void;
 }
 
+/** The slice of the story runtime the dialogue box reads. `StoryRuntime` satisfies it. */
+export interface UiStory {
+  /** A dialogue's lines and optional choice, or null for an unknown id. */
+  getDialogue(dialogueId: string): Dialogue | null;
+  /** The dialogue whose lines were emitted last and has not ended, or null. */
+  playingDialogue(): Dialogue | null;
+}
+
 export interface UiDeps {
   bus: EventBus;
   /** Latest sim snapshot, or null before the sim runs. Read once per frame while the HUD is up. */
   getSnapshot: () => SimSnapshot | null;
   settingsStore: SettingsStore;
   saveStore: SaveStore;
+  /**
+   * Story lookup for dialogue choices. Without it the box plays lines only and
+   * emits no `dialogue/ended` or `choice/made`.
+   */
+  story?: UiStory;
   /** Title wallpaper choice. Defaults to a storage-backed store. */
   prefsStore?: UiPrefsStore;
   hooks: UiHooks;

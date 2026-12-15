@@ -15,4 +15,4 @@ export const DIALOGUE_CHARS_PER_SECOND = 48;
 /** How long a finished line stays before the next one, plus per-character reading time. */
 export const DIALOGUE_HOLD_MS = 1800;
 export const DIALOGUE_READ_MS_PER_CHAR = 40;
-export const DIALOGUE_LABELS = { advance: 'Next line' } as const;
+export const DIALOGUE_LABELS = { advance: 'Next line', choices: 'Choices' } as const;
