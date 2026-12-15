@@ -6,7 +6,7 @@ import { DASH_MAGLEV_GHOST_SECONDS } from '../../../src/levels/skyrail-heights/s
 
 /**
  * Skyrail Heights lines through the real sim: the fast line, every time
- * trial and every delivery under par, the Dash ghost beaten, the fast line
+ * trial and every delivery under par, beatGhost against Dash's time, the fast line
  * from every checkpoint, and the skill gates holding against the wrong skill.
  */
 const level = getLevel('skyrail-heights');
@@ -76,7 +76,8 @@ describe('skyrail-heights timed routes', () => {
     expect(ofType(events, 'orb/picked-up')).toHaveLength(0);
   });
 
-  it("beats Dash's maglev ghost, which is tighter than the quest par", () => {
+  it('reports beatGhost against a ghost labelled with Dash\'s time, which is tighter than the quest par', () => {
+    // No Dash ghost ships yet (there is no ghost store): the autopilot's own run, relabelled 9s, stands in for it.
     expect(DASH_MAGLEV_GHOST_SECONDS).toBeLessThan(par('sh-maglev-sprint'));
     const first = newSim('cp-sprint');
     runAutopilot(first.sim, 'sh-maglev-sprint', { maxSeconds: MAX_SECONDS });
@@ -135,14 +136,64 @@ describe('skyrail-heights fast line robustness', () => {
 });
 
 describe('skyrail-heights skill gates', () => {
-  it('keeps the koi deck out of reach of a straight jump from the plaza', () => {
-    // Bhop straight (no strafing) off the plaza's south-west lobe at every heading from south (yaw 0) to west (yaw 90).
-    for (let yaw = 0; yaw <= 90; yaw += 10) {
-      const { sim, events } = newSim('cp-koi');
-      const frame = { ...EMPTY_INPUT_FRAME, yaw, forward: true, jump: true };
-      for (let i = 0; i < 6 * PHYSICS_TICK_HZ; i++) sim.step(frame);
-      expect(ofType(events, 'trigger/entered').some((e) => e.triggerId === 'sh-gradient-koi-ledge'), `yaw ${yaw}`).toBe(false);
-    }
+  const KOI_TRIGGER = 'sh-gradient-koi-ledge';
+  /** Probe starts round the koi towers: plaza lobe and south edge, relay roofs 2 and 3, sprint tower top, farm edge. */
+  const KOI_PROBES: readonly Vec3Tuple[] = [
+    [11160, 1032, -1130],
+    [11400, 1032, -1050],
+    [11800, 1032, -1000],
+    [11450, 872, -1400],
+    [11900, 872, -1600],
+    [11700, 712, -1900],
+    [9700, 1352, -1200],
+    [10900, 1160, -480],
+  ];
+  const KOI_PROBE_SPEEDS = [300, 500, 700] as const;
+  const KOI_PROBE_YAW_STEP = 10;
+
+  it('keeps the koi deck out of reach of any straight jump, at any speed', () => {
+    // No strafing: hold forward and jump with the velocity set along the view, so the only
+    // way to bend is a wall. Sliding along the towers' south face carries Wren west, never north.
+    const probeLevel = structuredClone(level);
+    KOI_PROBES.forEach((position, i) => probeLevel.entities.push({ type: 'checkpoint', id: `koi-probe-${i}`, position, yaw: 0, radius: 1 }));
+    const hits: string[] = [];
+    KOI_PROBES.forEach((_, i) => {
+      for (let yaw = 0; yaw < 360; yaw += KOI_PROBE_YAW_STEP) {
+        for (const speed of KOI_PROBE_SPEEDS) {
+          const bus = new EventBus();
+          let hit = false;
+          let respawned = false;
+          bus.onAny((e) => {
+            if (e.type === 'trigger/entered' && e.triggerId === KOI_TRIGGER) hit = true;
+            if (e.type === 'player/respawned') respawned = true;
+          });
+          const sim = new GameSim(probeLevel, bus, { checkpointId: `koi-probe-${i}` });
+          const rad = (yaw * Math.PI) / 180;
+          sim.player.velocity.x = -Math.sin(rad) * speed;
+          sim.player.velocity.z = -Math.cos(rad) * speed;
+          const frame = { ...EMPTY_INPUT_FRAME, yaw, forward: true, jump: true };
+          for (let t = 0; t < 6 * PHYSICS_TICK_HZ && !hit && !respawned; t++) sim.step(frame);
+          if (hit) hits.push(`probe ${i} yaw ${yaw} speed ${speed}`);
+        }
+      }
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it('lets the hooked air-strafe line from the plaza lobe reach the koi deck', () => {
+    const { sim, events } = newSim('cp-koi');
+    const spline = level.splines.find((s) => s.id === 'wt-koi');
+    if (!spline) throw new Error('no koi spline');
+    const hints = [
+      { at: 0, action: 'hold-jump' as const },
+      { at: 1, action: 'release-jump' as const },
+      { at: 2, action: 'jump' as const },
+    ];
+    const pilot = new Autopilot({ id: 'koi', kind: 'time-trial', splineId: spline.id, parSeconds: 1, hints }, spline);
+    pilot.resync(origin(sim));
+    for (let i = 0; i < 10 * PHYSICS_TICK_HZ && !ofType(events, 'trigger/entered').some((e) => e.triggerId === KOI_TRIGGER); i++) stepPilot(sim, pilot);
+    expect(ofType(events, 'trigger/entered').map((e) => e.triggerId)).toContain(KOI_TRIGGER);
+    expect(ofType(events, 'player/respawned')).toHaveLength(0);
   });
 
   it('sends a walker on the mood-meter vents back: the vent Flattener outruns run speed', () => {
