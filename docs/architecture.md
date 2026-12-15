@@ -1,0 +1,27 @@
+# Architecture
+
+GLOSS keeps three layers apart. The engine and presentation may import game logic. Game logic never imports the engine, Three.js, Web Audio or the DOM, so it runs headless in Node.
+
+## Layers and owners
+
+| Path | Layer | Runs in Node | Owns |
+| --- | --- | --- | --- |
+| `src/lib/contracts/` | Shared types | yes | ids, units, level format, events, save, settings, story data schemas, sim snapshot |
+| `src/lib/sim/` | Game logic | yes | fixed-tick loop, `PlayerController` wrapper, level-to-`World` builder, triggers, checkpoints, gloss meter, gloss-field painting, Flatteners, orbs, route timers, ghosts, autopilot driver |
+| `src/lib/story/` | Game logic | yes | quest runtime, dialogue runner, ambient chatter, endings, save mutations |
+| `src/levels/<area-id>/` | Data | yes | one level per area, its quests, dialogue and fast-line route |
+| `src/lib/engine/` | Presentation | no | renderer (WebGPU, WebGL2 fallback), level meshing, materials, sky, water, post, camera effects, quality presets, frame graph |
+| `src/lib/gloss/` | Presentation | no | gloss-to-flat material cross-fade, gloss-field texture upload, outline pass |
+| `src/lib/audio/` | Presentation | no | adaptive score, synth, SFX, spatial audio, buses |
+| `src/components/` | Presentation | no | boot, title desktop, menus, settings, pause, HUD, Pip, dialogue box, photo mode |
+| `src/utils/` | Pure helpers | yes | math, rng, easing |
+
+## Rules
+
+- Units: level data and physics use Source units (1u = 1 inch, Y-up). Convert to metres only through `src/lib/contracts/units/units.config.ts`, at the sim-to-render boundary.
+- Physics: all player movement goes through `@unsurf/cs-movement`. Never write player physics. Never call `bindInput`, `loadSettings` or `saveSettings` from the library. Drive `player.input`, `yaw` and `pitch` from an `InputFrame`.
+- Tick: fixed 64 Hz (`PHYSICS_DT`). Rendering interpolates with `prevPosition` and `position` from `SimSnapshot`.
+- Communication: the sim emits `GameEvent`s on an `EventBus`. Story, audio, UI and renderer listen. Presentation reads `SimSnapshot` each frame.
+- Validation: level data, save files and settings parse through their zod schemas at load.
+- Constants go in `*.config.ts`. Files and folders are kebab-case.
+- Water: the library has no swimming. Water is a visual surface over a solid floor, or a `water` trigger that respawns.
