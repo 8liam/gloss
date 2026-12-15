@@ -1,4 +1,4 @@
-import type { CharacterId, Dialogue, EventBus, SimSnapshot } from '../../lib/contracts';
+import type { AreaId, CharacterId, Dialogue, EventBus, SimSnapshot } from '../../lib/contracts';
 import type { SaveStore, SettingsStore, UiPrefsStore } from '../../lib/persistence';
 import type { BootStrings, BootTiming } from '../boot/boot.types';
 import type { CreditsSection } from '../credits/credits.types';
@@ -18,6 +18,8 @@ export interface UiHooks {
   onBlip(characterId: CharacterId, text: string): void;
   onUiSound(sound: UiSoundId): void;
   onStartGame(mode: StartMode): void;
+  /** Title Districts: free roam in one area. The menu item shows only when `districts` is given. */
+  onStartDistrict?(area: AreaId): void;
   onQuitToTitle(): void;
   onPhotoCapture(state: PhotoState): void;
   /** Live photo-mode values (flare 0..11, exposure), for the renderer. Optional. */
@@ -50,6 +52,15 @@ export interface UiDeps {
   boot?: { strings?: Partial<BootStrings>; timing?: Partial<BootTiming> };
   /** Credits roll overrides. */
   credits?: { gloss?: readonly CreditsSection[]; flat?: readonly CreditsSection[] };
+  /**
+   * Where dialogue answers go. Defaults to emitting `choice/made` and
+   * `dialogue/ended` on the bus; a game passes its session so saves flush.
+   */
+  dialogueActions?: UiDialogueActions;
+  /** Areas offered by the title's Districts window. Omit to hide it. */
+  districts?: readonly AreaId[];
+  /** Show credits on `ending/reached`. Defaults to true; a game turns it off to let the epilogue play first. */
+  autoCredits?: boolean;
   /** First screen. Defaults to boot. */
   initialScreen?: UiScreen;
   /**
@@ -61,8 +72,19 @@ export interface UiDeps {
   now?: () => Date;
 }
 
+export interface UiDialogueActions {
+  choose(choiceId: string, option: string): void;
+  close(dialogueId: string): void;
+}
+
 export interface UiHandle {
   show(screen: UiScreen): void;
+  /** Interact prompt on the HUD. Null hides it. */
+  setPrompt(text: string | null): void;
+  /** Objective on the HUD. Null hides it. */
+  setObjective(text: string | null): void;
+  /** Skip the dialogue typewriter, or move to the next line. */
+  advanceDialogue(): void;
   screen(): UiScreen;
   toast(text: string, options?: ToastOptions): void;
   pipSay(text: string): void;

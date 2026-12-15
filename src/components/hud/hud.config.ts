@@ -12,6 +12,7 @@ export const HUD_LABELS = {
   delivery: 'Delivery',
   strike: 'Strike',
   low: 'LOW',
+  objective: 'Objective',
 } as const;
 
 /** Meter thresholds, 0..1. */

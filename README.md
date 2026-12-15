@@ -45,3 +45,32 @@ Free roam plays a copy of your save with every area open. The copy is never writ
 Most terminals report a held key only by repeating the last key pressed, so holding W and tapping D can drop W. Terminals with the kitty keyboard protocol (kitty, Ghostty, WezTerm) report presses and releases and play best. F turns on cruise for the others.
 
 Saves, settings and ghosts are JSON files in `$XDG_CONFIG_HOME/gloss`, or `~/.config/gloss` when that is unset. The terminal build has no sound. The terminal bell can mark checkpoints and finishes (Settings, off by default).
+
+### Browser controls
+
+The browser build plays the same game: boot, title, the hub and the five districts, quests, Flatteners, routes against Dash's ghost, endings and credits. Click the game to capture the mouse.
+
+| Key | Action |
+| --- | --- |
+| Mouse | look (pointer lock) |
+| W A S D | move |
+| Space or wheel | jump |
+| Ctrl | duck |
+| Shift | walk |
+| E | talk, use, next line |
+| R | back to the last checkpoint |
+| P | photo mode |
+| Esc | pause |
+
+Keys rebind in Settings. Saves and settings live in localStorage and ghosts in IndexedDB. Title > Districts drops you into any area without touching your story save.
+
+Pages and flags for development:
+
+| URL | What it does |
+| --- | --- |
+| `/?area=<area-id>` | skip boot and title, free roam in that area |
+| `/?webgl` | force the WebGL2 backend |
+| `/?preset=potato` | graphics preset for this page load |
+| `/?fastboot` | short boot sequence |
+| `/showcase.html` | engine showcase on the dev sandbox: fly camera (F), `?bench`, `?pose`, `?preset` |
+| `/ui-lab.html`, `/audio-lab.html` | every UI screen; the audio system |

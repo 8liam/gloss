@@ -116,6 +116,14 @@ Each landmark machine has a `sound` entity: the three turbines (`turbine-hum`), 
 
 Area exits are five piers off the dock, one per other area, each with its own gate silhouette: a glass arch for Aquarium Plaza, a tall chrome maglev pylon for Skyrail Heights, a foliage arch for Greenhouse Arcology, a wide screen frame for the Media District, and the tallest, a cloud-white column, for The Cloud. The game session decides which exits are open.
 
+## Asset ids
+
+The browser maps each id to a procedural prop or synth sound in `src/lib/assets/asset-catalogue.config.ts`.
+
+Props: `dolphin`, `kite`, `crt-stack`, `orb-shelf`.
+
+Sounds: `turbine-hum`, `filter-pump`, `lighthouse-lamp`, `aquarium-bubbler`, `maglev-hum`, `dock-gate-chime`, `surf-wash`.
+
 ## Moodboard refs
 
 - ref-01 lagoon-turquoise-sand: the shallows as water drawn over sand, and the sand-to-turquoise edge along the shore.

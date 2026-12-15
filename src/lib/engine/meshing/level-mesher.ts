@@ -21,7 +21,8 @@ import { toMetres, type Level, type LevelEntity, type MaterialId, type SimSnapsh
 import type { MaterialFactory } from '../materials/material-factory';
 import { brushGeometry } from './brush-geometry';
 import { LADDER_CONFIG, MESHING_CONFIG } from './meshing.config';
-import { ENTITY_VISUALS, FALLBACK_PROP_ID, PRIMITIVE_DETAIL, PROP_LIBRARY, type PropPart } from './props.config';
+import { resolveProp } from '../../assets';
+import { ENTITY_VISUALS, PRIMITIVE_DETAIL, PROP_LIBRARY, type PropPart } from './props.config';
 
 /**
  * Called per chunk or instanced batch each frame with the squared distance from the camera
@@ -135,10 +136,8 @@ function railMatrix(position: Vector3, height: number): Matrix4 {
 
 function entityParts(entity: LevelEntity): readonly PropPart[] {
   switch (entity.type) {
-    case 'prop': {
-      const lib: Record<string, readonly PropPart[]> = PROP_LIBRARY;
-      return lib[entity.propId] ?? PROP_LIBRARY[FALLBACK_PROP_ID];
-    }
+    case 'prop':
+      return PROP_LIBRARY[resolveProp(entity.propId).id];
     case 'checkpoint':
       return [ENTITY_VISUALS.checkpoint];
     case 'orb-pickup':
@@ -238,6 +237,14 @@ export function buildLevelVisuals(level: Level, factory: MaterialFactory, lodHoo
   flatteners.castShadow = true;
   root.add(flatteners);
 
+  // Route ghosts: at most one per route plays at a time.
+  const ghostPart = ENTITY_VISUALS.ghost;
+  const ghostCapacity = Math.max(1, level.routes.length);
+  const ghosts = new InstancedMesh(primitiveGeometry(ghostPart), factory.getMaterial(ghostPart.material), ghostCapacity);
+  ghosts.count = 0;
+  ghosts.frustumCulled = false;
+  root.add(ghosts);
+
   const hidden = new Matrix4().makeScale(0, 0, 0);
   const tmp = new Matrix4();
   const tmpPos = new Vector3();
@@ -280,6 +287,20 @@ export function buildLevelVisuals(level: Level, factory: MaterialFactory, lodHoo
         flatteners.setMatrixAt(i, tmp.makeTranslation(tmpPos));
       }
       flatteners.instanceMatrix.needsUpdate = flatteners.count > 0;
+
+      const liveGhosts = snapshot.ghosts;
+      ghosts.count = Math.min(liveGhosts.length, ghostCapacity);
+      for (let i = 0; i < ghosts.count; i++) {
+        const g = liveGhosts[i];
+        if (!g) continue;
+        tmpPos.set(
+          toMetres(MathUtils.lerp(g.prevPosition[0], g.position[0], alpha)),
+          toMetres(MathUtils.lerp(g.prevPosition[1], g.position[1], alpha)) + ghostPart.offset[1],
+          toMetres(MathUtils.lerp(g.prevPosition[2], g.position[2], alpha)),
+        );
+        ghosts.setMatrixAt(i, tmp.makeTranslation(tmpPos));
+      }
+      ghosts.instanceMatrix.needsUpdate = ghosts.count > 0;
 
       for (const mesh of chunkMeshes) {
         const sphere = mesh.geometry.boundingSphere;

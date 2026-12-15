@@ -1,12 +1,12 @@
 # Engine look pass
 
-Before and after shots of the dev sandbox, checked against `docs/style-guide.md`. Each pair uses the same camera.
+Before and after shots of the dev sandbox on the engine showcase page (`showcase.html`), checked against `docs/style-guide.md`. Each pair uses the same camera.
 
 | Shot | URL | Before | After |
 |---|---|---|---|
-| Plaza | `?preset=high&pose=-2,2.2,6,12,3` | ![](engine/high-plaza.png) | ![](engine/high-plaza-v2.png) |
-| Lagoon | `?preset=high&pose=-30,1.6,-24,10,-14` | ![](engine/high-lagoon.png) | ![](engine/high-lagoon-v2.png) |
-| Flat district | `?preset=potato&nopaint&pose=20,60,25,0,-89` | ![](engine/potato-flat-district.png) | ![](engine/potato-flat-district-v2.png) |
+| Plaza | `showcase.html?preset=high&pose=-2,2.2,6,12,3` | ![](engine/high-plaza.png) | ![](engine/high-plaza-v2.png) |
+| Lagoon | `showcase.html?preset=high&pose=-30,1.6,-24,10,-14` | ![](engine/high-lagoon.png) | ![](engine/high-lagoon-v2.png) |
+| Flat district | `showcase.html?preset=potato&nopaint&pose=20,60,25,0,-89` | ![](engine/potato-flat-district.png) | ![](engine/potato-flat-district-v2.png) |
 
 Shots are 1280x720 from headless Chromium on WebGPU (Metal).
 
@@ -33,7 +33,7 @@ Shots are 1280x720 from headless Chromium on WebGPU (Metal).
 
 The target is `high` at 60 fps at 1920x1080 on an M1 MacBook Air. No preset now renders above device pixel ratio 1 (see `quality.config.ts`).
 
-Measured with `?bench=10`: 10 s camera orbit, 30 warmup frames dropped. Headless Chromium with vsync and the frame-rate limit off. Viewport 1920x1080.
+Measured with `showcase.html?bench=10`: 10 s camera orbit, 30 warmup frames dropped. Headless Chromium with vsync and the frame-rate limit off. Viewport 1920x1080.
 
 | Build | Preset | Backend | Avg ms | p95 ms |
 |---|---|---|---|---|

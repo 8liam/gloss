@@ -1,3 +1,4 @@
+import { DISTRICT_TEXT } from '../../lib/game/districts.config';
 import type { Wallpaper } from './title.types';
 
 export const TITLE_STRINGS = {
@@ -7,6 +8,10 @@ export const TITLE_STRINGS = {
   newGame: 'New game',
   settings: 'Settings',
   credits: 'Credits',
+  districts: 'Districts',
+  districtsTitle: 'Districts',
+  districtsBody: DISTRICT_TEXT.freeRoam,
+  districtsClose: 'Cancel',
   quit: 'Turn off afternoon',
   continueMeta: 'Chapter {chapter}, {area}',
   quitTitle: 'Turn off afternoon',

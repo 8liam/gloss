@@ -1,4 +1,5 @@
 import type { AreaId, AudioSettings, CharacterId, GameEvent, SimSnapshot, Vec3Tuple } from '../contracts';
+import { resolveSound } from '../assets';
 import {
   AUDIO_DEFAULTS,
   MIX_EPSILON,
@@ -289,8 +290,8 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
           line = null;
           return;
         case 'sound/play': {
-          const id = SOUND_LOOKUP.get(event.soundId);
-          if (id) playSfx(id, event.position ? { position: event.position } : {});
+          const id = SOUND_LOOKUP.get(event.soundId) ?? resolveSound(event.soundId).id;
+          playSfx(id, event.position ? { position: event.position } : {});
           return;
         }
         case 'game/paused':

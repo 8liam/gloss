@@ -14,6 +14,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         'audio-lab': fileURLToPath(new URL('./audio-lab.html', import.meta.url)),
         'ui-lab': fileURLToPath(new URL('./ui-lab.html', import.meta.url)),
+        showcase: fileURLToPath(new URL('./showcase.html', import.meta.url)),
       },
       output: {
         // three is large and changes rarely: its own vendor chunk caches across app releases.

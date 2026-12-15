@@ -115,6 +115,14 @@ The story fixes the bubble trail (120s), relay (55s), antenna (70s), turbine lin
 
 Sky preset `golden-hour`. Wayfinding is bubbles and gloss streaks only: columns of small glass cubes rising over each roof on the line (`bubble-trail`, `route`) and glossy stripes along the roof tops (`route`). There are no red highlights anywhere. Materials: glass for the station and office roofs and the koi towers, concrete for the garden roof, the deck and the service towers, metal for the tanks and the antenna, glossy plastic for the train, ramps and turbine. Landmarks are tagged `landmark`, and each machine has a `sound` entity: station chime, tank gurgle, the maglev's B-flat hum, the antenna, the turbine, Plain's broadcast and the vents.
 
+## Asset ids
+
+The browser maps each id to a procedural prop or synth sound in `src/lib/assets/asset-catalogue.config.ts`.
+
+Props: none.
+
+Sounds: `sh-station-chime`, `sh-tank-gurgle`, `sh-maglev-hum-b-flat`, `sh-antenna-buzz`, `sh-turbine-whir`, `sh-plain-broadcast`, `sh-vent-hum`.
+
 ## Moodboard
 
 - ref-18 (glass tower reflection): the curtain-wall glass of the office roofs and the two koi towers.

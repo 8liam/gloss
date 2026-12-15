@@ -1,5 +1,5 @@
-import { AREA_IDS, createEmptySave, HUB_AREA_ID, type AreaId, type CharacterId, type GameEvent, type Quest, type SaveData, type SimSnapshot } from '../../contracts';
-import { GameSession, lockedExitHint, MemoryGhostStore, type DashGhostSource, type LevelSource } from '../../game';
+import { createEmptySave, HUB_AREA_ID, type AreaId, type CharacterId, type GameEvent, type Quest, type SaveData, type SimSnapshot } from '../../contracts';
+import { freeRoamSave, GameSession, lockedExitHint, MemoryGhostStore, type DashGhostSource, type LevelSource } from '../../game';
 import { FixedStepLoop, type GameSim } from '../../sim';
 import { getStoryData, type PipSituation } from '../../story';
 import { formatTimer } from '../../../components/shared/ui-format';
@@ -96,13 +96,7 @@ export class GameRuntime {
    * ghosts.json are never written. Quitting to title discards it.
    */
   freeRoam(area: AreaId): boolean {
-    const save = structuredClone(this.options.stores.save.get());
-    for (const id of AREA_IDS) {
-      const progress = save.areas[id];
-      if (progress) progress.unlocked = true;
-      else save.areas[id] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
-    }
-    this.replaceSession(save, 'free-roam');
+    this.replaceSession(freeRoamSave(this.options.stores.save.get()), 'free-roam');
     const ok = this.session.enterArea(area);
     this.afterEnter();
     return ok;

@@ -320,3 +320,35 @@
     transform: translateY(-4px);
   }
 }
+
+.gloss-ui .hud-prompt {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font: 600 15px/1 var(--font-ui);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.gloss-ui .hud-objective {
+  position: absolute;
+  top: 104px;
+  left: 20px;
+  display: grid;
+  gap: 2px;
+  max-width: 280px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  font: 500 14px/1.3 var(--font-ui);
+}
+
+.gloss-ui .hud-objective__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}

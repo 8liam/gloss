@@ -38,6 +38,21 @@ export function lockedExitHint(area: AreaId): string {
   return template.replace('{area}', districtName(area)).replace('{quest}', quest ?? '');
 }
 
+/**
+ * The save free roam plays: a copy of the stored save with every area
+ * unlocked. Callers give it no save sink and an in-memory ghost store, so the
+ * story save and stored ghosts are never written.
+ */
+export function freeRoamSave(stored: SaveData): SaveData {
+  const save = structuredClone(stored);
+  for (const id of AREA_IDS) {
+    const progress = save.areas[id];
+    if (progress) progress.unlocked = true;
+    else save.areas[id] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
+  }
+  return save;
+}
+
 /** Every area in story order, with progress read from `save`. */
 export function listDistricts(save: SaveData): District[] {
   return DISTRICT_ORDER.map((id) => {

@@ -1,7 +1,7 @@
 // Theme first so component stylesheets can override kit classes like .glass.
 import '../shared/theme.css';
 import { createUiPrefsStore } from '../../lib/persistence';
-import type { GameSettings } from '../../lib/contracts';
+import type { AreaId, GameSettings } from '../../lib/contracts';
 import { createBoot } from '../boot/boot.component';
 import { createCredits } from '../credits/credits.component';
 import { createDialogue } from '../dialogue/dialogue.component';
@@ -51,10 +51,15 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
   const pip = createPip({ onSpeak: (text) => hooks.onBlip('pip', text) });
   const dialogue = createDialogue({
     onBlip: (id, text) => hooks.onBlip(id, text),
-    onChoice: (choiceId, option) => bus.emit({ type: 'choice/made', choiceId, option }),
+    onChoice: (choiceId, option) => {
+      if (deps.dialogueActions) deps.dialogueActions.choose(choiceId, option);
+      else bus.emit({ type: 'choice/made', choiceId, option });
+    },
     onEnded: (dialogueId) => {
       // The runtime ends a dialogue itself when autoEndDialogue is set. Skip if it already did.
-      if (deps.story?.playingDialogue()?.id === dialogueId) bus.emit({ type: 'dialogue/ended', dialogueId });
+      if (deps.story?.playingDialogue()?.id !== dialogueId) return;
+      if (deps.dialogueActions) deps.dialogueActions.close(dialogueId);
+      else bus.emit({ type: 'dialogue/ended', dialogueId });
     },
   });
   const toasts = createToasts();
@@ -124,6 +129,7 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
           onNewGame: () => startGame('new'),
           onSettings: () => show('settings'),
           onCredits: () => show('credits'),
+          ...(deps.districts && hooks.onStartDistrict ? { districts: { areas: deps.districts, onPick: startDistrict } } : {}),
         });
         return { root: view.root, destroy: view.destroy, focus: view.focusMenu };
       }
@@ -228,6 +234,11 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
     show('hud');
   };
 
+  function startDistrict(area: AreaId): void {
+    hooks.onStartDistrict?.(area);
+    show('hud');
+  }
+
   // HUD frame loop.
   let raf = 0;
   const frame = (): void => {
@@ -278,7 +289,9 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
     bus.on('route/finished', (e) =>
       toasts.show(fillTemplate(e.beatGhost ? EVENT_TOASTS.routeBeatGhost : EVENT_TOASTS.route, { time: formatTimer(e.seconds) }), { title: TOAST_TITLES.route }),
     ),
-    bus.on('ending/reached', (e) => show(e.ending === 'update' ? 'credits-flat' : 'credits')),
+    bus.on('ending/reached', (e) => {
+      if (deps.autoCredits !== false) show(e.ending === 'update' ? 'credits-flat' : 'credits');
+    }),
   ];
 
   const onKey = (event: KeyboardEvent): void => {
@@ -296,6 +309,9 @@ export function mountUi(container: HTMLElement, deps: UiDeps): UiHandle {
   return {
     show,
     screen: () => current,
+    setPrompt: (text) => hud.setPrompt(text),
+    setObjective: (text) => hud.setObjective(text),
+    advanceDialogue: () => dialogue.advance(),
     toast: (text, options) => toasts.show(text, options),
     pipSay: (text) => pip.say(text),
     destroy() {

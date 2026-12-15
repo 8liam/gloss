@@ -6,7 +6,8 @@ import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
  */
 const HAS_GPU_HOST = process.platform === 'darwin' && !process.env['CI'];
 const SKIP_REASON = 'needs a real WebGPU adapter: headed Chromium on macOS outside CI';
-const URL = '/?preset=high&testhook';
+const SHOWCASE_URL = '/showcase.html?preset=high&testhook';
+const GAME_URL = '/?area=lagoon-key&preset=high';
 const BACKEND_LOG = /\[gloss\] renderer backend: (webgpu|webgl2)/;
 const GPU_ERROR = /GPUValidationError|Destroyed texture/;
 /** Frames rendered after each step before pixels are checked. */
@@ -66,22 +67,31 @@ async function centreStddev(page: Page): Promise<number> {
   );
 }
 
-test('webgpu renders the scene through resize and a preset change', async ({ page }) => {
-  test.skip(!HAS_GPU_HOST, SKIP_REASON);
-  test.setTimeout(FRAME_TIMEOUT_MS * 4);
-  const gpuErrors: string[] = [];
+/** Collect GPU and page errors, and the backend the renderer logs. */
+function watch(page: Page): { readonly errors: string[]; backend: () => string | null } {
+  const errors: string[] = [];
   let backend: string | null = null;
   page.on('console', (msg: ConsoleMessage) => {
     const text = msg.text();
-    if (msg.type() === 'error' || GPU_ERROR.test(text)) gpuErrors.push(text);
+    if (msg.type() === 'error' || GPU_ERROR.test(text)) errors.push(text);
     const match = BACKEND_LOG.exec(text);
     if (match?.[1]) backend = match[1];
   });
-  page.on('pageerror', (error: Error) => gpuErrors.push(error.message));
+  page.on('pageerror', (error: Error) => errors.push(error.message));
+  return { errors, backend: () => backend };
+}
 
-  await page.goto(URL);
+async function loadOnWebGPU(page: Page, url: string, backend: () => string | null): Promise<void> {
+  await page.goto(url);
   await page.waitForFunction(() => (window.__glossFrames ?? 0) > 0, undefined, { timeout: FRAME_TIMEOUT_MS });
-  test.skip(backend !== 'webgpu', `no WebGPU adapter (backend: ${backend ?? 'unknown'})`);
+  test.skip(backend() !== 'webgpu', `no WebGPU adapter (backend: ${backend() ?? 'unknown'})`);
+}
+
+test('webgpu renders the showcase through resize and a preset change', async ({ page }) => {
+  test.skip(!HAS_GPU_HOST, SKIP_REASON);
+  test.setTimeout(FRAME_TIMEOUT_MS * 4);
+  const { errors, backend } = watch(page);
+  await loadOnWebGPU(page, SHOWCASE_URL, backend);
 
   await settle(page);
   expect(await centreStddev(page), 'after load').toBeGreaterThan(MIN_CENTRE_STDDEV);
@@ -98,5 +108,22 @@ test('webgpu renders the scene through resize and a preset change', async ({ pag
   await settle(page);
   expect(await centreStddev(page), 'after preset change').toBeGreaterThan(MIN_CENTRE_STDDEV);
 
-  expect(gpuErrors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('webgpu renders the game in lagoon-key', async ({ page }) => {
+  test.skip(!HAS_GPU_HOST, SKIP_REASON);
+  test.setTimeout(FRAME_TIMEOUT_MS * 3);
+  const { errors, backend } = watch(page);
+  await loadOnWebGPU(page, GAME_URL, backend);
+
+  await settle(page);
+  expect(await page.evaluate(() => window.__glossArea)).toBe('lagoon-key');
+  expect(await centreStddev(page), 'after load').toBeGreaterThan(MIN_CENTRE_STDDEV);
+
+  await page.setViewportSize(RESIZED_VIEWPORT);
+  await settle(page);
+  expect(await centreStddev(page), 'after resize').toBeGreaterThan(MIN_CENTRE_STDDEV);
+
+  expect(errors).toEqual([]);
 });

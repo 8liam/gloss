@@ -55,6 +55,8 @@ export const ENTITY_VISUALS = {
   collectible: { primitive: 'sphere', size: [0.3], offset: [0, 1, 0], material: 'chrome' },
   npc: { primitive: 'capsule', size: [0.35, 1.1], offset: [0, 0.9, 0], material: 'glossy-plastic' },
   flattener: { primitive: 'box', size: [1.2, 1.2, 1.2], offset: [0, 1, 0], material: 'concrete' },
+  /** Route ghost playback (Dash or the player's best). Offset lifts the capsule from feet to body centre. */
+  ghost: { primitive: 'capsule', size: [0.35, 1.1], offset: [0, 0.9, 0], material: 'glass' },
 } as const satisfies Record<string, PropPart>;
 
 /** Segments for procedural primitives. */
