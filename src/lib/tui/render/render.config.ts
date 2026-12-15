@@ -121,6 +121,8 @@ export const SPRITE_SIZES = {
   gadget: { width: 18, height: 18, lift: 30 },
   wallpaper: { width: 26, height: 20, lift: 36 },
   ghost: { width: 30, height: 72, lift: 0 },
+  /** A locked area exit: a flat grey barrier across a pier. */
+  barrier: { width: 180, height: 110, lift: 0 },
 } as const satisfies Record<SpriteKind, { width: number; height: number; lift: number }>;
 
 /** Sprites farther than this are skipped. */

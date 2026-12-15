@@ -48,4 +48,15 @@ export class SceneView {
     const sy = height / (rect.rows * C.pixelsPerRow);
     drawShader(frame, rect, (x, y) => color[Math.floor(y * sy) * width + Math.floor(x * sx)] ?? 0);
   }
+
+  /** The cell of `rect` a world point fell on in the last draw, or null when it is off screen, behind the camera or past `maxDepth`. */
+  cellOf(rect: Rect, x: number, y: number, z: number, maxDepth: number): { column: number; row: number; depth: number } | null {
+    const point = this.renderer.projectPoint(x, y, z, maxDepth);
+    const { width, height } = this.renderer;
+    if (!point || width === 0 || height === 0) return null;
+    const column = Math.floor((point.px / width) * rect.columns);
+    const row = Math.floor((point.py / height) * rect.rows);
+    if (column < 0 || row < 0 || column >= rect.columns || row >= rect.rows) return null;
+    return { column: rect.x + column, row: rect.y + row, depth: point.depth };
+  }
 }

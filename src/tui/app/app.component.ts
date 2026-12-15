@@ -1,5 +1,6 @@
 import { type AppOptions, type Frame, type Key } from 'tui';
-import { HUB_AREA_ID } from '../../lib/contracts';
+import { HUB_AREA_ID, type AreaId, type Level } from '../../lib/contracts';
+import { areaExits, bearingTo, DISTRICT_BLURBS, districtName, listDistricts, pickWaypoint, type AreaExit } from '../../lib/game';
 import { mouseStick } from '../../lib/tui/input/input-mapper';
 import { ALL_GLOSSY, glossSampler } from '../../lib/tui/render/gloss-sampler';
 import type { Scene, SceneSprite } from '../../lib/tui/render/render.types';
@@ -10,6 +11,8 @@ import { bootSeconds, drawBoot } from '../boot/boot.component';
 import { drawConsent } from '../consent/consent.component';
 import { drawCredits } from '../credits/credits.component';
 import { drawDialogue } from '../dialogue/dialogue.component';
+import { drawDistricts } from '../districts/districts.component';
+import { drawGateLabels } from '../gate-labels/gate-labels.component';
 import { drawHud } from '../hud/hud.component';
 import { drawMenu } from '../menu/menu.component';
 import { MENU_TEXT, PAUSE_ITEMS, TITLE_ITEMS, type PauseAction, type TitleAction } from '../menu/menu.config';
@@ -46,19 +49,24 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
   const backdrop = new SceneView();
   const effects = new CameraEffects();
   const scenes = new Map<string, Scene>();
-  let screen: Screen = options.bench
-    ? { kind: 'playing' }
-    : { kind: 'boot', started: 0, skippable: stores.save.get().bootSeen };
+  let screen: Screen =
+    options.bench || options.startArea
+      ? { kind: 'playing' }
+      : { kind: 'boot', started: 0, skippable: stores.save.get().bootSeen };
   let sceneLevel: string | null = null;
   /** Statics not yet collected, rebuilt only when the scene or the sim's collected set changes (the sim keeps one Set until a pickup). */
   const visibleStatics = { scene: null as Scene | null, collected: null as ReadonlySet<string> | null, list: [] as SceneSprite[] };
   /** The sprite list handed to the renderer, refilled each frame. */
   const frameSprites: SceneSprite[] = [];
   const bench = { frames: 0, elapsed: 0, renderTotal: 0, renderWorst: 0, done: false };
+  /** Area exits of the current level, found once per level. */
+  const exits = { level: null as Level | null, list: [] as AreaExit[] };
 
   if (options.bench) {
     runtime.newGame();
     runtime.input.cruise = true;
+  } else if (options.startArea) {
+    runtime.freeRoam(options.startArea);
   }
 
   const sceneFor = (id: string, build: () => Scene): Scene => {
@@ -85,9 +93,17 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
     go({ kind: 'playing' });
   };
 
+  const startFreeRoam = (area: AreaId): void => {
+    runtime.freeRoam(area);
+    effects.reset();
+    sceneLevel = null;
+    go({ kind: 'playing' });
+  };
+
   const pickTitle = (action: TitleAction): void => {
     if (action === 'continue') startPlaying('continue');
     else if (action === 'new') startPlaying('new');
+    else if (action === 'districts') go({ kind: 'districts', highlighted: HUB_AREA_ID });
     else if (action === 'settings') go({ kind: 'settings', from: 'title', row: 0 });
     else options.onQuit();
   };
@@ -151,6 +167,14 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
     frameSprites.length = 0;
     for (const sprite of visibleStatics.list) frameSprites.push(sprite);
     for (const sprite of movingSprites(snap, runtime.alpha)) frameSprites.push(sprite);
+    if (exits.level !== sim.level) {
+      exits.level = sim.level;
+      exits.list = areaExits(sim.level);
+    }
+    const gates = exits.list.map((exit) => ({ exit, locked: !runtime.session.isUnlocked(exit.target) }));
+    for (const gate of gates) {
+      if (gate.locked) frameSprites.push({ id: `barrier:${gate.exit.id}`, kind: 'barrier', x: gate.exit.x, y: gate.exit.floor, z: gate.exit.z });
+    }
     game.draw(
       frame,
       frame.rect,
@@ -166,9 +190,16 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
       settings.graphics.renderScale,
       true,
     );
+    drawGateLabels(frame, frame.rect, game, gates);
+    const task = runtime.task();
+    const waypoint = pickWaypoint(sim.level, snap.player.position, task, snap.carryingOrb !== null);
+    const card = runtime.titleCard();
     drawHud(frame, {
       snapshot: snap,
-      objective: runtime.objective(),
+      objective: task?.quest.title ?? null,
+      freeRoam: runtime.mode === 'free-roam',
+      titleCard: card ? { name: districtName(card.area), blurb: DISTRICT_BLURBS[card.area] } : null,
+      compass: waypoint ? { ...bearingTo(snap.player.position, runtime.input.yaw, waypoint), label: waypoint.label } : null,
       toasts: runtime.toasts,
       interact: runtime.session.dialogue() ? null : runtime.session.nearbyInteractable(),
       cruise: runtime.input.cruise,
@@ -255,6 +286,17 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
         drawMenu(frame, { id: 'title', title: MENU_TEXT.title, lines: [MENU_TEXT.subtitle], items, hint: MENU_TEXT.hint, onPick: pickTitle });
         return;
       }
+      case 'districts': {
+        drawBackdrop(frame);
+        const current = screen;
+        drawDistricts(frame, {
+          districts: listDistricts(stores.save.get()),
+          highlighted: current.highlighted,
+          onHighlight: (area) => go({ ...current, highlighted: area }),
+          onPick: startFreeRoam,
+        });
+        return;
+      }
       case 'settings':
         if (screen.from === 'pause') drawGame(frame, seconds, false);
         else drawBackdrop(frame);
@@ -303,6 +345,12 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
         return true;
       case 'settings':
         return settingsKeys(key, screen);
+      case 'districts':
+        if (isOne(key, APP_KEYS.back)) {
+          go({ kind: 'title' });
+          return true;
+        }
+        return false;
       case 'playing': {
         const dialogue = runtime.dialogue();
         if (dialogue && !dialogue.choice && isOne(key, APP_KEYS.advance) && key.event !== 'repeat') {

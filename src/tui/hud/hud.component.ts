@@ -12,6 +12,16 @@ function chip(frame: Frame, x: number, y: number, value: string, style: StyleInp
   return text(frame, x, y, ` ${value} `, style);
 }
 
+/** The area's name and blurb, centred in the upper third, as the player arrives. */
+function drawTitleCard(frame: Frame, card: { readonly name: string; readonly blurb: string }): void {
+  const { columns, rows } = frame.rect;
+  const name = `  ${card.name.toUpperCase()}  `;
+  const blurb = truncate(card.blurb, Math.max(10, columns - 6));
+  const y = Math.floor(rows / 4);
+  text(frame, Math.max(0, Math.floor((columns - widthOf(name)) / 2)), y, name, S.panelTitle);
+  chip(frame, Math.max(0, Math.floor((columns - widthOf(blurb)) / 2) - 1), y + 1, blurb, S.panel);
+}
+
 /** Gloss meter, area and task top left; speed and timer top right; toasts bottom left; prompt centre. */
 export function drawHud(frame: Frame, props: HudProps): void {
   const { snapshot: snap, toasts } = props;
@@ -25,8 +35,16 @@ export function drawHud(frame: Frame, props: HudProps): void {
     track: S.meterTrack,
   });
   chip(frame, x + meterWidth, 0, `${Math.round(snap.glossMeter * 100)}%`, S.hudValue);
-  chip(frame, 0, 1, `${AREA_NAMES[snap.area]}  ${Math.round(snap.restoredPercent)}% ${HUD_LABELS.restored}`, S.hudLabel);
-  if (props.objective) chip(frame, 0, 2, truncate(props.objective, Math.max(8, columns - 4)), S.panelAccent);
+  const areaEnd = chip(frame, 0, 1, `${AREA_NAMES[snap.area]}  ${Math.round(snap.restoredPercent)}% ${HUD_LABELS.restored}`, S.hudLabel);
+  if (props.freeRoam) chip(frame, areaEnd + 1, 1, HUD_TEXT.freeRoam, S.prompt);
+  let left = 2;
+  if (props.objective) chip(frame, 0, left++, truncate(HUD_TEXT.task.replace('{x}', props.objective), Math.max(8, columns - 4)), S.panelAccent);
+  if (props.compass) {
+    const c = props.compass;
+    const line = HUD_TEXT.compass.replace('{arrow}', c.arrow).replace('{label}', c.label).replace('{m}', String(c.metres));
+    chip(frame, 0, left, truncate(line, Math.max(8, columns - 4)), S.hudValue);
+  }
+  if (props.titleCard) drawTitleCard(frame, props.titleCard);
 
   const speed = `${speedReadout(snap.player.speed)} ${HUD_LABELS.speed}`;
   chip(frame, columns - widthOf(speed) - 2, 0, speed, S.hudValue);

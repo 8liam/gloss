@@ -6,6 +6,9 @@ export const HUD_TEXT = {
   interactUse: '[E] Use',
   cruise: 'cruise [F]',
   fps: '{x} fps',
+  freeRoam: 'FREE ROAM',
+  task: 'Task: {x}',
+  compass: '{arrow} {label}  {m}m',
   controls: 'WASD move  Space jump  C duck  E interact  arrows/IJKL look  F cruise  Esc pause',
 } as const;
 

@@ -1,5 +1,5 @@
 import { SKY_PRESETS } from '../../engine/sky/sky.config';
-import { sphereVisible, toView, viewBasis } from './camera';
+import { project, sphereVisible, toView, viewBasis } from './camera';
 import { blue, green, luminance, mix, packUnit, red, smoothstep } from './color';
 import { Rasterizer, type PixelVisitor } from './rasterizer';
 import { FLAT_PALETTE, MATERIAL_LOOKS, MOTION_CONFIG, RENDER_CONFIG as C } from './render.config';
@@ -417,6 +417,15 @@ export class SoftwareRenderer {
         this.color[index] = mix(c, (grey << 16) | (grey << 8) | grey, 1 - d / edge);
       }
     }
+  }
+
+  /** Pixel position and depth of a world point in the last frame, or null when it is behind the camera or past `maxDepth`. */
+  projectPoint(x: number, y: number, z: number, maxDepth: number): { px: number; py: number; depth: number } | null {
+    if (!this.basis) return null;
+    const [vx, vy, vz] = toView(this.basis, x, y, z);
+    if (vz <= C.near || vz > maxDepth) return null;
+    const [px, py] = project(this.basis, vx, vy, vz);
+    return { px, py, depth: vz };
   }
 
   /** Camera-space depth of a world point, for tests and sprite sorting. */
