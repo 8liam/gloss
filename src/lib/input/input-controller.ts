@@ -10,6 +10,8 @@ type FrameAction = (typeof FRAME_ACTIONS)[number];
 export interface InputController {
   /** Current intent. Consumes one wheel-jump pulse. */
   sample(): InputFrame;
+  /** Current look angles, degrees. Does not consume input; safe to call every rendered frame. */
+  view(): { readonly yaw: number; readonly pitch: number };
   setSettings(settings: InputSettings): void;
   /** Reset view angles, e.g. on spawn. Degrees, library convention. */
   setView(yaw: number, pitch: number): void;
@@ -39,6 +41,8 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   let discardNext = true;
   let lastDx = 0;
   let lastDy = 0;
+  /** Reused so per-frame view reads do not allocate. */
+  const viewOut = { yaw: 0, pitch: 0 };
 
   const rebuildBinds = (): void => {
     codeToAction = new Map(ACTION_IDS.map((action) => [settings.keybinds[action], action]));
@@ -50,7 +54,8 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   const onKeyDown = (e: KeyboardEvent): void => {
     const action = codeToAction.get(e.code);
     if (!action) return;
-    if (isFrameAction(action)) held.add(action);
+    // Movement only counts while the mouse is captured; bound actions (pause...) still fire.
+    if (isFrameAction(action) && locked()) held.add(action);
     if (!e.repeat) listeners.forEach((l) => l(action));
     if (locked()) e.preventDefault();
   };
@@ -88,8 +93,20 @@ export function createInputController(target: HTMLElement, initial: InputSetting
     discardNext = true;
     if (!locked()) held.clear();
   };
+  const onLockError = (): void => {
+    discardNext = true;
+    held.clear();
+  };
+  /** requestPointerLock returns a promise in current browsers, undefined in older ones; both can fail. */
+  const requestLock = (): void => {
+    try {
+      Promise.resolve(target.requestPointerLock()).catch(onLockError);
+    } catch {
+      onLockError();
+    }
+  };
   const onClick = (): void => {
-    if (!locked()) void target.requestPointerLock();
+    if (!locked()) requestLock();
   };
 
   window.addEventListener('keydown', onKeyDown);
@@ -97,6 +114,7 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   window.addEventListener('blur', onBlur);
   document.addEventListener('mousemove', onMouseMove);
   document.addEventListener('pointerlockchange', onLockChange);
+  document.addEventListener('pointerlockerror', onLockError);
   target.addEventListener('wheel', onWheel, { passive: false });
   target.addEventListener('click', onClick);
 
@@ -117,6 +135,11 @@ export function createInputController(target: HTMLElement, initial: InputSetting
         pitch,
       };
     },
+    view() {
+      viewOut.yaw = yaw;
+      viewOut.pitch = pitch;
+      return viewOut;
+    },
     setSettings(next) {
       settings = next;
       rebuildBinds();
@@ -126,7 +149,7 @@ export function createInputController(target: HTMLElement, initial: InputSetting
       pitch = Math.max(-PITCH_CLAMP, Math.min(PITCH_CLAMP, nextPitch));
     },
     requestPointerLock() {
-      void target.requestPointerLock();
+      requestLock();
     },
     get locked() {
       return locked();
@@ -141,6 +164,7 @@ export function createInputController(target: HTMLElement, initial: InputSetting
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('pointerlockchange', onLockChange);
+      document.removeEventListener('pointerlockerror', onLockError);
       target.removeEventListener('wheel', onWheel);
       target.removeEventListener('click', onClick);
       listeners.clear();
