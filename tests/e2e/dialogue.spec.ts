@@ -19,8 +19,17 @@ const SEED_SAVE = {
 const ADA = { x: 15050, z: -140 } as const;
 /** Holds long enough to span several SwiftShader frames; shorter taps can fall between two samples. */
 const HOLD_MS = 450;
-const SETTLE_MS = 350;
-const WALK_TIMEOUT_MS = 30_000;
+/** Ground distance a probe walks before its direction is read. */
+const PROBE_UNITS = 48;
+/** A leg ends this close to Ada along its own direction; the talk radius is much wider. */
+const LEG_SLACK_UNITS = 24;
+/** One leg per axis is enough from the checkpoint; the rest absorb a stop against a rack. */
+const MAX_LEGS = 6;
+const LEG_TIMEOUT_MS = 30_000;
+/** Frames between two position reads that must agree before the player counts as stopped. */
+const STILL_FRAMES = 3;
+const STILL_UNITS = 0.5;
+const TALK_LABEL = 'Talk';
 const FRAME_TIMEOUT_MS = 90_000;
 const CHOICE_ID = 'final-choice';
 
@@ -60,15 +69,59 @@ const groundAt = async (page: Page): Promise<Vec2> => {
   return [at?.[0] ?? 0, at?.[2] ?? 0];
 };
 
-/** Hold `key`, let the player stop, and return how far it went on the ground plane. */
-async function hold(page: Page, key: Key, ms: number = HOLD_MS): Promise<Vec2> {
+/** Wait until the player stops sliding: two reads STILL_FRAMES rendered frames apart agree. */
+async function waitStill(page: Page): Promise<void> {
+  for (;;) {
+    const before = await groundAt(page);
+    const frame = await page.evaluate(() => window.__glossFrames ?? 0);
+    await page.waitForFunction((target: number) => (window.__glossFrames ?? 0) >= target, frame + STILL_FRAMES, { timeout: FRAME_TIMEOUT_MS });
+    const after = await groundAt(page);
+    if (Math.hypot(after[0] - before[0], after[1] - before[1]) < STILL_UNITS) return;
+  }
+}
+
+/**
+ * Hold `key` until the sim reports the player `units` away on the ground plane,
+ * then let it stop. Driven by position, not by a clock, so slow frames only make it slower.
+ */
+async function probe(page: Page, key: Key): Promise<Vec2> {
   const [x0, z0] = await groundAt(page);
   await page.keyboard.down(key);
-  await page.waitForTimeout(ms);
-  await page.keyboard.up(key);
-  await page.waitForTimeout(SETTLE_MS);
+  try {
+    await page.waitForFunction(
+      ([x, z, units]) => {
+        const at = window.__glossPlayer;
+        return !!at && Math.hypot(at[0] - x, at[2] - z) >= units;
+      },
+      [x0, z0, PROBE_UNITS] as const,
+      { timeout: LEG_TIMEOUT_MS },
+    );
+  } finally {
+    await page.keyboard.up(key);
+  }
+  await waitStill(page);
   const [x1, z1] = await groundAt(page);
   return [x1 - x0, z1 - z0];
+}
+
+/** Hold `key` until the player is within LEG_SLACK_UNITS of Ada along `dir`, or the HUD offers Talk. */
+async function leg(page: Page, key: Key, dir: Vec2): Promise<void> {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForFunction(
+      ({ ada, d, slack, label }) => {
+        const prompt = document.querySelector('[data-testid="hud-prompt"]');
+        if (prompt?.textContent?.includes(label)) return true;
+        const at = window.__glossPlayer;
+        return !!at && (ada.x - at[0]) * d[0] + (ada.z - at[2]) * d[1] <= slack;
+      },
+      { ada: ADA, d: dir, slack: LEG_SLACK_UNITS, label: TALK_LABEL },
+      { timeout: LEG_TIMEOUT_MS },
+    );
+  } finally {
+    await page.keyboard.up(key);
+  }
+  await waitStill(page);
 }
 
 const unit = ([x, z]: Vec2): Vec2 => {
@@ -77,30 +130,31 @@ const unit = ([x, z]: Vec2): Vec2 => {
 };
 
 /**
- * Walk to Ada until the HUD offers Talk. The spawn's facing decides which way
- * each key moves, so the walk first measures W and A, then holds whichever
- * key points most toward Ada.
+ * Walk to Ada with real keys until the HUD offers Talk. The checkpoint's facing
+ * decides which way each key moves, so the walk first probes W and A by
+ * distance, then walks one leg per key toward Ada.
  */
 async function walkToAda(page: Page): Promise<void> {
   const prompt = page.getByTestId('hud-prompt');
-  const offersTalk = async (): Promise<boolean> => (await prompt.isVisible()) && ((await prompt.textContent()) ?? '').includes('Talk');
-  const forward = unit(await hold(page, 'KeyW'));
-  const left = unit(await hold(page, 'KeyA'));
+  const offersTalk = async (): Promise<boolean> => (await prompt.isVisible()) && ((await prompt.textContent()) ?? '').includes(TALK_LABEL);
+  const forward = unit(await probe(page, 'KeyW'));
+  const left = unit(await probe(page, 'KeyA'));
   const directions: readonly (readonly [Key, Vec2])[] = [
     ['KeyW', forward],
     ['KeyS', [-forward[0], -forward[1]]],
     ['KeyA', left],
     ['KeyD', [-left[0], -left[1]]],
   ];
-  const started = Date.now();
-  while (Date.now() - started < WALK_TIMEOUT_MS) {
+  for (let i = 0; i < MAX_LEGS; i++) {
     if (await offersTalk()) return;
     const [x, z] = await groundAt(page);
     const gap: Vec2 = [ADA.x - x, ADA.z - z];
-    const [key] = directions.reduce((best, d) => (d[1][0] * gap[0] + d[1][1] * gap[1] > best[1][0] * gap[0] + best[1][1] * gap[1] ? d : best));
-    const distance = Math.hypot(gap[0], gap[1]);
-    await hold(page, key, distance > 200 ? HOLD_MS : HOLD_MS / 2);
+    const along = (d: Vec2): number => d[0] * gap[0] + d[1] * gap[1];
+    const [key, dir] = directions.reduce((best, d) => (along(d[1]) > along(best[1]) ? d : best));
+    if (along(dir) <= LEG_SLACK_UNITS) break;
+    await leg(page, key, dir);
   }
+  if (await offersTalk()) return;
   throw new Error(`never reached Ada; player at ${JSON.stringify(await player(page))}`);
 }
 
