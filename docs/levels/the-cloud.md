@@ -41,7 +41,7 @@ North (+Z) is up, the run goes east (+X). Not to scale; numbers are x in units.
 7. Rack aisle (flattened), between two rows of racks with their screens facing in. Surf 3 faces south again.
 8. Bridge 3 (flattened). Land at about 800 u/s and cross the finish gate at x 11300. Past it the walkthrough lets go of jump and slides into the hall through the confession trigger.
 
-Autopilot result: 30.2 s against par 150 s, top speed 802 u/s, no respawns, no Flattener touches, 93% of the flattened floors repainted.
+Autopilot result: 30.2 s against par 150 s, top speed 802 u/s, no respawns, no Flattener touches, 100% of the flattened floors repainted. The flattened strip down each floor is 240u wide inside a 512u floor, so one fast pass clears it all and the Fork ending stays in reach.
 
 ## Skills
 
@@ -51,7 +51,7 @@ Autopilot result: 30.2 s against par 150 s, top speed 802 u/s, no respawns, no F
 | ladder | Rack tower, 768u | The only way into the lobby. |
 | bhop | Lobby run-up, every floor, the packet stream | Speed for the surf entries, and the packet gate below. |
 | surf | Three 60-degree ramps, alternating sides | The main quest's skill. Each ramp drops 512u and hands you more speed. |
-| speed / gloss | Flattened bridges and aisle | The main quest needs 50% restored before Pip's confession counts. |
+| speed / gloss | Flattened bridges and aisle | The main quest needs 50% restored before Pip's confession counts; Fork needs 100%. |
 
 ### Packet stream (bhop gate, `tc-cloud-interior-packets`, par 25 s)
 
@@ -89,7 +89,12 @@ Sim limit: the sim has no moving flatten front. Flatteners patrol splines on a c
 | `tc-run-the-gauntlet` | `wt-gauntlet` | required, then interact `npc-council-ada` and choose `final-choice` (`from-playthrough`) | 15.1 s | 60 s |
 | `tc-lift-home` | `wt-exit` | required | 2.8 s | 20 s |
 
-The packet stream runs first. It is a round trip from the spawn, up the climb, across the stream and back down to the shelf, so its return never crosses the start of another leg. The test runs the main legs alone and all legs together. Each time it checks that the beats come in story order (`tc-ascent`, `tc-gauntlet` finished, `tc-server-hall`, `area/exited` to lagoon-key), that 50% is restored before the confession, and that no leg respawns or touches a Flattener.
+The packet stream runs first. It is a round trip from the spawn, up the climb, across the stream and back down to the shelf, so its return never crosses the start of another leg. The test runs the main legs alone and all legs together, with a `StoryRuntime` on the same bus and a save that has just finished chapter 4. Each time it checks:
+
+- the beats come in story order: `tc-ascent`, `tc-gauntlet` finished, `tc-server-hall`, then `area/exited` to lagoon-key,
+- 50% is restored before the confession and 100% before the choice,
+- `main-the-cloud` completes and the chosen ending is reached (and `tc-wallpaper-cloud-interior` in the full run),
+- no leg respawns or touches a Flattener.
 
 ## Composition and references
 
@@ -97,4 +102,4 @@ The packet stream runs first. It is a round trip from the spawn, up the climb, a
 - ref-41 (clear sky gradient): the sunlit top of the climb, before you go inside.
 - ref-39 (server room): rack rows along the lobby's north wall, both sides of the aisle and the hall. Their screen strips face the line.
 - ref-40 (blue fibre tips): data cores glowing under each packet, and data-orb props over the drops.
-- Glass, chrome and glossy plastic are for things you touch: ramps, bridges, the lift and the original servers. Cloud is the ground. Wayfinding is bubbles and gloss streaks. Nothing in the area copies Mirror's Edge or any real place.
+- Glass, chrome and glossy plastic are for things you touch: ramps, bridges, the lift and the original servers. Cloud is the ground. Wayfinding is a trail of `bubble-trail` props floating 96u over every stretch of the fast line and the packet stream. Nothing in the area copies Mirror's Edge or any real place.

@@ -69,8 +69,8 @@ describe('the-cloud: tc-gauntlet (fast line, spawn to the original servers)', ()
     ]);
   });
 
-  it('repaints more than half of the flattened floors on the way (main quest restore objective)', () => {
-    expect(game.glossField.restoredPercent).toBeGreaterThanOrEqual(60);
+  it('repaints every flattened floor on the way (100% restored keeps the Fork ending open)', () => {
+    expect(game.glossField.restoredPercent).toBe(100);
   });
 });
 

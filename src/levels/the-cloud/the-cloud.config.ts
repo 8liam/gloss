@@ -31,9 +31,13 @@ export const TC_SURF = {
 /** Floor slab thickness for decks, bridges and packets. */
 export const TC_SLAB = 32;
 
-/** Bridges and the rack aisle are this wide (z half-width). Flat strips are narrower, so one pass repaints them. */
+/**
+ * Bridges and the rack aisle are this wide (z half-width). The flattened strip
+ * down their middle is narrower, so one fast pass repaints all of it: the
+ * area can reach 100% restored, which the Fork ending needs.
+ */
 export const TC_BRIDGE_HALF_WIDTH = 256;
-export const TC_FLAT_STRIP_HALF_WIDTH = 176;
+export const TC_FLAT_STRIP_HALF_WIDTH = 120;
 
 /** Packet stream: packet length along the stream, seam between packets, drop per packet, half width. */
 export const TC_PACKETS = {
@@ -63,6 +67,9 @@ export const TC_FLATTENERS = {
    */
   finalBridge: { aggroRadius: 400, patrolLength: 400 },
 } as const;
+
+/** Wayfinding bubbles float this far above the line. */
+export const TC_BUBBLE_HEIGHT = 96;
 
 /** Sound and interaction radii. */
 export const TC_SOUND_RADIUS = { machine: 900, ambience: 1600 } as const;
