@@ -1,5 +1,6 @@
 import { createEmptySave, EventBus, HUB_AREA_ID, type AreaId } from '../../contracts';
 import { availableAreas, getLevel, getWalkthrough } from '../../../levels/registry';
+import { getStoryData } from '../../story';
 import { GameSession } from '../game-session';
 import type { LevelSource } from '../game.types';
 import { chapterOrder, mainQuestOf, PlaythroughDriver } from './playthrough-driver';
@@ -52,6 +53,12 @@ export function runPlaythrough(options: PlaythroughOptions): PlaythroughReport {
       const main = mainQuestOf(area);
       if (main && session.save.quests[main] !== 'completed')
         driver.fail(`${area}: main quest "${main}" did not complete (status ${session.save.quests[main] ?? 'locked'})`);
+    }
+    if (options.target === 'fork') {
+      const open = getStoryData()
+        .quests.filter((q) => session.save.quests[q.id] !== 'completed')
+        .map((q) => `${q.id} (${session.save.quests[q.id] ?? 'locked'})`);
+      if (open.length) driver.fail(`fork playthrough left quests incomplete: ${open.join(', ')}`);
     }
     if (session.ending !== options.target)
       driver.fail(`playthrough for "${options.target}" ended with ${session.ending ?? 'no ending'}`);

@@ -76,9 +76,8 @@ export class PlaythroughDriver {
     if (exit) {
       this.session.bus.emit({ type: 'area/exited', area: from, target });
       this.tick({ ...EMPTY_INPUT_FRAME, yaw: sim.player.yaw });
-    } else {
+    } else if (this.session.enterArea(target)) {
       this.warnings.push(`${from} has no area-exit trigger to ${target}; entered ${target} directly`);
-      this.session.enterArea(target);
     }
     if (this.session.area !== target) this.fail(`cannot enter ${target} from ${from}: area is locked`);
   }
