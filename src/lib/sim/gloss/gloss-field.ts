@@ -1,5 +1,6 @@
 import type { GlossFieldSpec, GlossFieldView } from '../../contracts';
-import { GLOSS_PAINT as P } from './gloss.config';
+import { GLOSS_PAINT as P, RESTORE_COMPLETE_RATIO } from './gloss.config';
+import type { PaintableTest } from './paintable-mask';
 
 type DirtyRect = { x0: number; z0: number; x1: number; z1: number };
 
@@ -10,26 +11,29 @@ export class GlossField implements GlossFieldView {
   readonly boundsMax: readonly [number, number];
   readonly cells: Float32Array;
   dirty: DirtyRect | null = null;
-  private readonly initiallyFlat: Uint8Array;
+  /** 1 for cells that start flat and count toward restoredPercent. */
+  private readonly counted: Uint8Array;
   private readonly flatTotal: number;
   private restoredCount = 0;
   private readonly cellSize: readonly [number, number];
 
-  constructor(spec: GlossFieldSpec) {
+  /** `isPaintable` filters which flat cells count; without it every flat cell counts. */
+  constructor(spec: GlossFieldSpec, isPaintable?: PaintableTest) {
     const n = spec.resolution;
     this.resolution = n;
     this.boundsMin = spec.boundsMin;
     this.boundsMax = spec.boundsMax;
     this.cellSize = [(spec.boundsMax[0] - spec.boundsMin[0]) / n, (spec.boundsMax[1] - spec.boundsMin[1]) / n];
     this.cells = new Float32Array(n * n);
-    this.initiallyFlat = new Uint8Array(n * n);
+    this.counted = new Uint8Array(n * n);
     let flat = 0;
     for (let z = 0; z < n; z++) {
       for (let x = 0; x < n; x++) {
         const isFlat = this.startsFlat(spec, x, z);
         this.cells[z * n + x] = isFlat ? 0 : 1;
-        this.initiallyFlat[z * n + x] = isFlat ? 1 : 0;
-        if (isFlat) flat++;
+        if (!isFlat || (isPaintable && !isPaintable(...this.cellCentre(x, z)))) continue;
+        this.counted[z * n + x] = 1;
+        flat++;
       }
     }
     this.flatTotal = flat;
@@ -54,9 +58,15 @@ export class GlossField implements GlossFieldView {
     return this.cells[z * this.resolution + x] ?? null;
   }
 
-  /** 0..100: share of initially flat cells now at or above the restore threshold. */
+  /** Initially flat cells over reachable ground: the cells restoredPercent counts. */
+  get paintableCount(): number {
+    return this.flatTotal;
+  }
+
+  /** 0..100: restored paintable flat cells, where RESTORE_COMPLETE_RATIO of them reads 100. */
   get restoredPercent(): number {
-    return this.flatTotal === 0 ? 100 : (100 * this.restoredCount) / this.flatTotal;
+    if (this.flatTotal === 0) return 100;
+    return Math.min(100, (100 * this.restoredCount) / (this.flatTotal * RESTORE_COMPLETE_RATIO));
   }
 
   /** Paints a disc toward 1 with linear falloff. `amount` is the centre gain this call. */
@@ -66,18 +76,23 @@ export class GlossField implements GlossFieldView {
     const x1 = Math.min(n - 1, Math.floor((wx + radius - this.boundsMin[0]) / this.cellSize[0]));
     const z0 = Math.max(0, Math.floor((wz - radius - this.boundsMin[1]) / this.cellSize[1]));
     const z1 = Math.min(n - 1, Math.floor((wz + radius - this.boundsMin[1]) / this.cellSize[1]));
+    const r2 = radius * radius;
+    const [sx, sz] = this.cellSize;
     for (let z = z0; z <= z1; z++) {
+      const dz = this.boundsMin[1] + (z + 0.5) * sz - wz;
+      const dz2 = dz * dz;
+      if (dz2 > r2) continue;
       for (let x = x0; x <= x1; x++) {
+        const dx = this.boundsMin[0] + (x + 0.5) * sx - wx;
+        const d2 = dx * dx + dz2;
+        if (d2 > r2) continue;
         const i = z * n + x;
         const before = this.cells[i] ?? 0;
         if (before >= 1) continue;
-        const [cx, cz] = this.cellCentre(x, z);
-        const d = Math.hypot(cx - wx, cz - wz);
-        if (d > radius) continue;
-        const after = Math.min(1, before + amount * (1 - d / radius));
+        const after = Math.min(1, before + amount * (1 - Math.sqrt(d2) / radius));
         this.cells[i] = after;
         this.markDirty(x, z);
-        if (this.initiallyFlat[i] === 1 && before < P.restoreThreshold && after >= P.restoreThreshold) this.restoredCount++;
+        if (this.counted[i] === 1 && before < P.restoreThreshold && after >= P.restoreThreshold) this.restoredCount++;
       }
     }
   }

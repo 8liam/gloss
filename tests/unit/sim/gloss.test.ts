@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createAutopilot, GlossField, GlossMeter } from '../../../src/lib/sim';
+import { createAutopilot, buildWorld, GlossField, GlossMeter } from '../../../src/lib/sim';
+import type { LevelBrush } from '../../../src/lib/contracts';
+import { createPaintableTest } from '../../../src/lib/sim/gloss/paintable-mask';
 import { speedRate } from '../../../src/lib/sim/gloss/gloss-meter';
 import { GLOSS_METER, GLOSS_PAINT } from '../../../src/lib/sim/gloss/gloss.config';
 import { fixtureSim, frame, ofType, stepFor } from './helpers';
@@ -78,4 +80,39 @@ describe('gloss field', () => {
     expect(ofType(events, 'area/restored')[0]).toEqual({ type: 'area/restored', area: 'lagoon-key', percent: 25 });
     expect(sim.snapshot().glossField.dirty).not.toBeNull();
   });
+
+  it('counts only flat cells over standable ground', () => {
+    const base = fixtureSim().sim.glossField.paintableCount;
+    // Stretch the flat strip over the gap (x 1200..1360): nothing to stand on there.
+    const { sim } = fixtureSim({}, (level) => {
+      level.glossField.flatRegions = [{ min: [500, -160], max: [1360, 160] }];
+    });
+    const field = sim.glossField;
+    const n = field.resolution;
+    let flat = 0;
+    for (let i = 0; i < n * n; i++) if (field.cells[i] === 0) flat++;
+    expect(field.paintableCount).toBe(base);
+    expect(field.paintableCount).toBeLessThan(flat);
+  });
+
+  it('builds the mask for a 256 field over 300 brushes quickly', () => {
+    const common = { material: 'tile' as const, solid: true, tags: [] as string[] };
+    const brushes: LevelBrush[] = [];
+    for (let i = 0; i < 300; i++) {
+      const x = (i % 20) * 400;
+      const z = Math.floor(i / 20) * 400;
+      brushes.push({ kind: 'aabb', min: [x, -32, z], max: [x + 300, (i % 7) * 64, z + 300], ...common });
+    }
+    const world = buildWorld({ brushes, ladders: [] });
+    const started = performance.now();
+    const field = new GlossField(
+      { resolution: 256, boundsMin: [0, 0], boundsMax: [8000, 6000], initial: 'flat', flatRegions: [] },
+      createPaintableTest(world, -1000),
+    );
+    const ms = performance.now() - started;
+    expect(field.paintableCount).toBeGreaterThan(0);
+    expect(field.paintableCount).toBeLessThan(256 * 256);
+    expect(ms, `mask build took ${ms.toFixed(0)}ms`).toBeLessThan(1000);
+  });
 });
+

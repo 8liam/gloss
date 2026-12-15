@@ -15,6 +15,7 @@ import { Strikes } from './flatteners/strikes';
 import { GlossField } from './gloss/gloss-field';
 import { GlossMeter } from './gloss/gloss-meter';
 import { GLOSS_PAINT } from './gloss/gloss.config';
+import { createPaintableTest } from './gloss/paintable-mask';
 import { Pickups } from './pickups/pickups';
 import { MovementTracker } from './player/movement-tracker';
 import { SURF_PROBE_DISTANCE } from './player/player.config';
@@ -70,7 +71,7 @@ export class GameSim {
     this.checkpoint = (options.checkpointId && this.respawnPoints.get(options.checkpointId)) || spawn;
     this.controller = this.spawnController(this.checkpoint);
 
-    this.glossField = new GlossField(level.glossField);
+    this.glossField = new GlossField(level.glossField, createPaintableTest(this.world, level.killPlaneY));
     for (const m of GLOSS_PAINT.milestones) if (this.glossField.restoredPercent >= m) this.restoredMilestones.add(m);
     this.triggers = new TriggerTracker(level.triggers);
     const splines = new Map(level.splines.map((s) => [s.id, s]));

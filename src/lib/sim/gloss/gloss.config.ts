@@ -42,3 +42,14 @@ export const GLOSS_PAINT = {
   /** area/restored fires once at each of these percentages. */
   milestones: [25, 50, 75, 100],
 } as const;
+
+/** restoredPercent reads 100 once this share of the paintable flat cells is restored. */
+export const RESTORE_COMPLETE_RATIO = 0.95;
+
+/** Paintable-mask build: one downward point trace per initially flat cell. Units. */
+export const GLOSS_MASK = {
+  /** Traces start this far above the highest solid brush. */
+  traceTopMargin: 1,
+  /** Brushes are bucketed into XZ squares this wide, so each trace only tests nearby brushes. */
+  bucketSize: 512,
+} as const;
