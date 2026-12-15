@@ -1,0 +1,157 @@
+.gloss-ui .dialogue {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  /* Leaves room for Pip on the left and the speed cluster on the right. */
+  width: clamp(380px, calc(100vw - 800px), 680px);
+  min-height: 82px;
+  padding: 24px 22px 16px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: linear-gradient(to bottom, rgba(244, 248, 252, 0.9), rgba(226, 235, 246, 0.84));
+}
+
+.gloss-ui .dialogue__plate {
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  left: 18px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font: 700 13px/1 var(--font-ui);
+  color: var(--white);
+  text-shadow: 0 1px 1px rgba(12, 43, 95, 0.7);
+  border: 1px solid rgba(12, 43, 95, 0.45);
+  background: linear-gradient(to bottom, #658cb4 0%, var(--gel-blue) 50%, var(--glass-blue) 51%, var(--morpho) 100%);
+  box-shadow: 0 2px 5px rgba(4, 73, 153, 0.35);
+}
+
+.gloss-ui .dialogue__plate.is-lime {
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: linear-gradient(to bottom, #ccd762 0%, var(--lime) 50%, var(--grass) 51%, var(--lime-mid) 100%);
+}
+
+.gloss-ui .dialogue__plate.is-aqua {
+  background: linear-gradient(to bottom, #8fe3dc 0%, #2aa8a2 50%, #1d7f80 51%, #36c0bb 100%);
+}
+
+.gloss-ui .dialogue__plate.is-violet {
+  background: linear-gradient(to bottom, #d49bd2 0%, #9a4a98 50%, #7d3a7c 51%, #b05dae 100%);
+}
+
+.gloss-ui .dialogue__plate.is-chrome {
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: linear-gradient(to bottom, #f3f3f2 0%, #d9dad8 50%, #a3a19c 51%, #d9dad8 100%);
+}
+
+.gloss-ui .dialogue__text {
+  margin: 0;
+  font: 400 17px/1.45 var(--font-ui);
+  color: var(--ink);
+  min-height: 1.45em;
+}
+
+.gloss-ui .dialogue__next {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid var(--glass-blue);
+  opacity: 0;
+}
+
+.gloss-ui .dialogue.is-done .dialogue__next {
+  opacity: 1;
+  animation: dialogue-next 900ms ease-in-out infinite;
+}
+
+/* Clarity speakers talk in flat boxes: no gradient, no blur, outline, Inter, lowercase. */
+.gloss-ui .dialogue.is-flat {
+  border-radius: 0;
+  background: var(--flat-panel);
+  border: 2px solid var(--flat-outline);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.gloss-ui .dialogue.is-flat .dialogue__text {
+  font-family: var(--font-flat);
+  color: var(--flat-outline);
+  text-transform: lowercase;
+}
+
+.gloss-ui .dialogue__plate.is-flat {
+  border-radius: 0;
+  font-family: var(--font-flat);
+  font-weight: 400;
+  text-shadow: none;
+  box-shadow: none;
+  border: 0;
+  background: var(--flat-outline);
+  color: var(--flat-sky);
+}
+
+.gloss-ui.ui-no-subtitles .dialogue {
+  display: none;
+}
+
+@keyframes dialogue-next {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* End-of-dialogue choice. Chatter layers ignore the pointer, so the options opt back in. */
+.gloss-ui .dialogue.has-choice {
+  pointer-events: auto;
+}
+
+.gloss-ui .dialogue__choice {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gloss-ui .dialogue__prompt {
+  margin: 0;
+  font: 600 15px/1.4 var(--font-ui);
+  color: var(--ink);
+}
+
+.gloss-ui .dialogue__options {
+  display: grid;
+  gap: 6px;
+}
+
+.gloss-ui .dialogue__option {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 43, 95, 0.4);
+  font: 600 15px/1.2 var(--font-ui);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(to bottom, #ffffff 0%, #eef3f8 50%, #dde6f0 51%, #eef3f8 100%);
+}
+
+.gloss-ui .dialogue__option:hover,
+.gloss-ui .dialogue__option:focus-visible {
+  outline: 2px solid var(--glass-blue);
+  outline-offset: 1px;
+  background: linear-gradient(to bottom, #f6fbff 0%, #d9ecfa 50%, #bfe0f6 51%, #d9ecfa 100%);
+}
+
+.gloss-ui .dialogue.is-flat .dialogue__option {
+  border-radius: 0;
+  border: 2px solid var(--flat-outline);
+  background: var(--flat-panel);
+  font-family: var(--font-flat);
+  font-weight: 400;
+  text-transform: lowercase;
+}
