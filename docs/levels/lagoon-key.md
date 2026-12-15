@@ -2,7 +2,7 @@
 
 Hub and tutorial. A white-sand island in a turquoise lagoon: a boardwalk from Wren's hut, low dunes, a grassy ridge with three wind turbines, a surf dune down the ridge's west flank, and the lighthouse on the north-west headland where the original servers live. Every chapter starts and ends here.
 
-Source: `src/levels/lagoon-key/`. Tests: `tests/unit/levels/lagoon-key.routes.test.ts` (timed lines) and `tests/unit/levels/lagoon-key.walkthrough.test.ts` (story playthrough).
+Source: `src/levels/lagoon-key/`. Tests: `tests/unit/levels/lagoon-key.routes.test.ts` (timed lines), `tests/unit/levels/lagoon-key.walkthrough.test.ts` (story playthrough in one sim) and `tests/unit/levels/lagoon-key.runner.test.ts` (the walkthrough and every pier exit through the real playthrough driver).
 
 ## Concept
 
@@ -60,7 +60,8 @@ Route `lk-fast-line`, spline `fast-line`, par 45s. Autopilot time 34.05s.
 | jump | Driftwood logs | 32u over the deck: above the step height, so walking can't cross. |
 | crouch-jump | Three filter vents north of the boardwalk | Each vent is a 64u ledge inside a three-sided housing with 112u of headroom. 64u is above the 56.8u jump and below the 74.8u crouch-jump. |
 | bhop | Dune crests; Dash's dune loop | The loop is 8200u around two radius-850u bends. Hopping keeps the 38s par easy; running all the way at 250 u/s takes about 33s and gets no ghost. |
-| air-strafe | The bend to the ridge; kite chase | The two crest triggers are 240u-wide columns over two crests, offset 450u north-south, and start at y 130: above a hull standing on a crest, so only a hop reaches them, and the line between them steers in the air. |
+| air-strafe | The bend to the ridge | A wide arc built from gentle points, held as a strafe. Nothing gates it. |
+| hop | Kite chase | The two crest triggers are 240u-wide columns over two crests, offset 450u north-south, and start at y 130: above a hull standing on a crest, so only a hop reaches them. Air-strafe isn't needed. |
 | ladder | Ridge ladders, turbines, lighthouse | Three turbine decks 640u up and the lighthouse gallery 1024u up have no other way on. The clock ledge is the gallery strip where the ladder tops out. |
 | surf | Surf dune | 60 degrees, 1000u long. The one gentle surf before Aquarium Plaza teaches it properly. |
 | route | Orb ferry | Two piers, one lighthouse, open ground between: pick the straight line across the flats instead of the boardwalk. |
@@ -89,11 +90,25 @@ Delivery times count from pickup to dropoff, measured by `orb/delivered`. The de
 
 ## Walkthrough
 
-`lagoon-key.walkthrough.ts`, 23 legs on `wt-*` splines plus the three delivery splines. Three main legs finish `main-first-sync`: wake up with Ada at the hut, run to the dock gate and grab the orb, carry it to the lighthouse door. The 20 optional legs, in story order, are the lamp room (clock gadget, Ada offers the turbines), three turbines, three filters, the kite chase, Dash's loop, the two-pier ferry, and the chapter 1 guppy rescue.
+`lagoon-key.walkthrough.ts`, 24 legs on `wt-*` splines. Three main legs finish `main-first-sync`: wake up with Ada at the hut, run to the dock gate and grab the orb, carry it to the lighthouse door. The 20 optional legs, in story order, are the lamp room (clock gadget, Ada offers the turbines), three turbines, three filters, the kite chase, Dash's loop, and the two-pier ferry with the chapter 1 guppy rescue between its two deliveries. The last leg, `to-piers`, is required: it runs from the lighthouse back through the dock gate, so the playthrough leaves the hub from the same spot whether or not it played the optional legs.
 
-NPC interact steps are checked by distance only (within 128u). The sim emits `interact` for `interact` entities, not for NPCs, so the playthrough runner has to emit `talk:` and `quest:` itself. The test also checks that the first orb is delivered before the door trigger fires, because `ada-clarity-news` only completes the main quest after the delivery.
+The playthrough driver stops driving a leg once the player is within 128u of its end, often still at speed, and the next leg must start within 128u of where it stopped. So legs that end at a dropoff, a pickup, a vent or a trigger aim past it, legs stop hopping (`release-jump`) a few hundred units out, and legs that end in the air (turbine decks, the kite landing, the vents) end with a short `wait` so the player lands. The deliveries use their own `wt-first-orb`, `wt-ferry-north` and `wt-ferry-south` copies of the route lines for this; the route splines and pars are untouched. Leg starts are set to where the driver actually stops, so if a leg changes, rerun `lagoon-key.runner.test.ts`.
 
-The guppy legs come last because `fish-glass-guppy` is a chapter 1 quest that needs `fish-chrome-clownfish` first. The walkthrough schema has no chapter field, so the full-game runner should play those two legs after Aquarium Plaza.
+NPC interact steps in the one-sim walkthrough test are checked by distance only (within 128u). The sim emits `interact` for `interact` entities, not for NPCs; the game session answers NPCs, which the runner test covers. The tests also check that the first orb is delivered before the door trigger fires, because `ada-clarity-news` only completes the main quest after the delivery.
+
+### Leaving the hub
+
+Each pier has a spline `exit-<area>`: from just south of the dock gate (where `to-piers` stops), across the sand to the pier's x, then straight down the pier into its area-exit trigger. The gaps between piers are open sea, so a straight line from the lighthouse would respawn. The runner test walks each one with the driver's own `travel`, starting where `to-piers` leaves the player. Autopilot times: aquarium-plaza 3.19s, skyrail-heights 2.64s, greenhouse-arcology 3.19s, media-district 3.95s, the-cloud 4.67s, all well inside the driver's 30s `travelSeconds`. The skyrail line runs over the first orb's pickup, so the player picks it up on the way out; leaving the area drops it.
+
+### The guppy legs
+
+`fish-glass-guppy` is a chapter 1 quest that needs `fish-chrome-clownfish` (Aquarium Plaza) first, but the walkthrough schema has no way to gate a leg on a chapter or quest: a leg is required or optional, and a fork playthrough runs every optional leg on every hub pass, the first one included. On that first pass Mika has nothing to offer (she only plays her idle line) and the leg still crosses the sandbar and picks up the guppy, because pickups have no quest gate. The story tolerates this: `collectible/found` adds the fish to the save with no quest active, and when the quest opens after chapter 1, the next pass's sandbar trigger starts it and the `collect` objective is met from the save, so it completes. The runner test checks both passes.
+
+To skip the legs until they matter, the runner needs a gate on a leg, for example `requires: { questAvailable: 'fish-glass-guppy' }`, skipping the leg unless that quest is available or active. Mika's offer has no choice, so no `choose` step would be needed.
+
+### Arrival
+
+The level contract allows exactly one `spawn`, so returning from another area puts the player at the hut, not the dock. An arrival spawn at the dock would need a spawn tag (or per-source spawn) in the contract and the session.
 
 ## Landmarks and sounds
 
