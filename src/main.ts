@@ -1,8 +1,9 @@
 import { GRAPHICS_PRESETS, LevelSchema, SKY_PRESET_IDS, createDefaultSettings, type GameSettings, type SkyPresetId } from './lib/contracts';
-import { BenchRecorder, benchPose, benchSeconds, type BenchResult } from './lib/engine/bench/bench';
+import type { BenchRecorder, BenchResult } from './lib/engine/bench/bench';
+import { BENCH_CONFIG } from './lib/engine/bench/bench.config';
 import { FLY_CAMERA_CONFIG } from './lib/engine/debug/debug.config';
-import { FlyCamera } from './lib/engine/debug/fly-camera';
-import { createFrameGraph, type FrameGraph } from './lib/engine/debug/frame-graph';
+import type { FlyCamera } from './lib/engine/debug/fly-camera';
+import type { FrameGraph } from './lib/engine/debug/frame-graph';
 import { createEngine } from './lib/engine/engine';
 import type { CameraPose } from './lib/engine/engine.types';
 import { createInputController } from './lib/input/input-controller';
@@ -62,23 +63,44 @@ async function boot(): Promise<void> {
   const input = createInputController(canvas, settings.input);
   window.addEventListener('resize', () => engine.resize());
 
-  // Dev tools: frame graph and fly camera (F).
-  const graph: FrameGraph | null = import.meta.env.DEV && settings.graphics.showFrameGraph ? createFrameGraph(document.body) : null;
-  const fly = new FlyCamera(SHOWCASE_FLY_START);
-  let flying = params.has(Q.fly);
-  if (flying) input.setView(SHOWCASE_FLY_START.yaw, SHOWCASE_FLY_START.pitch);
+  // Dev tools load on demand so they stay out of the main chunk: frame graph, fly camera (F), bench.
+  const graph: FrameGraph | null =
+    import.meta.env.DEV && settings.graphics.showFrameGraph
+      ? (await import('./lib/engine/debug/frame-graph')).createFrameGraph(document.body)
+      : null;
+  let fly: FlyCamera | null = null;
+  const loadFly = async (): Promise<FlyCamera> => {
+    fly ??= new (await import('./lib/engine/debug/fly-camera')).FlyCamera(SHOWCASE_FLY_START);
+    return fly;
+  };
+  let flying = false;
+  const startFlying = async (): Promise<void> => {
+    await loadFly();
+    input.setView(SHOWCASE_FLY_START.yaw, SHOWCASE_FLY_START.pitch);
+    flying = true;
+  };
+  if (params.has(Q.fly)) await startFlying();
   if (import.meta.env.DEV) {
     window.addEventListener('keydown', (e) => {
       if (e.code !== FLY_CAMERA_CONFIG.toggleKey || e.repeat) return;
-      flying = !flying;
-      if (flying) input.setView(SHOWCASE_FLY_START.yaw, SHOWCASE_FLY_START.pitch);
-      else engine.setCameraOverride(null);
+      if (flying) {
+        flying = false;
+        engine.setCameraOverride(null);
+      } else {
+        void startFlying();
+      }
     });
   }
 
   const fixedPose = poseFromQuery(params);
-  const benchFor = benchSeconds(window.location.search);
-  const bench = benchFor === null ? null : new BenchRecorder(benchFor);
+  let bench: BenchRecorder | null = null;
+  let benchPose: ((t: number) => CameraPose) | null = null;
+  if (params.has(BENCH_CONFIG.query)) {
+    const mod = await import('./lib/engine/bench/bench');
+    const seconds = mod.benchSeconds(window.location.search);
+    bench = seconds === null ? null : new mod.BenchRecorder(seconds);
+    benchPose = mod.benchPose;
+  }
 
   window.__glossFrames = 0;
   let last = performance.now();
@@ -87,9 +109,11 @@ async function boot(): Promise<void> {
     last = now;
     const { snapshot, alpha, events } = sim.step(dt);
     events.forEach((e) => engine.onEvent(e));
-    if (bench) engine.setCameraOverride(benchPose(bench.time));
+    if (bench && benchPose) engine.setCameraOverride(benchPose(bench.time));
     else if (fixedPose) engine.setCameraOverride(fixedPose);
-    else if (flying) engine.setCameraOverride(fly.update(input.sample(), dt));
+    else if (flying && fly) engine.setCameraOverride(fly.update(input.sample(), dt));
+    // Render-rate mouse look for the local player; the fake sim's own yaw drives the camera when unlocked.
+    engine.setLocalView(input.locked && !flying ? input.view() : null);
     engine.render(snapshot, alpha);
     graph?.push(dt * 1000);
     window.__glossFrames = (window.__glossFrames ?? 0) + 1;
