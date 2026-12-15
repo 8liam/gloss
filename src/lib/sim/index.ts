@@ -7,3 +7,6 @@ export { GlossMeter } from './gloss/gloss-meter';
 export { SplinePath } from './spline/spline-path';
 export { GhostPlayer, GhostRecorder, type Ghost } from './routes/ghost';
 export { deserializeGhost, serializeGhost } from './routes/ghost-codec';
+export { Autopilot } from './autopilot/autopilot';
+export { createAutopilot, runAutopilot } from './autopilot/run-autopilot';
+export type { AutopilotOptions, AutopilotResult, AutopilotView } from './autopilot/autopilot.types';
