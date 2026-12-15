@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -10,7 +10,11 @@ export default defineConfig({
     sourcemap: false,
     // Keep @license headers (Apache-2.0 requirement for @unsurf/cs-movement).
     rollupOptions: {
-      input: { main: resolve(import.meta.dirname, 'index.html'), 'ui-lab': resolve(import.meta.dirname, 'ui-lab.html') },
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        'audio-lab': fileURLToPath(new URL('./audio-lab.html', import.meta.url)),
+        'ui-lab': fileURLToPath(new URL('./ui-lab.html', import.meta.url)),
+      },
       output: { manualChunks: undefined },
     },
   },
