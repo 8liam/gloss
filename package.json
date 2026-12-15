@@ -28,7 +28,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@unsurf/cs-movement": "0.4.4",

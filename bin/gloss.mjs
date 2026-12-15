@@ -22,15 +22,24 @@ const MIME = {
   '.wasm': 'application/wasm',
   '.ktx2': 'image/ktx2',
   '.hdr': 'application/octet-stream',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 function resolvePath(urlPath) {
-  const decoded = decodeURIComponent(urlPath.split('?')[0] ?? '/');
-  const candidate = normalize(join(ROOT, decoded));
-  if (candidate !== ROOT && !candidate.startsWith(ROOT + sep)) return null;
   try {
-    const stats = statSync(candidate);
-    return stats.isDirectory() ? join(candidate, 'index.html') : candidate;
+    const decoded = decodeURIComponent(urlPath.split('?')[0] ?? '/');
+    const candidate = normalize(join(ROOT, decoded));
+    if (candidate !== ROOT && !candidate.startsWith(ROOT + sep)) return null;
+    const file = statSync(candidate).isDirectory() ? join(candidate, 'index.html') : candidate;
+    return statSync(file).isFile() ? file : null;
   } catch {
     return null;
   }
@@ -40,7 +49,9 @@ function openBrowser(url) {
   const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
   try {
-    spawn(command, args, { stdio: 'ignore', detached: true }).unref();
+    const child = spawn(command, args, { stdio: 'ignore', detached: true });
+    child.on('error', () => {});
+    child.unref();
   } catch {
     // No browser available. The URL is printed below.
   }
@@ -53,7 +64,15 @@ try {
   process.exit(1);
 }
 
+let port = 0;
+const ALLOWED_HOSTS = () => new Set([`${HOST}:${port}`, `localhost:${port}`]);
+
 const server = createServer((req, res) => {
+  // Reject DNS-rebinding requests that arrive under another hostname.
+  if (!ALLOWED_HOSTS().has(req.headers.host ?? '')) {
+    res.writeHead(403).end('Forbidden');
+    return;
+  }
   const file = resolvePath(req.url ?? '/');
   if (!file) {
     res.writeHead(404).end('Not found');
@@ -68,10 +87,15 @@ const server = createServer((req, res) => {
 
 server.listen(0, HOST, () => {
   const address = server.address();
-  const port = typeof address === 'object' && address ? address.port : 0;
+  port = typeof address === 'object' && address ? address.port : 0;
   const url = `http://${HOST}:${port}/`;
   console.log(`GLOSS is running at ${url}  (Ctrl+C to stop)`);
   if (!process.argv.includes('--no-open')) openBrowser(url);
 });
 
-process.on('SIGINT', () => server.close(() => process.exit(0)));
+function shutdown() {
+  server.closeAllConnections();
+  server.close(() => process.exit(0));
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
