@@ -4,6 +4,11 @@ import type { GraphicsSettings } from '../../contracts';
  * Quality presets. Each preset caps what the player's GraphicsSettings toggles
  * may turn on: a feature renders only when the preset allows it and the
  * player has not switched it off. Render scale multiplies the player's scale.
+ *
+ * Frame budget: `high` must hold 60 fps (16.7 ms, p95 under 16.7 ms) at 1920x1080 on
+ * an M1 MacBook Air. That is why no preset renders above device pixel ratio 1: a
+ * retina Air would otherwise shade 2560x1600 or more. Medium caps at 1 too, so it
+ * never draws more pixels than high. See docs/qa/engine.md for measured numbers.
  */
 export const GLASS_MODES = ['transmission', 'fake-refraction'] as const;
 export type GlassMode = (typeof GLASS_MODES)[number];
@@ -43,7 +48,7 @@ export interface QualityPreset {
   readonly speedLineCount: number;
   /** Reflector render target scale for water. */
   readonly reflectionScale: number;
-  /** Squared metre distance beyond which LOD-tagged meshes drop detail. */
+  /** Metres from the camera to a chunk's bounds beyond which it drops detail (the LOD hook squares it). */
   readonly lodDistance: number;
 }
 
@@ -98,7 +103,7 @@ export const QUALITY_PRESETS = {
   },
   medium: {
     renderScale: 1,
-    maxPixelRatio: 1.5,
+    maxPixelRatio: 1,
     shadows: true,
     shadowMapSize: 2048,
     bloom: true,
@@ -122,7 +127,7 @@ export const QUALITY_PRESETS = {
   },
   high: {
     renderScale: 1,
-    maxPixelRatio: 2,
+    maxPixelRatio: 1,
     shadows: true,
     shadowMapSize: 2048,
     bloom: true,
