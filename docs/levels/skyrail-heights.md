@@ -13,20 +13,20 @@ About 12,900u west to east (x -640 to 12,288) and 5,100u north to south (z -2,40
 X runs left to right (west to east), Z runs up the page (north). Not to scale across Z.
 
 ```
- z
- 2700                                                                 [turbine hub]  wallpaper
- 1900                                                                 [landing roof]
-                                                                          ^ ramps (turbine line)
-  900                                  vent pad > v1 > v2 > v3 > v4 >  [  turbine   ]  grower
-  400                                 [antenna  ]  ~flattener~         [   plaza    ]
-    0  S==>==O1==>==O2==>==G==>==T1=>T2 |L| ===== maglev deck =====>  [   farm  ]==>[  ===F  ]  Plain
- -128                                  |  |  [stalled train, north]   [  mast A ]   [ lobe   ]  exit
- -480                                       sprint platform  Dash     [         ]<-ramp      commuter
- -900                                       |sprint tower (ladder)    [tower K  ]   Mika    relay
--1300                                       [koi return] |wall W|     [ deck ][slot][K2]    roof 2
--2300                                                                                        roof 3
-       S station (exit west)  O1/O2 glass offices  G garden  T1/T2 tanks  L west tower ladder
-       A antenna mast (ladder)  F finish  exit east past F
+  z (north up)        x: west to east
+  2700                                                                [turbine hub] wallpaper
+  1700                                                                [landing roof]
+   900                                     vent pad > v1 > v2 > v3 > v4 > [plaza]  grower
+   320                       [== stalled train, north track ==]  flattener
+     0  S=>O1=>O2=>G=>T1>T2 L|========== maglev deck ==========|>[ farm ]=>[ plaza =F ] exit
+  -300                                   sprint platform, Dash   mast A   ramp<  commuter Plain
+  -900                                   sprint tower  [ koi towers ]  lobe  Mika
+ -1150                                   (ladder)      [   |deck|   ] lift shaft  relay roof 2
+ -1500                                   [   koi return roof     ]
+ -2100                                                                       relay roof 3
+
+  S station (west exit behind spawn)  O1, O2 glass offices  G garden  T1, T2 tanks
+  L west tower ladder  A antenna mast (ladder)  F finish (east exit just past it)
 ```
 
 ## The fast line, beat by beat
@@ -39,7 +39,7 @@ The bubble trail (`sh-bubble-trail`, kind `fast-line`, par 120s) is the main que
 4. Water tanks 1 and 2 (y 928, 832): 160u and 128u gaps, smaller drops. The line stops hopping on tank 2 (`release-jump`) so Wren reaches the ladder at run speed.
 5. West service tower ladder: 512u climb at 200 u/s onto the maglev deck (y 1344). Hops resume at the top (`hold-jump`).
 6. Maglev deck: a 3,100u straight beside the stalled train on the north track. This is where the line gets fast (about 800 u/s by the end).
-7. Off the deck's east end onto the antenna farm (192u gap, 192u drop), then onto the turbine plaza (128u gap, 128u drop). Both roofs, and the east end of the deck, start flat; the line paints them back.
+7. Off the deck's east end onto the antenna farm (192u gap, 192u drop), then onto the turbine plaza (128u gap, 128u drop). A strip 256u to 384u wide along the line on both roofs and the deck's east end starts flat; the line paints it back.
 8. Finish in front of Plain's broadcast screen on the plaza. The east area exit is 130u past the finish gate.
 
 ### Gap sizing
@@ -58,7 +58,7 @@ The autopilot, like a player holding jump, never chooses where a hop starts. A h
 
 ### Skill gates
 
-- Koi pond (`sh-gradient-koi-ledge`, air-strafe). The deck (y 512) sits behind a slot 160u wide and 192u long between tower K and tower K2, both 2,048u tall. Entering the slot from the plaza lobe needs a slope of at least 2.8 (z per x), and staying in it allows at most 0.57, so no straight jump threads it. The jump leaves the lobe heading south-west and has to bend west in mid-air. Wall W blocks the line from the sprint tower, tower K hides the deck from the farm, and the koi-return roof (y 384) is 128u below the deck. The routes test bhops straight off the lobe at ten headings from south to west and checks none reaches the trigger. The fish is on the deck past the trigger.
+- Koi pond (`sh-gradient-koi-ledge`, air-strafe). The deck (y 384) sits in a notch in the south side of a row of 2,048u glass towers, so it is open only to the south. The plaza lobe is north-east of the notch. The jump leaves the lobe heading south-west, passes south of the east tower's corner, and has to turn back north into the notch: more than a right angle of bend. A straight jump hits the tower. Sliding along the towers' south face carries Wren west, never north. The relay lift shaft screens the notch from relay roof 2, the towers hide it from the farm, and the koi-return roof (y 256) is 128u below the deck. The routes test fires straight, unstrafed jumps from eight spots round the towers (lobe, plaza edge, both relay roofs, the sprint tower top, the farm edge) at 36 headings and three speeds up to 700 u/s, and checks none reaches the trigger. A positive control runs the hooked line and checks it does. A wider scratch sweep (42,840 probes, 300 to 800 u/s, every 4 degrees) found no straight line either. The fish is on the deck past the trigger.
 - Mood-meter vents (`sh-mood-meter-vents`, bhop, par 20s). Four vent caps step down 24u each from the farm's north pad to the plaza, 48u apart. A Flattener patrols beside them and hunts at 320 u/s: faster than run speed (250), slower than a hop chain. The routes test walks the vents and checks the walker gets a second strike and is sent back. The gadget is just past the finish on the plaza.
 - Turbine sunset line (`sh-turbine-sunset-line`, route, par 45s). The ramps are the only way onto the hub. The wallpaper is past the finish gate.
 
@@ -76,7 +76,7 @@ All side content hangs off the antenna farm (y 1152) and the turbine plaza (y 10
 | `sh-wallpaper-turbine-sunset` | `npc-tomato-grower` | turbine line | 45s | 4.39s |
 | `sh-gadget-mood-meter` | Pip | vents | 20s | 3.02s |
 | `sh-trial-maglev-sprint` | `npc-dash-skyrail` | sprint platform to the west tower top | 12s, Dash ghost 9s | 6.53s |
-| `fish-gradient-koi` | `npc-mika-koi` | plaza lobe, slot, deck | none | gate holds |
+| `fish-gradient-koi` | `npc-mika-koi` | plaza lobe, hook round the tower corner, deck | none | gate holds |
 
 Plain's broadcast screen (`npc-plain-screen`) stands at the finish. The walkthrough talks to it after the run, once the run has repainted the flattened roofs past 75% (the main quest asks for 60; `area/restored` fires at 75).
 
@@ -111,5 +111,6 @@ Nothing copies a real place, logo or product.
 ## Known limits
 
 - The sim only emits `interact` for `interact` entities. NPC interact steps in the walkthrough check that the player is within 160u of the NPC and press interact, but the sim emits nothing for NPCs today; the full-game runner has to map those steps to `quest:` and `talk:` events.
-- No ghost store exists yet. The routes test records the autopilot's own sprint, relabels it with Dash's 9s, and checks `beatGhost` is true.
+- No ghost store exists yet, so no Dash ghost ships. The routes test records the autopilot's own sprint, relabels it with Dash's 9s, and checks `beatGhost` is true against it.
+- `area/restored` fires only at 25, 50, 75 and 100, so the main quest's 60% restore objective completes at the 75% event. The walkthrough checks the run reaches it.
 - Visuals are unverified: the renderer is not merged.
