@@ -7,6 +7,7 @@ export * from './input/input.config';
 export type * from './input/input.types';
 export * from './level/level.config';
 export * from './level/level.schema';
+export * from './level/walkthrough.schema';
 export type * from './level/level.types';
 export * from './events/event-bus';
 export type * from './events/events.types';

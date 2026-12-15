@@ -125,6 +125,11 @@ export const SplineSchema = z.object({
   closed: z.boolean().default(false),
 });
 
+export const RouteHintSchema = z.object({
+  at: z.number().int().nonnegative(),
+  action: z.enum(['jump', 'duck', 'hold-jump', 'release-jump', 'crouch-jump']),
+});
+
 /** A designed line through the level. 'fast-line' is the intended speed route the autopilot test drives. */
 export const RouteSchema = z.object({
   id,
@@ -132,9 +137,7 @@ export const RouteSchema = z.object({
   splineId: id,
   parSeconds: finite.positive(),
   /** Optional authored input hints at spline indices, for jumps and ducks the autopilot cannot infer. */
-  hints: z
-    .array(z.object({ at: z.number().int().nonnegative(), action: z.enum(['jump', 'duck', 'hold-jump', 'release-jump', 'crouch-jump']) }))
-    .default([]),
+  hints: z.array(RouteHintSchema).default([]),
 });
 
 /**
