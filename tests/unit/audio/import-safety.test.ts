@@ -12,6 +12,9 @@ describe('audio module in Node', () => {
       constructor() {
         created += 1;
       }
+      resume(): Promise<void> {
+        return Promise.resolve();
+      }
     }
     vi.stubGlobal('AudioContext', CountingAudioContext);
     vi.stubGlobal('OfflineAudioContext', CountingAudioContext);

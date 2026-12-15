@@ -45,7 +45,7 @@ const jump: OneShot = (ctx, dest, time, intensity) => {
   playNoise(ctx, dest, {
     time,
     hold: 0.04,
-    gain: 0.05 + 0.05 * intensity,
+    gain: 0.12 + 0.1 * intensity,
     env: { attack: 0.01, decay: 0.12, sustain: 0, release: 0.05 },
     filter: { type: 'bandpass', freq: 700, q: 1.2, sweepTo: 2200 },
   });
