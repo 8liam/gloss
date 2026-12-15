@@ -40,7 +40,7 @@ export const MD_WALKTHROUGH_SPLINES: SplineInput[] = [
   { id: 'wt-meet-dash', points: [[704, 8, -496], [480, 8, -900], [288, 8, -1168]] },
   { id: 'wt-repaint', points: [[288, 8, -1168], [640, 8, -320], [1024, 8, 0], ...BIG_SCREEN_RUN, ...FEED_SWEEP] },
   { id: 'wt-uplink', points: [[5632, -504, 0], ...UPLINK_CLIMB] },
-  { id: 'wt-exit', points: [MD_HUB, [8592, 8, 0]] },
+  { id: 'exit-lagoon-key', points: [MD_HUB, [8592, 8, 0]] },
 
   // Side tour, hub to hub.
   {

@@ -14,6 +14,7 @@ import {
 import { Autopilot, GameSim } from '../../../src/lib/sim';
 import { level as levelInput } from '../../../src/levels/media-district/media-district.level';
 import { walkthrough as walkthroughInput } from '../../../src/levels/media-district/media-district.walkthrough';
+import { MD_LEG_SECONDS } from '../../../src/levels/media-district/media-district.config';
 
 /** A leg is done within this XZ distance (and LEG_END_Y) of its last spline point. */
 const LEG_END_XZ = 64;
@@ -48,6 +49,8 @@ interface LegResult {
 
 const level = LevelSchema.parse(levelInput);
 const walkthrough = WalkthroughSchema.parse(walkthroughInput);
+/** The playthrough driver walks `exit-lagoon-key` after the legs; this test drives it the same way. */
+const EXIT_LEG: WalkthroughLeg = { id: 'exit', splineId: 'exit-lagoon-key', maxSeconds: MD_LEG_SECONDS.short, optional: false, hints: [], then: [] };
 
 function origin(sim: GameSim): Vec3Tuple {
   const o = sim.player.origin;
@@ -155,7 +158,7 @@ function expectMainStoryOrder(events: readonly GameEvent[]): void {
 }
 
 describe('media-district walkthrough, every leg', () => {
-  const { results, events } = play(walkthrough.legs);
+  const { results, events } = play([...walkthrough.legs, EXIT_LEG]);
   console.log(`[media-district] full walkthrough\n${report(results)}`);
 
   it('reaches every leg end within its time without a respawn', () => {
@@ -192,7 +195,7 @@ describe('media-district walkthrough, every leg', () => {
 });
 
 describe('media-district walkthrough, main story only', () => {
-  const { results, events } = play(walkthrough.legs.filter((leg) => !leg.optional));
+  const { results, events } = play([...walkthrough.legs.filter((leg) => !leg.optional), EXIT_LEG]);
   console.log(`[media-district] main legs only\n${report(results)}`);
 
   it('reaches every required leg end and the exit without side content', () => {
