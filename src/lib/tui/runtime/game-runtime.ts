@@ -197,12 +197,18 @@ export class GameRuntime {
     this.toast('pip', this.session.story.pipLine(situation));
   }
 
-  /** The task the HUD and compass follow: the active main quest's objective, else the first active one. */
+  /**
+   * The task the HUD and compass follow: the active main quest's objective,
+   * else the first active one. Free roam only follows tasks of the area it
+   * is in, so it never sends the player back to the story's chapter.
+   */
   task(): ActiveTask | null {
     const quests = getStoryData().quests;
+    const area = this.session.area;
     const tasks = this.session.story.activeObjectives().flatMap((active) => {
       const quest = quests.find((q) => q.id === active.questId);
-      return quest ? [{ quest, objective: active.objective }] : [];
+      if (!quest || (this.runMode === 'free-roam' && quest.area !== area)) return [];
+      return [{ quest, objective: active.objective }];
     });
     return tasks.find((t) => t.quest.kind === 'main') ?? tasks[0] ?? null;
   }
