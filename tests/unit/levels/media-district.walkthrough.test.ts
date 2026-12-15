@@ -29,6 +29,10 @@ const LEG_LOOP_LENGTH = 2 * LEG_ARM_DISTANCE;
 const TALK_RANGE = 128;
 /** Restore objective of main-media-blackout. */
 const MAIN_RESTORE_PERCENT = 60;
+/** Restored percent at the end of each main leg, as docs/levels/media-district.md quotes it ("Gloss field"). */
+const DOC_RESTORE_PERCENT = { repaint: 74, uplink: 86 } as const;
+/** Allowed drift between the doc's figures and the measured ones (percentage points). */
+const DOC_RESTORE_MARGIN = 2;
 
 interface LegResult {
   readonly id: string;
@@ -198,5 +202,12 @@ describe('media-district walkthrough, main story only', () => {
     }
     expect(events.some((e) => e.type === 'area/exited')).toBe(true);
     expectMainStoryOrder(events);
+  });
+
+  it('restores what the level doc says', () => {
+    for (const [legId, percent] of Object.entries(DOC_RESTORE_PERCENT)) {
+      const restored = results.find((r) => r.id === legId)?.restoredAtEnd ?? -Infinity;
+      expect(Math.abs(restored - percent), `${legId} restored ${restored.toFixed(1)}%, doc says ${percent}%`).toBeLessThanOrEqual(DOC_RESTORE_MARGIN);
+    }
   });
 });
