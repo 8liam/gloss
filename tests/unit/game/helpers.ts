@@ -11,13 +11,12 @@ import {
   type SaveData,
 } from '../../../src/lib/contracts';
 import type { AutosaveReason, LevelSource, SaveSink } from '../../../src/lib/game';
-import { GameSession } from '../../../src/lib/game';
+import { GameSession, MAX_RESTORED_PERCENT } from '../../../src/lib/game';
 import { FINAL_CHOICE_ID, getStoryData } from '../../../src/lib/story';
 import { FIXTURE_COURSE } from '../../fixtures/fixture-course';
 import { eventFor } from '../story/story-harness';
 
 const STORY_STEP_LIMIT = 1000;
-const MAX_PERCENT = 100;
 
 /** The fixture course under every area id. `edit` may change each parsed level. */
 export function fixtureLevels(edit?: (level: Level) => void): LevelSource {
@@ -132,7 +131,7 @@ function talk(session: GameSession, dialogueId: string, options: StoryDriveOptio
   const dialogue = getStoryData().dialogues.find((d) => d.id === dialogueId);
   const choice = dialogue?.choice;
   if (choice?.choiceId === FINAL_CHOICE_ID && options.restoreAll)
-    for (const area of AREA_IDS) session.bus.emit({ type: 'area/restored', area, percent: MAX_PERCENT });
+    for (const area of AREA_IDS) session.bus.emit({ type: 'area/restored', area, percent: MAX_RESTORED_PERCENT });
   session.story.startDialogue(dialogueId);
   if (!choice) {
     if (!session.closeDialogue()) throw new Error(`could not close ${dialogueId}`);

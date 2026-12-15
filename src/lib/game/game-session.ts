@@ -13,7 +13,7 @@ import {
 } from '../contracts';
 import { GameSim } from '../sim';
 import { getStoryData, levelContract, StoryRuntime } from '../story';
-import { DIALOGUE_BLOCKS_MOVEMENT } from './game.config';
+import { AUTOSAVE_PRIORITY, DIALOGUE_BLOCKS_MOVEMENT, MAX_RESTORED_PERCENT } from './game.config';
 import type {
   AutosaveReason,
   DashGhostSource,
@@ -29,8 +29,6 @@ import { MemoryGhostStore, type GhostStore } from './ghosts/ghost-store';
 import { interactEntitiesInRange, nearest, npcsInRange, npcTargets } from './interactables';
 
 type AreaProgress = NonNullable<SaveData['areas'][AreaId]>;
-
-const MAX_PERCENT = 100;
 
 function contractGhostRoutes(area: AreaId): string[] {
   return levelContract(area).routes.flatMap((r) => (r.ghost ? [r.routeId] : []));
@@ -236,7 +234,8 @@ export class GameSession {
   }
 
   private onAreaExited(event: Extract<GameEvent, { type: 'area/exited' }>): void {
-    if (event.area !== this.area || !this.isUnlocked(event.target)) return;
+    // An exit to an area with no level is ignored, like a locked one: no switch, no throw.
+    if (event.area !== this.area || !this.isUnlocked(event.target) || !this.levels.has(event.target)) return;
     this.pendingArea = event.target;
   }
 
@@ -271,7 +270,7 @@ export class GameSession {
     const percent = sim.glossField.restoredPercent;
     if (!Number.isFinite(percent)) return;
     const area = this.areaProgress(sim.level.id);
-    const clamped = Math.min(MAX_PERCENT, Math.max(0, percent));
+    const clamped = Math.min(MAX_RESTORED_PERCENT, Math.max(0, percent));
     if (clamped > area.restoredPercent) area.restoredPercent = clamped;
   }
 
@@ -294,9 +293,9 @@ export class GameSession {
     return this.current;
   }
 
-  /** Remember the most important pending reason; one write per public call. */
+  /** Remember the most important pending reason (AUTOSAVE_PRIORITY); one write per public call. */
   private requestSave(reason: AutosaveReason): void {
-    if (this.pendingSave === null || reason === 'ending') this.pendingSave = reason;
+    if (this.pendingSave === null || AUTOSAVE_PRIORITY[reason] > AUTOSAVE_PRIORITY[this.pendingSave]) this.pendingSave = reason;
   }
 
   private flushSave(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptySave, EventBus, type Level } from '../../../src/lib/contracts';
+import { createEmptySave, EventBus, type AreaId, type Level } from '../../../src/lib/contracts';
 import { createDashGhostSource, DASH_GHOST, generateDashGhost, GameSession, MemoryGhostStore } from '../../../src/lib/game';
 import { createAutopilot, GameSim, runAutopilot, type Ghost } from '../../../src/lib/sim';
 import { loadFixtureCourse } from '../../fixtures/fixture-course';
@@ -151,7 +151,33 @@ describe('areas', () => {
   );
 });
 
+describe('area exits', () => {
+  it('ignores an exit to an unlocked area that has no level', () => {
+    const save = createEmptySave();
+    save.areas['aquarium-plaza'] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
+    const all = fixtureLevels();
+    const levels = { has: (area: AreaId) => area !== 'aquarium-plaza', get: (area: AreaId) => all.get(area) };
+    const { session, events } = createSession({ save, levels });
+    session.enterArea('lagoon-key');
+    session.bus.emit({ type: 'area/exited', area: 'lagoon-key', target: 'aquarium-plaza' });
+    expect(() => session.step(frame())).not.toThrow();
+    expect(session.area).toBe('lagoon-key');
+    expect(ofType(events, 'area/entered')).toHaveLength(1);
+  });
+});
+
 describe('autosave', () => {
+  it('keeps the highest-priority reason when several land in one call', () => {
+    const save = createEmptySave();
+    save.areas['aquarium-plaza'] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
+    const { session, sink } = createSession({ save });
+    session.enterArea('lagoon-key');
+    session.bus.emit({ type: 'checkpoint/reached', checkpointId: 'cp-floor-2' });
+    session.bus.emit({ type: 'area/exited', area: 'lagoon-key', target: 'aquarium-plaza' });
+    session.step(frame());
+    expect(sink.reasons()).toEqual(['area', 'area']);
+  });
+
   it(
     'saves on area change and checkpoint, and resumes at the checkpoint',
     () => {
@@ -226,7 +252,9 @@ describe('Dash ghosts', () => {
       expect(raw.finished).toBe(true);
       expect(a.seconds).toBeCloseTo(raw.seconds * DASH_GHOST.timeScale, 6);
       expect(a.frames.length / 4).toBe(Math.round(raw.seconds * 64 * DASH_GHOST.timeScale));
-      expect(generateDashGhost(loadFixtureCourse(), 'no-such-route')).toBeNull();
+      const warnings: string[] = [];
+      expect(generateDashGhost(loadFixtureCourse(), 'no-such-route', (m) => warnings.push(m))).toBeNull();
+      expect(warnings).toEqual(['Dash ghost lagoon-key/no-such-route: no such route']);
     },
     PHYSICS_TIMEOUT_MS,
   );
