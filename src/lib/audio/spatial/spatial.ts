@@ -1,4 +1,5 @@
 import { toMetres, type Vec3Tuple } from '../../contracts';
+import { glideParam } from '../synth/voices';
 import { DEG_TO_RAD, PANNER, POSITION_SMOOTHING } from './spatial.config';
 
 export type Vec3 = readonly [number, number, number];
@@ -23,7 +24,8 @@ export function viewBasis(yawDeg: number, pitchDeg: number): { readonly forward:
 }
 
 function setParam(param: AudioParam, value: number, now: number): void {
-  param.setTargetAtTime(value, now, POSITION_SMOOTHING);
+  // glideParam clears earlier automation, so per-frame calls never grow the param timeline.
+  glideParam(param, value, now, POSITION_SMOOTHING);
 }
 
 /** Places the listener. Uses AudioParams where present, the legacy setters otherwise (Firefox). */
@@ -52,7 +54,6 @@ export function createPanner(ctx: BaseAudioContext): PannerNode {
   panner.panningModel = PANNER.panningModel;
   panner.distanceModel = PANNER.distanceModel;
   panner.refDistance = PANNER.refDistance;
-  panner.maxDistance = PANNER.maxDistance;
   panner.rolloffFactor = PANNER.rolloffFactor;
   return panner;
 }

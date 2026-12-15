@@ -1,6 +1,6 @@
 import type { AudioBus, AudioSettings } from '../../contracts';
 import { glideParam } from '../synth/voices';
-import { AUDIO_BUSES, BUS_SMOOTHING, LIMITER, PAUSE_DUCK } from './buses.config';
+import { AUDIO_BUSES, BUS_SMOOTHING, LIMITER, PAUSE_DUCK, SOFT_CLIP } from './buses.config';
 
 export interface Buses {
   readonly master: GainNode;
@@ -15,7 +15,18 @@ export interface Buses {
   dispose(): void;
 }
 
-/** master -> limiter -> destination; music, sfx, ui and ambience feed master. */
+/** Tanh curve with unity slope at zero: gentle on quiet signal, bounded by `ceiling` on loud. */
+function softClipCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(SOFT_CLIP.curveSize);
+  const last = SOFT_CLIP.curveSize - 1;
+  for (let i = 0; i <= last; i++) {
+    const x = (i / last) * 2 - 1;
+    curve[i] = SOFT_CLIP.ceiling * Math.tanh(x / SOFT_CLIP.ceiling);
+  }
+  return curve;
+}
+
+/** master -> limiter -> soft clip -> destination; music, sfx, ui and ambience feed master. */
 export function createBuses(ctx: BaseAudioContext, dest: AudioNode, settings: AudioSettings): Buses {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = LIMITER.threshold;
@@ -23,8 +34,11 @@ export function createBuses(ctx: BaseAudioContext, dest: AudioNode, settings: Au
   limiter.ratio.value = LIMITER.ratio;
   limiter.attack.value = LIMITER.attack;
   limiter.release.value = LIMITER.release;
+  const clip = ctx.createWaveShaper();
+  clip.curve = softClipCurve();
+  clip.oversample = SOFT_CLIP.oversample;
   const master = ctx.createGain();
-  master.connect(limiter).connect(dest);
+  master.connect(limiter).connect(clip).connect(dest);
   const child = (): GainNode => {
     const g = ctx.createGain();
     g.connect(master);
@@ -58,7 +72,7 @@ export function createBuses(ctx: BaseAudioContext, dest: AudioNode, settings: Au
       glideParam(musicDuck.frequency, paused ? PAUSE_DUCK.duckedHz : PAUSE_DUCK.openHz, ctx.currentTime, BUS_SMOOTHING);
     },
     dispose() {
-      for (const node of [limiter, musicDuck, ...Object.values(all)]) node.disconnect();
+      for (const node of [limiter, clip, musicDuck, ...Object.values(all)]) node.disconnect();
     },
   };
 }

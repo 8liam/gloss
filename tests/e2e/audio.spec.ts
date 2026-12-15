@@ -43,6 +43,19 @@ test('startup chime renders non-silent audio', async ({ page }) => {
   expect(rms).toBeGreaterThan(0.01);
 });
 
+test('stacked chimes stay below full scale through the master limiter', async ({ page }) => {
+  await page.goto(LAB);
+  await waitForHook(page);
+  const peaks = await page.evaluate(async () => {
+    const hook: AudioLabHook | undefined = window.__glossAudioLab;
+    if (!hook) throw new Error('lab hook missing');
+    return { single: await hook.renderChimeMasterPeak(1), stacked: await hook.renderChimeMasterPeak(8) };
+  });
+  expect(peaks.single).toBeGreaterThan(0.01);
+  expect(peaks.stacked).toBeGreaterThan(0.01);
+  expect(peaks.stacked).toBeLessThan(1);
+});
+
 test('every sfx and every area score render non-silent audio, glossy and flat', async ({ page }) => {
   await page.goto(LAB);
   await waitForHook(page);

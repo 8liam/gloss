@@ -1,4 +1,5 @@
-import type { AreaId } from '../contracts';
+import type { AreaId, AudioSettings } from '../contracts';
+import { createBuses } from './buses/buses';
 import { playChime } from './chime/chime';
 import { CHIME } from './chime/chime.config';
 import { createScore } from './score/score';
@@ -16,6 +17,17 @@ function offlineContext(seconds: number): OfflineAudioContext {
 export function renderChime(): Promise<AudioBuffer> {
   const ctx = offlineContext(CHIME.duration + OFFLINE.tail);
   playChime(ctx, ctx.destination, 0);
+  return ctx.startRendering();
+}
+
+/** Full-scale volumes: the worst case the master limiter has to hold. */
+const FULL_VOLUME: AudioSettings = { master: 1, music: 1, sfx: 1, ui: 1, ambience: 1 };
+
+/** The chime, stacked `layers` times, through the real bus chain (master limiter and soft clip). */
+export function renderChimeThroughMaster(layers: number): Promise<AudioBuffer> {
+  const ctx = offlineContext(CHIME.duration + OFFLINE.tail);
+  const buses = createBuses(ctx, ctx.destination, FULL_VOLUME);
+  for (let i = 0; i < layers; i++) playChime(ctx, buses.ui, 0);
   return ctx.startRendering();
 }
 

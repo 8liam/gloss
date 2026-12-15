@@ -5,14 +5,21 @@ export const AUDIO_BUSES = ['master', 'music', 'sfx', 'ui', 'ambience'] as const
 /** Bus volume smoothing, seconds (time constant). */
 export const BUS_SMOOTHING = 0.05;
 
-/** Gentle master limiter so stacked chimes never clip. */
+/** Master limiter: a hard-ratio compressor, then a soft clip as a ceiling the compressor cannot overshoot. */
 export const LIMITER = {
   threshold: -6,
-  knee: 6,
-  ratio: 8,
-  attack: 0.003,
-  release: 0.25,
+  knee: 2,
+  ratio: 20,
+  attack: 0.001,
+  release: 0.2,
 } as const;
+
+/** Final tanh soft clip. Output never exceeds `ceiling`. */
+export const SOFT_CLIP = {
+  ceiling: 0.95,
+  curveSize: 2049,
+  oversample: '2x',
+} as const satisfies { ceiling: number; curveSize: number; oversample: OverSampleType };
 
 /** Music lowpass while paused. */
 export const PAUSE_DUCK = { openHz: 20000, duckedHz: 700 } as const;

@@ -1,15 +1,18 @@
-/** Panner settings, metres. */
+/**
+ * Panner settings, metres. The inverse model keeps far sources faintly
+ * audible, which suits Source-scale levels (hundreds of metres across).
+ * It ignores maxDistance, and the linear model would cut sources dead at
+ * a hard range, so there is no maxDistance here.
+ */
 export const PANNER = {
   panningModel: 'HRTF',
   distanceModel: 'inverse',
   refDistance: 3,
-  maxDistance: 120,
   rolloffFactor: 1.1,
 } as const satisfies {
   panningModel: PanningModelType;
   distanceModel: DistanceModelType;
   refDistance: number;
-  maxDistance: number;
   rolloffFactor: number;
 };
 

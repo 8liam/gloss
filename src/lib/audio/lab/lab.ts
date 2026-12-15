@@ -1,7 +1,7 @@
 import { AREA_IDS, CHARACTER_IDS, createDefaultSettings, type AreaId, type Vec3Tuple } from '../../contracts';
 import { createAudioSystem } from '../audio-system';
 import { AUDIO_BUSES } from '../buses/buses.config';
-import { bufferPeak, bufferRms, renderChime, renderScore, renderSfx } from '../offline';
+import { bufferPeak, bufferRms, renderChime, renderChimeThroughMaster, renderScore, renderSfx } from '../offline';
 import { AREA_MUSIC } from '../score/areas.config';
 import { SFX_IDS, UI_SOUND_IDS } from '../sfx/sfx.config';
 import { pitchClassName } from '../theory/theory';
@@ -187,6 +187,7 @@ function build(root: HTMLElement): void {
 
 const hook: AudioLabHook = {
   renderChimeRms: async () => bufferRms(await renderChime()),
+  renderChimeMasterPeak: async (layers) => bufferPeak(await renderChimeThroughMaster(layers)),
   renderSfxPeak: async (id) => bufferPeak(await renderSfx(id)),
   renderScoreRms: async (area, flatness) =>
     bufferRms(await renderScore(area, { seconds: 3, speed: 900, gloss: 1, flatness })),
