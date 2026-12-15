@@ -1,5 +1,6 @@
 import { runApp } from 'tui';
 import { staticLevels } from './levels/static-registry';
+import { DISTRICT_ORDER, parseAreaArg } from './lib/game';
 import { createMemoryStorage } from './lib/persistence';
 import { createFileStorage, defaultConfigDir } from './lib/tui/persistence/file-storage';
 import { createTerminalStores } from './lib/tui/persistence/stores';
@@ -8,12 +9,15 @@ import { ttyProblem } from './lib/tui/terminal/tty-guard';
 import { createGlossApp } from './tui/app/app.component';
 import type { BenchResult } from './tui/app/app.types';
 
-/** `gloss` in a terminal. Flags: --bench <seconds>, --fps, --help. */
+/** `gloss` in a terminal. Flags: --area <id>, --bench <seconds>, --fps, --help. */
 const HELP = `gloss: a first-person movement game in your terminal.
 
-Usage: gloss [--web] [--fps] [--bench <seconds>]
+Usage: gloss [--web] [--area <id>] [--fps] [--bench <seconds>]
 
   --web            open the browser build instead
+  --area <id>      free roam in one area, every area open, nothing saved
+                   ids: ${DISTRICT_ORDER.join(', ')}
+                   --area=<id> works too; with --web it opens the browser at ?area=<id>
   --fps            show the measured frame rate
   --bench <s>      play a scripted new game for <s> seconds, then print timings
   --help           this text
@@ -22,6 +26,8 @@ Saves live in ${defaultConfigDir()}. Needs Node 24 or later and a truecolor term
 `;
 const BENCH_DEFAULT_SECONDS = 10;
 const BELL = '\x07';
+/** Exit code for a bad flag. */
+const USAGE_ERROR = 2;
 
 function flagValue(args: readonly string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -32,6 +38,15 @@ async function main(args: readonly string[]): Promise<number> {
   if (args.includes('--help') || args.includes('-h')) {
     process.stdout.write(HELP);
     return 0;
+  }
+  const area = parseAreaArg(args);
+  if (area.kind === 'error') {
+    process.stderr.write(`gloss: ${area.message}\n`);
+    return USAGE_ERROR;
+  }
+  if (area.kind === 'area' && args.includes('--bench')) {
+    process.stderr.write(`${TERMINAL_TEXT.areaWithBench}\n`);
+    return USAGE_ERROR;
   }
   const noTty = ttyProblem(process.stdin, process.stdout);
   if (noTty !== null) {
@@ -61,6 +76,7 @@ async function main(args: readonly string[]): Promise<number> {
     bell: () => void process.stdout.write(BELL),
     onQuit: () => stop(),
     showFps: args.includes('--fps'),
+    ...(area.kind === 'area' ? { startArea: area.area } : {}),
     ...(benchSeconds !== null
       ? {
           bench: {

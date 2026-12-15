@@ -3,6 +3,7 @@ import type { MenuItem } from './menu.types';
 export const TITLE_ITEMS = [
   { value: 'continue', label: 'Continue' },
   { value: 'new', label: 'New game' },
+  { value: 'districts', label: 'Districts' },
   { value: 'settings', label: 'Settings' },
   { value: 'quit', label: 'Quit' },
 ] as const satisfies readonly MenuItem[];

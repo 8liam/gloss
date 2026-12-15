@@ -46,6 +46,15 @@ function resolvePath(urlPath) {
   }
 }
 
+/** `--area <id>` or `--area=<id>`, passed to the browser build as `?area=<id>`. Null when absent. */
+function areaArg(args) {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--area') return args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : null;
+    if (args[i].startsWith('--area=')) return args[i].slice('--area='.length) || null;
+  }
+  return null;
+}
+
 function openBrowser(url) {
   const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
   const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
@@ -114,7 +123,8 @@ function serveWeb() {
   server.listen(0, HOST, () => {
     const address = server.address();
     port = typeof address === 'object' && address ? address.port : 0;
-    const url = `http://${HOST}:${port}/`;
+    const area = areaArg(process.argv.slice(2));
+    const url = `http://${HOST}:${port}/${area ? `?area=${encodeURIComponent(area)}` : ''}`;
     console.log(`GLOSS is running at ${url}  (Ctrl+C to stop)`);
     if (!process.argv.includes('--no-open')) openBrowser(url);
   });

@@ -55,6 +55,16 @@ const SHAPES: Record<SceneSprite['kind'], Shape> = {
     if (Math.max(Math.abs(x), Math.abs(v)) > 1 || Math.hypot(Math.max(0, Math.abs(x) - 0.6), Math.max(0, Math.abs(v) - 0.6)) > 0.4) return CLEAR;
     return v > 0.45 ? mix(A.gelBlue, A.white, 0.5) : A.gelBlue;
   },
+  barrier: (_s, x, y, px) => {
+    // Flat grey boards between two posts, outlined: the Flattened look, so a locked gate reads as closed.
+    const post = 0.12;
+    const border = px * 2;
+    if (Math.abs(x) > 1 - post) return y > 1 - border ? F.outline : F.dim;
+    const band = y * 4 - Math.floor(y * 4);
+    if (y < 0.2) return CLEAR;
+    if (band < 0.12 || y > 1 - border * 2) return F.outline;
+    return F.mid;
+  },
   wallpaper: (_s, x, y) => {
     if (Math.abs(x) > 0.86 || y < 0.1 || y > 0.9) return A.white;
     return mix(A.ink, A.lime, y);

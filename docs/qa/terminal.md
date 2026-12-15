@@ -18,6 +18,29 @@ Frames and timings for `npx gloss`, the `tui` front end. The browser build is un
 | `08-settings` | settings, physics rows locked |
 | `10-media-district`, `-flat` | dusk preset; facing the first flat region |
 | `11-aquarium-plaza`, `-flat` | facing the flat plaza: grey, outlined |
+| `20-districts` | Districts menu: six areas, restored, best time, story status, blurb and unlock rule |
+| `21-free-roam-lagoon-key` | free roam, hub: title card, `FREE ROAM` chip, task and compass |
+| `22-free-roam-aquarium-plaza` | free roam, plaza title card; compass to the pier back to the hub |
+| `23-free-roam-skyrail-heights` | free roam, Heights title card |
+| `24-free-roam-greenhouse-arcology` | free roam, arcology title card |
+| `25-free-roam-media-district` | free roam, Media District title card |
+| `26-free-roam-the-cloud` | free roam, the Cloud title card |
+| `27-hub-pier-gates` | story save at the hub, facing the piers: five gate signs, all `[locked]`, grey barriers |
+
+The free-roam frames come from `createGlossApp({ startArea })`, the same path as `npx gloss --area <id>`.
+
+## Finding the areas
+
+A player reported that the terminal build seemed to have one map. The other five areas were behind pier exits that only the story opens, and nothing on screen said so. Now:
+
+- Districts on the title menu and `--area <id>` start free roam in any area.
+- Pier gates have name signs drawn over the 3D view (`src/tui/gate-labels/`). Locked ones say `[locked]` and have a grey barrier sprite. Signs that would overlap move up a row.
+- Walking into a locked exit makes Pip name the quest that opens it, at most once every 3 s per gate. The area does not change.
+- The HUD shows the area title card for 2 s after each area change, the active task with main quests first, and a compass line.
+
+Free roam is a separate in-memory session: a copy of the stored save with all six areas unlocked, no save sink, and its own in-memory ghost store. `GameRuntime.persist` does nothing in free roam, so pause, quit to title and exit leave `save.json` and `ghosts.json` alone. A test counts storage writes to check this. Unlocking for the session on the real save would not work: entering an area makes the story mark it unlocked and set it as the current area, and both would be saved.
+
+The shared area list, blurbs, unlock hints and `--area` parsing live in `src/lib/game/districts.ts`, and the compass logic is in `src/lib/game/waypoint.ts`. Neither file imports tui, so the browser build can use them.
 
 ## Frame rate
 
