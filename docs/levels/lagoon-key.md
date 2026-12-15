@@ -45,7 +45,7 @@ North is up (-Z). One character is about 256u across and 400u down. `F` marks th
 Route `lk-fast-line`, spline `fast-line`, par 45s. Autopilot time 34.05s.
 
 1. **Run.** Spawn on the boardwalk outside Wren's hut, facing east. The line holds jump off (`release-jump` at point 0) so the first 1800u is a plain 250 u/s run on wood.
-2. **Jump.** Two driftwood logs, 24u high, sit across the end of the boardwalk. They are above the 18u step and well under the 56u jump, so walking stops dead and one tap clears each. The autopilot jumps 60u before each (`jump` at points 1 and 2).
+2. **Jump.** Two driftwood logs sit across the end of the boardwalk, 32u above the deck. That is above the 18u step and well under the 56u jump, so walking stops dead at the face (checked in a probe run) and one tap clears each. The autopilot jumps 60u before each (`jump` at points 1 and 2).
 3. **Bhop.** Off the boardwalk the line hops (`hold-jump` at point 3) straight east over four dune crests. The crests are 48u high with 12-degree sides and a flat top, so landing on any part of them keeps the chain going.
 4. **Air-strafe.** Past the last crest the line bends north-east in a wide arc toward the ridge. The bend is built from gentle points so the turn is a held strafe, not a stop.
 5. **Ladder.** 900u before the ridge's south cliff the line stops hopping (`release-jump` at point 7) and settles to run speed, then climbs the 512u ladder (2.6s at 200 u/s). The checkpoint at the top is `cp-ridge-top`.
@@ -57,10 +57,10 @@ Route `lk-fast-line`, spline `fast-line`, par 45s. Autopilot time 34.05s.
 | Skill | Where | How it gates |
 | --- | --- | --- |
 | run | Boardwalk; guppy sandbar | The sandbar sits across a 128u channel of open sea. A standing jump covers about 55u (air acceleration from rest caps at 30 u/s); a running jump covers 220u. Only running gets there. |
-| jump | Driftwood logs | 24u: above the step height, so walking can't cross. |
+| jump | Driftwood logs | 32u over the deck: above the step height, so walking can't cross. |
 | crouch-jump | Three filter vents north of the boardwalk | Each vent is a 64u ledge inside a three-sided housing with 112u of headroom. 64u is above the 56.8u jump and below the 74.8u crouch-jump. |
 | bhop | Dune crests; Dash's dune loop | The loop is 8200u around two radius-850u bends. Hopping keeps the 38s par easy; running all the way at 250 u/s takes about 33s and gets no ghost. |
-| air-strafe | The bend to the ridge; kite chase | The kite triggers are 240u-wide columns over two crests, offset north-south, so the line between them has to steer in the air. |
+| air-strafe | The bend to the ridge; kite chase | The two crest triggers are 240u-wide columns over two crests, offset 450u north-south, and start at y 130: above a hull standing on a crest, so only a hop reaches them, and the line between them steers in the air. |
 | ladder | Ridge ladders, turbines, lighthouse | Three turbine decks 640u up and the lighthouse gallery 1024u up have no other way on. The clock ledge is the gallery strip where the ladder tops out. |
 | surf | Surf dune | 60 degrees, 1000u long. The one gentle surf before Aquarium Plaza teaches it properly. |
 | route | Orb ferry | Two piers, one lighthouse, open ground between: pick the straight line across the flats instead of the boardwalk. |
@@ -71,7 +71,7 @@ Skill-gate collectibles sit past their gates: the confident clock sits on the ga
 
 Two Flatteners (`flattener-far-beach-west`, `flattener-far-beach-east`) patrol closed loops on the far beach north of the ridge, at y 48. They are mild: speed 200 (below the 250 u/s run, so anyone still moving escapes) and aggro radius 320. The beach is open sand with nothing to do, so the only way to get caught is to stop there.
 
-They are placed well clear of every authored line: the nearest line is a turbine deck 512u higher and more than 600u away. The walkthrough test fails if either one starts hunting.
+They are placed well clear of every authored line: the nearest is the turbine 3 approach on the ridge, about 1100u south and 470u higher. The walkthrough test fails if either one starts hunting.
 
 The brief puts them in only after chapter 1. The sim has no chapter gate on entities, so the game session has to drop these two entities before chapter 1.
 
@@ -83,15 +83,17 @@ The brief puts them in only after chapter 1. The sim has no chapter gate on enti
 | `lk-first-orb` | delivery | 60s (story) | 12.00s | Tutorial delivery. 6900u dock to lighthouse: a new player who runs the whole way still makes it. |
 | `lk-ferry-north` | delivery | 40s (story) | 6.94s | 3300u from the north pier. |
 | `lk-ferry-south` | delivery | 45s (story) | 11.36s | 5900u from the south pier, straight over the crests. |
-| `lk-dune-loop` | time-trial | 38s (story) | 17.66s | The quest par is gentle. Dash's ghost should be recorded near 20s so beating it needs a clean chain. |
+| `lk-dune-loop` | time-trial | 38s (story) | 18.14s | The quest par is gentle. Dash's ghost should be recorded near 20s so beating it needs a clean chain. |
 
-Delivery times count from pickup to dropoff, measured by `orb/delivered`.
+Delivery times count from pickup to dropoff, measured by `orb/delivered`. The delivery tests start standing on the pickup, so each time includes the run-up from rest.
 
 ## Walkthrough
 
 `lagoon-key.walkthrough.ts`, 23 legs on `wt-*` splines plus the three delivery splines. Three main legs finish `main-first-sync`: wake up with Ada at the hut, run to the dock gate and grab the orb, carry it to the lighthouse door. The 20 optional legs, in story order, are the lamp room (clock gadget, Ada offers the turbines), three turbines, three filters, the kite chase, Dash's loop, the two-pier ferry, and the chapter 1 guppy rescue.
 
-NPC interact steps are checked by distance only (within 128u). The sim emits `interact` for `interact` entities, not for NPCs, so the playthrough runner has to emit `talk:` and `quest:` itself.
+NPC interact steps are checked by distance only (within 128u). The sim emits `interact` for `interact` entities, not for NPCs, so the playthrough runner has to emit `talk:` and `quest:` itself. The test also checks that the first orb is delivered before the door trigger fires, because `ada-clarity-news` only completes the main quest after the delivery.
+
+The guppy legs come last because `fish-glass-guppy` is a chapter 1 quest that needs `fish-chrome-clownfish` first. The walkthrough schema has no chapter field, so the full-game runner should play those two legs after Aquarium Plaza.
 
 ## Landmarks and sounds
 
@@ -114,4 +116,4 @@ Area exits are five piers off the dock, one per other area, each with its own ga
 
 - Human play. Every time above is the autopilot through real physics, not a person.
 - The look. The renderer isn't merged yet; materials and silhouettes are chosen, not seen.
-- Dash's ghost. No ghost data exists yet; the ghost par is a suggestion.
+- Dash's ghost. No ghost data exists yet, so the `beat-ghost` objective of `lk-trial-dune-loop` can't complete until one is recorded. The ghost time above is a suggestion.
