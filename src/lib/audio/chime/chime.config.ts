@@ -45,6 +45,17 @@ export const CHIME = {
     index: 1.1,
   },
   boom: { hz: 51.9, from: 1.8, start: 1.68, gain: 0.32, hold: 0.25 },
+  /** Shared string lowpass resonance. */
+  stringQ: 0.6,
+  /** Envelope shape shared by both string layers (attack and release are per layer). */
+  stringEnv: { decay: 0.3, sustain: 0.85 },
+  /** Octave-up overtone layered on each harp note. */
+  harpOvertone: { semitones: 12, gainScale: 0.25, hold: 0.005, decayScale: 0.5 },
+  harpHold: 0.01,
+  boomEnv: { attack: 0.01, decay: 0.6, sustain: 0.2, release: 0.8 },
+  boomGlide: 0.15,
+  /** Seconds after the chime ends before its graph is disconnected. */
+  cleanupDelay: 1,
   /** Wet level into the reverb. */
   reverbSend: 0.6,
   /** Dry level straight to the destination. */

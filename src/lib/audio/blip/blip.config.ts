@@ -34,6 +34,8 @@ export const BLIP_TIMING = {
   stopPause: 3.5,
   /** A question lifts its last blips by this many semitones. */
   questionLift: 4,
+  /** A blip is held for this fraction of its gate before the release. */
+  holdFraction: 0.6,
   /** Hard cap so a wall of text never floods the graph. */
   maxBlips: 120,
 } as const;

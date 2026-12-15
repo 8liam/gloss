@@ -1,5 +1,12 @@
 import type { AreaId, AudioSettings, CharacterId, GameEvent, SimSnapshot, Vec3Tuple } from '../contracts';
-import { AUDIO_DEFAULTS, MIX_EPSILON, RESTORE_MILESTONE_STEP, SCHEDULE_LEAD, SPATIAL_ONE_SHOT_LIFETIME } from './audio.config';
+import {
+  AUDIO_DEFAULTS,
+  MIX_EPSILON,
+  RESTORE_MILESTONE_STEP,
+  RESUME_GESTURE_EVENTS,
+  SCHEDULE_LEAD,
+  SPATIAL_ONE_SHOT_TAIL,
+} from './audio.config';
 import type { AudioSystem, SfxOptions } from './audio.types';
 import { playBlipLine, type BlipLine } from './blip/blip-player';
 import { createBuses, type Buses } from './buses/buses';
@@ -12,6 +19,7 @@ import { SFX, UI_SOUNDS } from './sfx/sfx';
 import { LANDING, SFX_IDS, SOUND_ALIASES, type SfxId, type UiSoundId } from './sfx/sfx.config';
 import { createPanner, setListenerPose, setPannerPosition, sourceToMetres } from './spatial/spatial';
 import { createReverb } from './synth/effects';
+import { runAt, scheduledEnd } from './synth/voices';
 
 interface Graph {
   readonly ctx: AudioContext;
@@ -42,6 +50,13 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
   let lastMix = { speed: -1, gloss: -1, flatness: -1 };
   let lastRestoreMilestone = 0;
   let line: BlipLine | null = null;
+  let hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  let gestureArmed = false;
+
+  const ignore = (): void => undefined;
+
+  /** The graph, only while its context is actually producing sound. Everything audible goes through here. */
+  const live = (): Graph | null => (graph !== null && graph.ctx.state === 'running' ? graph : null);
 
   const now = (g: Graph): number => g.ctx.currentTime + SCHEDULE_LEAD;
 
@@ -68,8 +83,85 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
     }
   };
 
-  const playSfx = (id: SfxId, options: SfxOptions = {}): void => {
+  /** Music runs only while the page is visible and the context is running. */
+  const syncScore = (g: Graph): void => {
+    const shouldPlay = musicEnabled && !hidden && g.ctx.state === 'running';
+    if (shouldPlay && !g.score.running) g.score.start();
+    else if (!shouldPlay && g.score.running) g.score.stop();
+  };
+
+  const resumeContext = (g: Graph): Promise<void> => g.ctx.resume();
+
+  const onGesture = (): void => {
     const g = graph;
+    if (g && g.ctx.state !== 'running') void resumeContext(g).catch(ignore);
+  };
+
+  const armGestureResume = (arm: boolean): void => {
+    if (typeof document === 'undefined' || arm === gestureArmed) return;
+    gestureArmed = arm;
+    for (const type of RESUME_GESTURE_EVENTS) {
+      if (arm) document.addEventListener(type, onGesture, { passive: true });
+      else document.removeEventListener(type, onGesture);
+    }
+  };
+
+  const onStateChange = (g: Graph): void => {
+    if (graph !== g) return;
+    const { state } = g.ctx;
+    armGestureResume(state !== 'running' && state !== 'closed');
+    if (state === 'running') setPaused(paused);
+    syncScore(g);
+  };
+
+  const onVisibility = (): void => {
+    hidden = document.visibilityState === 'hidden';
+    const g = graph;
+    if (!g) return;
+    syncScore(g);
+    if (!hidden && g.ctx.state !== 'running') void resumeContext(g).catch(ignore);
+  };
+
+  const teardown = (g: Graph): void => {
+    if (graph === g) graph = null;
+    g.ctx.onstatechange = null;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    armGestureResume(false);
+    line?.stop();
+    line = null;
+    g.score.dispose();
+    g.ambience.dispose();
+    for (const hum of g.hums.values()) hum.dispose();
+    g.hums.clear();
+    g.buses.dispose();
+    void g.ctx.close().catch(ignore);
+  };
+
+  /** Disconnect a one-shot's panner once its last sound has ended. */
+  const releasePanner = (g: Graph, panner: PannerNode, endTime: number): void => {
+    runAt(g.ctx, endTime + SPATIAL_ONE_SHOT_TAIL, () => panner.disconnect());
+  };
+
+  const startGraph = async (): Promise<void> => {
+    const g = build();
+    graph = g;
+    g.ctx.onstatechange = () => onStateChange(g);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+    try {
+      await g.ctx.resume();
+    } catch (error) {
+      // Closed by dispose() mid-resume: nothing to report. Otherwise clean up and let the caller retry.
+      if (graph !== g) return;
+      teardown(g);
+      throw error;
+    }
+    // dispose() may have run while resume() was pending.
+    if (graph !== g) return;
+    onStateChange(g);
+  };
+
+  const playSfx = (id: SfxId, options: SfxOptions = {}): void => {
+    const g = live();
     if (!g) return;
     const intensity = options.intensity ?? 1;
     if (!options.position) {
@@ -80,7 +172,7 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
     setPannerPosition(g.ctx, panner, options.position, false);
     panner.connect(g.buses.sfx);
     SFX[id](g.ctx, panner, now(g), intensity);
-    setTimeout(() => panner.disconnect(), SPATIAL_ONE_SHOT_LIFETIME * 1000);
+    releasePanner(g, panner, scheduledEnd(panner));
   };
 
   const syncFlatteners = (g: Graph, snapshot: SimSnapshot): void => {
@@ -108,18 +200,18 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
 
   const system: AudioSystem = {
     get unlocked() {
-      return graph !== null;
+      return live() !== null;
     },
     unlock() {
-      if (graph) return graph.ctx.resume();
-      unlocking ??= (async () => {
-        const g = build();
-        graph = g;
-        await g.ctx.resume();
-        if (musicEnabled) g.score.start();
-        setPaused(paused);
-      })();
-      return unlocking;
+      if (graph) return resumeContext(graph);
+      if (unlocking) return unlocking;
+      const attempt = startGraph();
+      unlocking = attempt;
+      // A failed attempt must not stay cached, or every later unlock() would replay the rejection.
+      attempt.catch(() => {
+        if (unlocking === attempt) unlocking = null;
+      });
+      return attempt;
     },
     setArea(next) {
       if (next === area) return;
@@ -131,7 +223,7 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
     update(snapshot, dt) {
       if (snapshot.area !== area) system.setArea(snapshot.area);
       if (snapshot.paused !== paused) setPaused(snapshot.paused);
-      const g = graph;
+      const g = live();
       if (!g) return;
       const { player } = snapshot;
       const auto = flatnessFrom(
@@ -234,23 +326,23 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
     },
     setMusicEnabled(enabled) {
       musicEnabled = enabled;
-      if (!graph) return;
-      if (enabled) graph.score.start();
-      else graph.score.stop();
+      if (graph) syncScore(graph);
     },
     setVolumes(next) {
       settings = next;
       graph?.buses.setVolumes(next);
     },
     playUi(id: UiSoundId) {
-      if (graph) UI_SOUNDS[id](graph.ctx, graph.buses.ui, now(graph), 1);
+      const g = live();
+      if (g) UI_SOUNDS[id](g.ctx, g.buses.ui, now(g), 1);
     },
     playSfx,
     playChime() {
-      if (graph) playChime(graph.ctx, graph.buses.ui, now(graph));
+      const g = live();
+      if (g) playChime(g.ctx, g.buses.ui, now(g));
     },
     blip(characterId: CharacterId, text: string, position?: Vec3Tuple) {
-      const g = graph;
+      const g = live();
       if (!g) return;
       line?.stop();
       if (!position) {
@@ -261,8 +353,7 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
       setPannerPosition(g.ctx, panner, position, false);
       panner.connect(g.buses.sfx);
       line = playBlipLine(g.ctx, panner, characterId, text, now(g));
-      const lifetime = line.endTime - g.ctx.currentTime + SPATIAL_ONE_SHOT_LIFETIME;
-      setTimeout(() => panner.disconnect(), lifetime * 1000);
+      releasePanner(g, panner, line.endTime);
     },
     setListener(position, yaw, pitch) {
       externalListener = true;
@@ -270,15 +361,8 @@ export function createAudioSystem(initialSettings: AudioSettings): AudioSystem {
     },
     dispose() {
       const g = graph;
-      graph = null;
       unlocking = null;
-      if (!g) return;
-      line?.stop();
-      g.score.dispose();
-      g.ambience.dispose();
-      for (const hum of g.hums.values()) hum.dispose();
-      g.buses.dispose();
-      void g.ctx.close();
+      if (g) teardown(g);
     },
   };
   return system;

@@ -1,5 +1,5 @@
 import { createRng } from '../sequencer/rng';
-import { MIN_RAMP, NOISE_SECONDS, NOISE_SEED, SILENCE, type Adsr } from './synth.config';
+import { DEFAULT_Q, FM_BELL, MIN_RAMP, NOISE_OFFSET_RATE, NOISE_SECONDS, NOISE_SEED, SILENCE, type Adsr } from './synth.config';
 
 /**
  * Building blocks. Every function takes the context and destination, so the
@@ -44,6 +44,28 @@ export function applyAdsr(param: AudioParam, time: number, hold: number, peak: n
   return releaseEnd + MIN_RAMP;
 }
 
+/** Latest scheduled end per destination node, so callers can free per-shot nodes once the sound is over. */
+const scheduledEnds = new WeakMap<AudioNode, number>();
+
+function recordEnd(dest: AudioNode, end: number): void {
+  scheduledEnds.set(dest, Math.max(scheduledEnds.get(dest) ?? 0, end));
+}
+
+/** Time the last sound sent to `dest` stops (context seconds), or 0 when nothing was. */
+export function scheduledEnd(dest: AudioNode): number {
+  return scheduledEnds.get(dest) ?? 0;
+}
+
+/** Run `fn` at context time `at`. Works offline too: a silent source whose onended fires then. */
+export function runAt(ctx: BaseAudioContext, at: number, fn: () => void): void {
+  const marker = ctx.createConstantSource();
+  marker.offset.value = 0;
+  marker.onended = fn;
+  marker.connect(ctx.destination);
+  marker.start(Math.max(ctx.currentTime, at - MIN_RAMP));
+  marker.stop(Math.max(ctx.currentTime, at));
+}
+
 /** Disconnect a chain once its source has ended. */
 function cleanupOnEnd(source: AudioScheduledSourceNode, nodes: readonly AudioNode[]): void {
   source.onended = () => {
@@ -51,7 +73,12 @@ function cleanupOnEnd(source: AudioScheduledSourceNode, nodes: readonly AudioNod
   };
 }
 
-export function playTone(ctx: BaseAudioContext, dest: AudioNode, o: ToneOptions): AudioScheduledSourceNode {
+export interface ToneHandle {
+  /** Fade the note out over MIN_RAMP from `at` and stop it, vibrato included. */
+  stop(at: number): void;
+}
+
+export function playTone(ctx: BaseAudioContext, dest: AudioNode, o: ToneOptions): ToneHandle {
   const osc = ctx.createOscillator();
   osc.type = o.waveform;
   osc.frequency.setValueAtTime(o.glide ? o.freq * o.glide.from : o.freq, o.time);
@@ -60,11 +87,12 @@ export function playTone(ctx: BaseAudioContext, dest: AudioNode, o: ToneOptions)
   const amp = ctx.createGain();
   const end = applyAdsr(amp.gain, o.time, o.hold, o.gain, o.env);
   const nodes: AudioNode[] = [osc, amp];
+  let vibratoLfo: OscillatorNode | null = null;
   let head: AudioNode = osc;
   if (o.filter) {
     const filter = ctx.createBiquadFilter();
     filter.type = o.filter.type;
-    filter.Q.value = o.filter.q ?? 0.7;
+    filter.Q.value = o.filter.q ?? DEFAULT_Q;
     const base = o.filter.freq;
     if (o.filter.envAmount) {
       filter.frequency.setValueAtTime(base * (1 + o.filter.envAmount), o.time);
@@ -84,13 +112,24 @@ export function playTone(ctx: BaseAudioContext, dest: AudioNode, o: ToneOptions)
     lfo.connect(depth).connect(osc.detune);
     lfo.start(o.time);
     lfo.stop(end);
+    vibratoLfo = lfo;
     nodes.push(lfo, depth);
   }
   head.connect(amp).connect(dest);
   osc.start(o.time);
   osc.stop(end);
+  recordEnd(dest, end);
   cleanupOnEnd(osc, nodes);
-  return osc;
+  return {
+    stop(at) {
+      const stopAt = at + MIN_RAMP;
+      amp.gain.cancelScheduledValues(at);
+      amp.gain.setValueAtTime(amp.gain.value, at);
+      amp.gain.linearRampToValueAtTime(0, stopAt);
+      osc.stop(stopAt);
+      vibratoLfo?.stop(stopAt);
+    },
+  };
 }
 
 export interface BellOptions {
@@ -115,7 +154,7 @@ export function playFmBell(ctx: BaseAudioContext, dest: AudioNode, o: BellOption
   modulator.frequency.value = o.freq * o.ratio;
   const end = o.time + o.decay;
   modGain.gain.setValueAtTime(o.freq * o.index, o.time);
-  modGain.gain.exponentialRampToValueAtTime(Math.max(SILENCE, o.freq * o.index * 0.05), o.time + o.decay * 0.5);
+  modGain.gain.exponentialRampToValueAtTime(Math.max(SILENCE, o.freq * o.index * FM_BELL.indexFloor), o.time + o.decay * FM_BELL.indexDecayFraction);
   amp.gain.setValueAtTime(SILENCE, o.time);
   amp.gain.linearRampToValueAtTime(o.gain, o.time + MIN_RAMP);
   amp.gain.exponentialRampToValueAtTime(SILENCE, end);
@@ -125,6 +164,7 @@ export function playFmBell(ctx: BaseAudioContext, dest: AudioNode, o: BellOption
   carrier.start(o.time);
   modulator.stop(end + MIN_RAMP);
   carrier.stop(end + MIN_RAMP);
+  recordEnd(dest, end + MIN_RAMP);
   cleanupOnEnd(carrier, [carrier, modulator, modGain, amp]);
 }
 
@@ -157,14 +197,15 @@ export function playNoise(ctx: BaseAudioContext, dest: AudioNode, o: NoiseOption
   src.loop = true;
   const filter = ctx.createBiquadFilter();
   filter.type = o.filter.type;
-  filter.Q.value = o.filter.q ?? 0.7;
+  filter.Q.value = o.filter.q ?? DEFAULT_Q;
   filter.frequency.setValueAtTime(o.filter.freq, o.time);
   const amp = ctx.createGain();
   const end = applyAdsr(amp.gain, o.time, o.hold, o.gain, o.env);
   if (o.filter.sweepTo) filter.frequency.exponentialRampToValueAtTime(o.filter.sweepTo, end);
   src.connect(filter).connect(amp).connect(dest);
-  src.start(o.time, (o.time * 7.3) % NOISE_SECONDS);
+  src.start(o.time, (o.time * NOISE_OFFSET_RATE) % NOISE_SECONDS);
   src.stop(end);
+  recordEnd(dest, end);
   cleanupOnEnd(src, [src, filter, amp]);
 }
 

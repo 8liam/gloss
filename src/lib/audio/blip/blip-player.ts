@@ -2,7 +2,7 @@ import type { CharacterId } from '../../contracts';
 import { midiToHz } from '../theory/theory';
 import { ENVELOPES } from '../synth/synth.config';
 import { playTone } from '../synth/voices';
-import { BLIP_VOICES } from './blip.config';
+import { BLIP_TIMING, BLIP_VOICES } from './blip.config';
 import { blipSchedule } from './blip-schedule';
 
 export interface BlipLine {
@@ -21,8 +21,8 @@ export function playBlipLine(
 ): BlipLine {
   const voice = BLIP_VOICES[characterId];
   const schedule = blipSchedule(text, voice);
-  const hold = (voice.gate / voice.syllablesPerSecond) * 0.6;
-  const sources = schedule.blips.map((b) =>
+  const hold = (voice.gate / voice.syllablesPerSecond) * BLIP_TIMING.holdFraction;
+  const tones = schedule.blips.map((b) =>
     playTone(ctx, dest, {
       freq: midiToHz(voice.baseMidi + b.semitones),
       waveform: voice.waveform,
@@ -37,9 +37,9 @@ export function playBlipLine(
     endTime: time + schedule.duration,
     stop() {
       const now = ctx.currentTime;
-      for (const src of sources) {
+      for (const tone of tones) {
         try {
-          src.stop(now);
+          tone.stop(now);
         } catch {
           // Already stopped: nothing to do.
         }

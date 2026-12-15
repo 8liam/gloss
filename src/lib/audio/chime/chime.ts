@@ -1,7 +1,7 @@
 import { midiToHz } from '../theory/theory';
 import { createReverb } from '../synth/effects';
 import { ENVELOPES } from '../synth/synth.config';
-import { playFmBell, playTone } from '../synth/voices';
+import { playFmBell, playTone, runAt } from '../synth/voices';
 import { CHIME } from './chime.config';
 
 /**
@@ -22,12 +22,12 @@ export function playChime(ctx: BaseAudioContext, dest: AudioNode, time: number):
   // Strings share one lowpass that opens over the swell.
   const strings = ctx.createBiquadFilter();
   strings.type = 'lowpass';
-  strings.Q.value = 0.6;
+  strings.Q.value = CHIME.stringQ;
   strings.frequency.setValueAtTime(s.cutoffStart, time);
   strings.frequency.exponentialRampToValueAtTime(s.cutoffEnd, time + s.cutoffSweep);
   strings.connect(dry);
   for (const layer of CHIME.strings) {
-    const env = { attack: layer.attack, decay: 0.3, sustain: 0.85, release: layer.release };
+    const env = { attack: layer.attack, ...CHIME.stringEnv, release: layer.release };
     for (const midi of layer.notes) {
       for (const detune of s.detuneCents) {
         playTone(ctx, strings, {
@@ -50,18 +50,19 @@ export function playChime(ctx: BaseAudioContext, dest: AudioNode, time: number):
       freq: midiToHz(midi),
       waveform: 'triangle',
       time: t,
-      hold: 0.01,
+      hold: CHIME.harpHold,
       gain: h.gain,
       env: { ...ENVELOPES.pluck, decay: h.decay },
       filter: { type: 'lowpass', freq: h.cutoff, envAmount: 1 },
     });
+    const o = CHIME.harpOvertone;
     playTone(ctx, dry, {
-      freq: midiToHz(midi + 12),
+      freq: midiToHz(midi + o.semitones),
       waveform: 'sine',
       time: t,
-      hold: 0.005,
-      gain: h.gain * 0.25,
-      env: { ...ENVELOPES.pluck, decay: h.decay * 0.5 },
+      hold: o.hold,
+      gain: h.gain * o.gainScale,
+      env: { ...ENVELOPES.pluck, decay: h.decay * o.decayScale },
     });
   });
   for (const bells of [CHIME.bells, CHIME.sparkle]) {
@@ -83,25 +84,15 @@ export function playChime(ctx: BaseAudioContext, dest: AudioNode, time: number):
     time: time + b.start,
     hold: b.hold,
     gain: b.gain,
-    env: { attack: 0.01, decay: 0.6, sustain: 0.2, release: 0.8 },
-    glide: { from: b.from, time: 0.15 },
+    env: CHIME.boomEnv,
+    glide: { from: b.from, time: CHIME.boomGlide },
   });
   const end = time + CHIME.duration;
-  runAt(ctx, end + 1, () => {
+  runAt(ctx, end + CHIME.cleanupDelay, () => {
     strings.disconnect();
     dry.disconnect();
     send.disconnect();
     reverb.output.disconnect();
   });
   return end;
-}
-
-/** Disconnect helper that works offline too: a silent source whose onended fires at `at`. */
-function runAt(ctx: BaseAudioContext, at: number, fn: () => void): void {
-  const marker = ctx.createConstantSource();
-  marker.offset.value = 0;
-  marker.onended = fn;
-  marker.connect(ctx.destination);
-  marker.start(at - 0.01 > ctx.currentTime ? at - 0.01 : ctx.currentTime);
-  marker.stop(at);
 }

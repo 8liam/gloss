@@ -8,7 +8,13 @@ export const SECONDS_PER_MINUTE = 60;
 /** Times the progression repeats in one arrangement loop, each with new variations. */
 export const ARRANGEMENT_PASSES = 2;
 
-/** Lookahead scheduler, after the classic "tale of two clocks" approach. */
+/**
+ * Lookahead scheduler, after the classic "tale of two clocks" approach.
+ * Browsers throttle timers in hidden tabs (often to 1 s), far past this
+ * lookahead, so the audio system stops the score while the page is hidden
+ * and restarts it on return. Keep the lookahead small: it is also how late
+ * a tempo or area change can be.
+ */
 export const SCHEDULER_INTERVAL_MS = 25;
 export const SCHEDULER_LOOKAHEAD_S = 0.12;
 

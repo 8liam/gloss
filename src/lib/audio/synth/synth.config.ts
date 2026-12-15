@@ -14,6 +14,18 @@ export const SILENCE = 0.0001;
 /** Seconds of noise in the shared noise buffer. */
 export const NOISE_SECONDS = 2;
 export const NOISE_SEED = 90210;
+/** Default filter resonance (Q) for tones and noise. */
+export const DEFAULT_Q = 0.7;
+/** Noise start offset per second of context time, so overlapping hits read different parts of the buffer. */
+export const NOISE_OFFSET_RATE = 7.3;
+
+/** Two-operator FM bell shape. */
+export const FM_BELL = {
+  /** The modulation index falls to this fraction of its strike value... */
+  indexFloor: 0.05,
+  /** ...by this fraction of the bell's decay. */
+  indexDecayFraction: 0.5,
+} as const;
 
 export const REVERB = {
   seconds: 3.2,

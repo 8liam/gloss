@@ -23,7 +23,9 @@ import { STEM_IDS, type Arrangement, type MelodicStemId, type MixInput, type Not
 export interface Score {
   /** Start the live scheduler (needs a realtime context). */
   start(): void;
+  /** Fade out and stop scheduling. */
   stop(): void;
+  readonly running: boolean;
   setArea(area: AreaId): void;
   readonly area: AreaId;
   setMix(input: MixInput): void;
@@ -99,6 +101,14 @@ export function createScore(ctx: BaseAudioContext, dest: AudioNode, reverbInput:
   let flatness = 0;
   let targets = stemGains({ speed: 0, gloss: 0 });
   let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Area waiting out its fade-out. */
+  let pendingArea: AreaId | null = null;
+
+  const cancelAreaFade = (): void => {
+    if (fadeTimer !== null) clearTimeout(fadeTimer);
+    fadeTimer = null;
+    pendingArea = null;
+  };
 
   const applyMix = (now: number): void => {
     const fade = flatCrossfade(flatness);
@@ -156,31 +166,48 @@ export function createScore(ctx: BaseAudioContext, dest: AudioNode, reverbInput:
 
   return {
     start() {
-      out.gain.value = 1;
+      if (pendingArea !== null) area = pendingArea;
+      cancelAreaFade();
       applyMix(ctx.currentTime);
+      glideParam(out.gain, 1, ctx.currentTime, SCORE_TIMING.fadeTimeConstant);
       scheduler.start(ctx.currentTime + SCORE_TIMING.startDelay);
     },
     stop() {
+      // A pending area change lands now, so the next start() plays the right area.
+      if (pendingArea !== null) area = pendingArea;
+      cancelAreaFade();
+      glideParam(out.gain, 0, ctx.currentTime, SCORE_TIMING.fadeTimeConstant);
       scheduler.stop();
+    },
+    get running() {
+      return scheduler.running;
     },
     get area() {
       return area;
     },
     setArea(next) {
-      if (next === area) return;
       if (!scheduler.running) {
+        cancelAreaFade();
         area = next;
         return;
       }
-      const fade = SCORE_TIMING.areaFadeSeconds;
-      glideParam(out.gain, 0, ctx.currentTime, fade / 4);
+      if (next === (pendingArea ?? area)) return;
+      if (next === area) {
+        // Back to the area that is still playing: drop the pending switch and fade back in.
+        cancelAreaFade();
+        glideParam(out.gain, 1, ctx.currentTime, SCORE_TIMING.fadeTimeConstant);
+        return;
+      }
+      pendingArea = next;
+      glideParam(out.gain, 0, ctx.currentTime, SCORE_TIMING.fadeTimeConstant);
       if (fadeTimer !== null) clearTimeout(fadeTimer);
       fadeTimer = setTimeout(() => {
         fadeTimer = null;
+        pendingArea = null;
         area = next;
         scheduler.start(ctx.currentTime + SCORE_TIMING.startDelay);
-        glideParam(out.gain, 1, ctx.currentTime, fade / 4);
-      }, fade * 1000);
+        glideParam(out.gain, 1, ctx.currentTime, SCORE_TIMING.fadeTimeConstant);
+      }, SCORE_TIMING.areaFadeSeconds * 1000);
     },
     setMix(input) {
       gloss = Math.min(1, Math.max(0, input.gloss));
@@ -198,7 +225,7 @@ export function createScore(ctx: BaseAudioContext, dest: AudioNode, reverbInput:
     },
     dispose() {
       scheduler.stop();
-      if (fadeTimer !== null) clearTimeout(fadeTimer);
+      cancelAreaFade();
       out.disconnect();
     },
   };
