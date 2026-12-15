@@ -1,0 +1,132 @@
+import { box, building, bubbleTrail, decor, foot, ladder, ramp, slab, streakZ, type BrushInput, type LadderInput } from './skyrail-heights.builders';
+import { ROOF as R, SPAN as S } from './skyrail-heights.layout';
+
+/**
+ * Side content around the two flattened east roofs. Each excursion leaves
+ * the turbine plaza or the antenna farm and comes back by a drop or a
+ * ladder, so the walkthrough can chain them:
+ *
+ * - Turbine line (north): two ramps up to the turbine hub. Route skill.
+ * - Rooftop relay (south): three roofs, two gaps, return ramps. Bhop.
+ * - Mood-meter vents: vent caps down from the farm to the plaza, with a
+ *   Flattener that outruns a walker. Bhop.
+ * - Farm ramp: back up from the plaza to the farm.
+ * - Antenna boost: maintenance ladder up the tallest mast. Ladder.
+ * - Koi pond: a deck behind a slot between two towers. Only a jump that
+ *   bends mid-air threads the slot. Air-strafe.
+ * - Sprint platform: east end of the maglev deck, up the koi-return tower.
+ */
+
+/** Turbine line: plaza (1024) -> ramp -> landing roof (1280) -> ramp -> hub (1472). Lane x 11700..11900. */
+function turbine(): BrushInput[] {
+  const lane: readonly [number, number] = [11700, 11900];
+  return [
+    ramp('turbine-ramp-1', 'z', 900, 1500, R.turbinePlaza, R.turbineLanding, lane, 'glossy-plastic', ['route']),
+    building('turbine-landing', [11600, 12000], [1500, 1900], R.turbineLanding, 'glass'),
+    ramp('turbine-ramp-2', 'z', 1900, 2300, R.turbineLanding, R.turbineHub, lane, 'glossy-plastic', ['route']),
+    building('turbine-hub', [11600, 12000], [2300, 2720], R.turbineHub, 'metal', ['landmark']),
+    box('turbine-mast', [11768, R.turbineHub, 2680], [11832, R.turbineHub + 640, 2720], 'chrome', { tags: ['landmark'] }),
+    decor('turbine-nacelle', [11720, R.turbineHub + 600, 2640], [11880, R.turbineHub + 700, 2760], 'glossy-plastic', ['landmark']),
+    decor('turbine-blade-up', [11788, R.turbineHub + 700, 2760], [11812, R.turbineHub + 1180, 2770], 'glossy-plastic', ['landmark']),
+    decor('turbine-blade-left', [11380, R.turbineHub + 560, 2760], [11780, R.turbineHub + 584, 2770], 'glossy-plastic', ['landmark']),
+    decor('turbine-blade-right', [11820, R.turbineHub + 560, 2760], [12220, R.turbineHub + 584, 2770], 'glossy-plastic', ['landmark']),
+    box('grower-planter', [12140, R.turbinePlaza, 860], [12260, R.turbinePlaza + 24, 1000], 'grass'),
+    decor('grower-tomatoes', [12150, R.turbinePlaza + 24, 870], [12250, R.turbinePlaza + 72, 990], 'foliage'),
+    streakZ('streak-turbine-landing', [1520, 1880], 11800, R.turbineLanding),
+  ];
+}
+
+/** Relay: plaza (1024) -> 144u gap -> relay roof 2 (864) -> 160u gap -> relay roof 3 (704). */
+function relay(): BrushInput[] {
+  const x: readonly [number, number] = [11400, 12160];
+  const back: readonly [number, number] = [11950, 12150];
+  return [
+    building('relay-roof-2', x, [-1712, -1168], R.relay2, 'glass'),
+    building('relay-roof-3', x, [-2400, -1872], R.relay3, 'concrete'),
+    // Return ramps on the east lane, back up to the plaza.
+    ramp('relay-ramp-3-2', 'z', -2072, -1712, R.relay3, R.relay2, back, 'glossy-plastic'),
+    ramp('relay-ramp-2-plaza', 'z', -1384, -1024, R.relay2, R.turbinePlaza, back, 'glossy-plastic'),
+    box('relay-kiosk', [11520, R.relay3, -2400], [11680, R.relay3 + 96, -2380], 'glossy-plastic', { tags: ['landmark'] }),
+  ];
+}
+
+/**
+ * Vent caps stepping down 24u each from the farm's north pad (1152) east to
+ * the plaza (1024), 48u apart. A Flattener patrols beside them: it hunts at
+ * more than run speed, so only a hop chain stays ahead of it.
+ */
+function vents(): BrushInput[] {
+  const z: readonly [number, number] = [640, 896];
+  const caps = [
+    { x: [10096, 10304], top: 1128 },
+    { x: [10352, 10560], top: 1104 },
+    { x: [10608, 10816], top: 1080 },
+    { x: [10864, 11072], top: 1056 },
+  ] as const;
+  return [
+    ...caps.map((c, i) => building(`vent-${i + 1}`, c.x, z, c.top, 'metal')),
+    ...caps.map((c, i) => decor(`vent-${i + 1}-grille`, [c.x[0] + 16, c.top, z[0] + 16], [c.x[1] - 16, c.top + 2, z[1] - 16], 'chrome')),
+    building('vent-pad', [S.antennaFarm[0], 10048], [512, z[1]], R.antennaFarm, 'tile'),
+    ramp('farm-ramp', 'x', 11300, S.antennaFarm[1], R.turbinePlaza, R.antennaFarm, [-480, -360], 'glossy-plastic'),
+  ];
+}
+
+/** The tallest antenna, on the farm, with a maintenance ladder on its west face. */
+function antenna(): BrushInput[] {
+  return [
+    box('antenna-mast', [10200, R.antennaFarm, -400], [10392, R.antennaTop, -208], 'metal', { tags: ['landmark'] }),
+    decor('antenna-spire', [10288, R.antennaTop, -312], [10304, R.antennaTop + 480, -296], 'chrome', ['landmark']),
+    decor('antenna-dish', [10232, R.antennaTop + 96, -420], [10360, R.antennaTop + 112, -188], 'chrome', ['landmark']),
+  ];
+}
+
+/**
+ * Koi pond. Tower K stands along the farm's south edge, tower K2 south of
+ * it, both 2048 tall. The slot between them (z -1460..-1300, x 10848..11040)
+ * is 160u wide and 192u long. A straight line from the plaza needs a slope
+ * of at least 2.8 (z per x) to get under K, and at most 0.57 to stay in the
+ * slot, so only a jump that bends mid-air threads it. Wall W keeps the deck
+ * out of reach from the koi-return roof and the sprint tower.
+ */
+function koi(): BrushInput[] {
+  return [
+    building('koi-tower-k', [S.antennaFarm[0], 11040], [-1300, -512], R.koiTowers, 'glass', ['landmark']),
+    building('koi-tower-k2', [10848, 11040], [-1900, -1460], R.koiTowers, 'glass', ['landmark']),
+    building('turbine-plaza-lobe', [S.turbinePlaza[0], 11400], [-1150, -1024], R.turbinePlaza, 'tile'),
+    building('koi-deck', [10400, 10848], [-1700, -1300], R.koiDeck, 'wood'),
+    building('koi-return', [9600, 10400], [-1800, -1300], R.koiReturn, 'concrete'),
+    building('koi-wall', [9792, 10400], [-1460, -1316], R.koiTowers, 'glass'),
+    box('koi-pond-rim', [10560, R.koiDeck, -1460], [10760, R.koiDeck + 8, -1452], 'chrome'),
+    decor('koi-lily-pads', [10580, R.koiDeck + 1, -1440], [10740, R.koiDeck + 2, -1320], 'foliage'),
+  ];
+}
+
+/** Sprint platform at the east end of the maglev deck, reached by the ladder tower over the koi-return roof. */
+function sprint(): BrushInput[] {
+  return [
+    slab('sprint-platform', [9344, S.antennaFarm[0]], [-640, -128], R.rail, 'concrete', ['landmark']),
+    building('sprint-tower', [9600, S.antennaFarm[0]], [-1300, -640], R.rail, 'concrete'),
+    decor('sprint-buffer-stop', [9344, R.rail, -640], [9360, R.rail + 64, -128], 'glossy-plastic'),
+  ];
+}
+
+function sideWayfinding(): BrushInput[] {
+  return [
+    ...bubbleTrail('bubbles-turbine', [foot(11800, R.turbinePlaza, 820), foot(11800, R.turbineLanding, 1700), foot(11800, R.turbineHub, 2500)]),
+    ...bubbleTrail('bubbles-relay', [foot(11600, R.relay2, -1400), foot(11600, R.relay3, -2100)]),
+    ...bubbleTrail('bubbles-vents', [foot(9920, R.antennaFarm, 768), foot(10456, 1104, 768), foot(10968, 1056, 768)]),
+  ];
+}
+
+export function eastHubBrushes(): BrushInput[] {
+  return [...turbine(), ...relay(), ...vents(), ...antenna(), ...koi(), ...sprint(), ...sideWayfinding()];
+}
+
+export function eastHubLadders(): LadderInput[] {
+  return [
+    // Antenna maintenance ladder, west face of the mast.
+    ladder('antenna-ladder', [10196, R.antennaFarm, -336], [10200, R.antennaTop + 16, -272], [-1, 0, 0]),
+    // Sprint tower, south face, from the koi-return roof up to the maglev deck.
+    ladder('sprint-tower-ladder', [9664, R.koiReturn, -1304], [9728, R.rail + 16, -1300], [0, 0, -1]),
+  ];
+}
