@@ -21,7 +21,8 @@ import { toMetres, type Level, type LevelEntity, type MaterialId, type SimSnapsh
 import type { MaterialFactory } from '../materials/material-factory';
 import { brushGeometry } from './brush-geometry';
 import { LADDER_CONFIG, MESHING_CONFIG } from './meshing.config';
-import { ENTITY_VISUALS, FALLBACK_PROP_ID, PRIMITIVE_DETAIL, PROP_LIBRARY, type PropPart } from './props.config';
+import { resolveProp } from '../../assets';
+import { ENTITY_VISUALS, PRIMITIVE_DETAIL, PROP_LIBRARY, type PropPart } from './props.config';
 
 /**
  * Called per chunk or instanced batch each frame with the squared distance from the camera
@@ -135,10 +136,8 @@ function railMatrix(position: Vector3, height: number): Matrix4 {
 
 function entityParts(entity: LevelEntity): readonly PropPart[] {
   switch (entity.type) {
-    case 'prop': {
-      const lib: Record<string, readonly PropPart[]> = PROP_LIBRARY;
-      return lib[entity.propId] ?? PROP_LIBRARY[FALLBACK_PROP_ID];
-    }
+    case 'prop':
+      return PROP_LIBRARY[resolveProp(entity.propId).id];
     case 'checkpoint':
       return [ENTITY_VISUALS.checkpoint];
     case 'orb-pickup':
