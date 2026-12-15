@@ -1,0 +1,182 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  EMPTY_INPUT_FRAME,
+  EventBus,
+  LevelSchema,
+  WalkthroughSchema,
+  type GameEvent,
+  type LevelRoute,
+  type Vec3Tuple,
+  type WalkthroughLeg,
+  type WalkthroughStep,
+} from '../../../src/lib/contracts';
+import { Autopilot, GameSim } from '../../../src/lib/sim';
+import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT, ROUTE_RESTART_DISTANCE } from '../../../src/lib/sim/routes/routes.config';
+import { yawFacing } from '../../../src/utils/math/angles';
+import { distanceXZ } from '../../../src/utils/math/tuple';
+import { level } from '../../../src/levels/the-cloud/the-cloud.level';
+import { TC_ROUTES } from '../../../src/levels/the-cloud/the-cloud.config';
+import { walkthrough } from '../../../src/levels/the-cloud/the-cloud.walkthrough';
+
+/**
+ * Plays the Cloud's walkthrough through real physics in one sim, legs in
+ * order, the way the headless full-game playthrough does: a leg must start
+ * near the player, the autopilot drives its spline until the player is in the
+ * end gate, then its steps run. A leg fails on timeout or on any respawn.
+ */
+
+const TICK_HZ = 64;
+/** A leg must start within this of the player (XZ), as in the playthrough driver. */
+const LEG_START_TOLERANCE = 256;
+/** An interact step walks straight at the entity until this close (XZ). */
+const INTERACT_DISTANCE = 40;
+const INTERACT_WALK_SECONDS = 8;
+/** gloss restored needed before Pip's confession counts (main-the-cloud restore objective). */
+const RESTORE_BEFORE_CONFESSION = 50;
+
+type Feet = [number, number, number];
+
+interface Playthrough {
+  readonly events: GameEvent[];
+  /** restoredPercent at each trigger entry, by trigger id. */
+  readonly restoredAtTrigger: Map<string, number>;
+  readonly legSeconds: Map<string, number>;
+}
+
+function play(includeOptional: boolean): Playthrough {
+  const lvl = LevelSchema.parse(level);
+  const wt = WalkthroughSchema.parse(walkthrough);
+  const bus = new EventBus((error) => {
+    throw error;
+  });
+  const game = new GameSim(lvl, bus);
+  const events: GameEvent[] = [];
+  const restoredAtTrigger = new Map<string, number>();
+  const legSeconds = new Map<string, number>();
+  bus.onAny((e) => {
+    events.push(e);
+    if (e.type === 'trigger/entered') restoredAtTrigger.set(e.triggerId, game.glossField.restoredPercent);
+  });
+  const feet = (): Feet => [game.player.origin.x, game.player.origin.y, game.player.origin.z];
+
+  const runLeg = (leg: WalkthroughLeg): void => {
+    const spline = lvl.splines.find((s) => s.id === leg.splineId);
+    if (!spline) throw new Error(`leg ${leg.id}: unknown spline ${leg.splineId}`);
+    const start = spline.points[0];
+    const end = spline.points[spline.points.length - 1];
+    if (!start || !end) throw new Error(`leg ${leg.id}: empty spline`);
+    expect(distanceXZ(feet(), start), `leg ${leg.id} starts near the player`).toBeLessThanOrEqual(LEG_START_TOLERANCE);
+
+    const route: LevelRoute = { id: leg.id, kind: 'fast-line', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints };
+    const pilot = new Autopilot(route, spline);
+    pilot.resync(feet());
+    const mustLeave = distanceXZ(start, end) < ROUTE_RESTART_DISTANCE;
+    let left = false;
+    const respawnsBefore = events.filter((e) => e.type === 'player/respawned').length;
+    const maxTicks = Math.ceil(leg.maxSeconds * TICK_HZ);
+    let ticks = 0;
+    for (; ticks < maxTicks; ticks++) {
+      const at = feet();
+      if (distanceXZ(at, start) >= ROUTE_RESTART_DISTANCE) left = true;
+      const arrived = distanceXZ(at, end) <= ROUTE_FINISH_RADIUS && Math.abs(at[1] - end[1]) <= ROUTE_GATE_HALF_HEIGHT;
+      if ((left || !mustLeave) && arrived) break;
+      game.step(pilot.next({ snapshot: game.snapshot(), surfNormal: game.surfNormal(), ladderFacing: game.ladderFacing(), ladderTop: game.ladderTop() }));
+    }
+    const respawns = events.filter((e) => e.type === 'player/respawned').length - respawnsBefore;
+    const recent = events
+      .filter((e) => !['gloss/changed', 'player/jumped', 'player/landed'].includes(e.type))
+      .slice(-8)
+      .map((e) => JSON.stringify(e))
+      .join('\n');
+    expect(respawns, `leg ${leg.id} fell or was flattened:\n${recent}`).toBe(0);
+    expect(ticks, `leg ${leg.id} reached ${end.join(', ')} within ${leg.maxSeconds}s (at ${feet().map(Math.round).join(', ')})`).toBeLessThan(maxTicks);
+    legSeconds.set(leg.id, ticks / TICK_HZ);
+    for (const step of leg.then) runStep(leg, step);
+  };
+
+  const runStep = (leg: WalkthroughLeg, step: WalkthroughStep): void => {
+    const yaw = game.player.yaw;
+    switch (step.kind) {
+      case 'interact': {
+        const entity = lvl.entities.find((e) => e.id === step.entityId);
+        if (!entity) throw new Error(`leg ${leg.id}: no entity ${step.entityId}`);
+        const target: Vec3Tuple = entity.position;
+        for (let i = 0; i < INTERACT_WALK_SECONDS * TICK_HZ && distanceXZ(feet(), target) > INTERACT_DISTANCE; i++)
+          game.step({ ...EMPTY_INPUT_FRAME, forward: true, yaw: yawFacing(target[0] - feet()[0], target[2] - feet()[2]) });
+        expect(distanceXZ(feet(), target), `leg ${leg.id}: walked to ${step.entityId}`).toBeLessThanOrEqual(INTERACT_DISTANCE);
+        game.step({ ...EMPTY_INPUT_FRAME, yaw: game.player.yaw, interact: true });
+        game.step({ ...EMPTY_INPUT_FRAME, yaw: game.player.yaw });
+        return;
+      }
+      case 'wait':
+        for (let i = 0; i < Math.round(step.seconds * TICK_HZ); i++) game.step({ ...EMPTY_INPUT_FRAME, yaw });
+        return;
+      case 'choose':
+        // The dialogue box answers choices; the sim has nothing to do.
+        return;
+    }
+  };
+
+  for (const leg of wt.legs) if (includeOptional || !leg.optional) runLeg(leg);
+  return { events, restoredAtTrigger, legSeconds };
+}
+
+/** Index of the first event matching, or -1. */
+function indexOf(events: readonly GameEvent[], match: (e: GameEvent) => boolean): number {
+  return events.findIndex(match);
+}
+
+function storyOrder(events: readonly GameEvent[]): number[] {
+  return [
+    indexOf(events, (e) => e.type === 'trigger/entered' && e.triggerId === 'tc-ascent'),
+    indexOf(events, (e) => e.type === 'route/finished' && e.routeId === TC_ROUTES.gauntlet),
+    indexOf(events, (e) => e.type === 'trigger/entered' && e.triggerId === 'tc-server-hall'),
+    indexOf(events, (e) => e.type === 'area/exited' && e.target === 'lagoon-key'),
+  ];
+}
+
+describe('the-cloud walkthrough', () => {
+  it('has required main-story legs and optional side legs', () => {
+    const wt = WalkthroughSchema.parse(walkthrough);
+    expect(wt.legs.filter((l) => !l.optional).map((l) => l.id)).toEqual(['tc-climb', 'tc-run-the-gauntlet', 'tc-lift-home']);
+    expect(wt.legs[0]?.id).toBe('tc-packet-stream');
+    expect(wt.legs.filter((l) => l.optional).map((l) => l.id)).toEqual(['tc-packet-stream']);
+    const steps = wt.legs.flatMap((l) => l.then);
+    expect(steps).toContainEqual({ kind: 'choose', choiceId: 'final-choice', option: 'from-playthrough' });
+  });
+
+  for (const includeOptional of [false, true]) {
+    describe(includeOptional ? 'every leg (100% run)' : 'main-story legs only', () => {
+      let result: Playthrough = { events: [], restoredAtTrigger: new Map(), legSeconds: new Map() };
+      beforeAll(() => {
+        result = play(includeOptional);
+      });
+
+      it('plays every leg to its spline end without falling', () => {
+        const wt = WalkthroughSchema.parse(walkthrough);
+        expect([...result.legSeconds.keys()]).toEqual(wt.legs.filter((l) => includeOptional || !l.optional).map((l) => l.id));
+      });
+
+      it('hits the main quest beats in story order and leaves for Lagoon Key last', () => {
+        const order = storyOrder(result.events);
+        for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+      });
+
+      it('has repainted half the flattened floors before Pip confesses', () => {
+        expect(result.restoredAtTrigger.get('tc-server-hall') ?? 0).toBeGreaterThanOrEqual(RESTORE_BEFORE_CONFESSION);
+      });
+
+      it('never touches a Flattener', () => {
+        expect(result.events.filter((e) => e.type === 'flattener/touched')).toHaveLength(0);
+      });
+
+      if (includeOptional) {
+        it('finishes the packet stream and catches the wallpaper', () => {
+          expect(result.events).toContainEqual(expect.objectContaining({ type: 'route/finished', routeId: TC_ROUTES.packets }));
+          expect(result.events).toContainEqual({ type: 'collectible/found', kind: 'wallpaper', itemId: 'cloud-interior' });
+        });
+      }
+    });
+  }
+});
