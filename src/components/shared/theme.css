@@ -1,0 +1,448 @@
+/* GLOSS UI theme. Tokens, fonts and kit classes from docs/style-guide.md. */
+
+@font-face {
+  font-family: 'Open Sans';
+  src: url('/fonts/open-sans/open-sans-variable.woff2') format('woff2');
+  font-weight: 300 800;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter/inter-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --sky-zenith: #0082c3;
+  --sky-horizon: #2b9dd4;
+  --aqua-shallow: #36c0bb;
+  --aqua-foam: #73ded7;
+  --aqua-deep: #0a5176;
+  --lime: #bbca2e;
+  --lime-mid: #a6b61d;
+  --grass: #7ca810;
+  --white: #ffffff;
+  --glass-white: #f4f8fc;
+  --glass-frost: #e2ebf6;
+  --glass-edge: #9ebad6;
+  --glass-blue: #045ab4;
+  --glass-blue-deep: #054999;
+  --gel-blue: #32659b;
+  --ink: #0c2b5f;
+  /* Secondary text: ink at 85%, still AA on glass. */
+  --ink-soft: rgba(12, 43, 95, 0.85);
+  --morpho: #3d8de9;
+  --aurora-ink: #086669;
+  --aurora-teal: #15858e;
+  --aurora-lime: #b2e48e;
+  --aurora-green: #9dcb7e;
+  --aurora-violet: #b05dae;
+  --glass-green: #3e9a3a;
+  --glass-green-hi: #9fcd61;
+  --cloud-lit: #d0e0ec;
+  --server-navy: #021a61;
+  --flat-sky: #f2f2f2;
+  --flat-panel: #f6f7f7;
+  --flat-line: #e0e2e4;
+  --flat-mid: #a9a4a2;
+  --flat-dim: #70726f;
+  --flat-outline: #151e21;
+  --flat-accent: #0082c3;
+
+  --font-ui: 'Open Sans', 'Noto Sans', system-ui, sans-serif;
+  --font-flat: 'Inter', system-ui, sans-serif;
+  --glass-body: rgba(244, 248, 252, 0.82);
+  --focus-ring: 0 0 0 3px var(--white), 0 0 0 5px var(--sky-zenith);
+}
+
+.gloss-ui {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  /* Clicks pass through to the game canvas except where a screen takes them. */
+  pointer-events: none;
+}
+
+.gloss-ui .layer > .hud-backdrop {
+  pointer-events: none;
+}
+
+.gloss-ui *,
+.gloss-ui *::before,
+.gloss-ui *::after {
+  box-sizing: border-box;
+}
+
+.gloss-ui .layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.gloss-ui .layer > * {
+  pointer-events: auto;
+}
+
+.gloss-ui .layer.passive > * {
+  pointer-events: none;
+}
+
+.gloss-ui [hidden] {
+  display: none !important;
+}
+
+.gloss-ui .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.gloss-ui .svg-icon {
+  display: inline-flex;
+}
+
+.gloss-ui .svg-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Focus: visible double ring on every interactive element. */
+.gloss-ui :focus {
+  outline: none;
+}
+
+.gloss-ui :focus-visible {
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* Gel pill button (ref-47, ref-54). */
+.gloss-ui .pill {
+  position: relative;
+  overflow: hidden;
+  padding: 9px 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 43, 95, 0.45);
+  color: var(--white);
+  font: 600 15px/1.1 var(--font-ui);
+  background: linear-gradient(to bottom, #658cb4 0%, var(--gel-blue) 50%, var(--glass-blue) 51%, var(--morpho) 100%);
+  box-shadow:
+    0 2px 6px rgba(4, 73, 153, 0.35),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.25);
+  text-shadow: 0 1px 1px rgba(12, 43, 95, 0.6);
+  cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.gloss-ui .pill::before {
+  content: '';
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 1px;
+  height: 48%;
+  border-radius: 999px 999px 40% 40%;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.15));
+  pointer-events: none;
+}
+
+.gloss-ui .pill:hover {
+  filter: brightness(1.08) saturate(1.1);
+}
+
+.gloss-ui .pill:active {
+  transform: translateY(1px);
+  filter: brightness(0.95);
+}
+
+.gloss-ui .pill:disabled {
+  cursor: default;
+  filter: grayscale(0.85) opacity(0.6);
+}
+
+.gloss-ui .pill.lime {
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  border-color: rgba(67, 87, 5, 0.5);
+  background: linear-gradient(to bottom, #ccd762 0%, var(--lime) 50%, var(--grass) 51%, var(--lime-mid) 100%);
+}
+
+.gloss-ui .pill.small {
+  padding: 6px 16px;
+  font-size: 13px;
+}
+
+/* Glass panel (ref-43, ref-45). */
+.gloss-ui .glass {
+  border-radius: 10px;
+  background: linear-gradient(to bottom, rgba(244, 248, 252, 0.55), rgba(226, 235, 246, 0.3));
+  border: 1px solid rgba(158, 186, 214, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 24px rgba(4, 73, 153, 0.25);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .gloss-ui .glass {
+    background: rgba(244, 248, 252, 0.9);
+  }
+}
+
+/* Orb (ref-36, ref-34). */
+.gloss-ui .orb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 120%, var(--aurora-lime) 0%, var(--glass-green) 45%, #16631d 100%);
+  box-shadow:
+    0 4px 10px rgba(22, 99, 29, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.gloss-ui .orb::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 5%;
+  height: 45%;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+}
+
+.gloss-ui .orb::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 6%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(rgba(178, 228, 142, 0.8), transparent 70%);
+}
+
+.gloss-ui .orb.blue {
+  background: radial-gradient(circle at 50% 120%, var(--aqua-foam) 0%, var(--sky-zenith) 45%, var(--glass-blue-deep) 100%);
+  box-shadow:
+    0 4px 10px rgba(4, 73, 153, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+/* Aurora wallpaper (ref-44, ref-31). */
+.gloss-ui .aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(to bottom, var(--server-navy) 0%, var(--aurora-ink) 55%, var(--aurora-teal) 100%);
+}
+
+.gloss-ui .aurora .band {
+  position: absolute;
+  inset: -20%;
+  animation: aurora-drift 40s ease-in-out infinite alternate;
+}
+
+.gloss-ui .aurora .band.b1 {
+  background: radial-gradient(ellipse 60% 30% at 30% 55%, rgba(178, 228, 142, 0.85), transparent 70%);
+}
+
+.gloss-ui .aurora .band.b2 {
+  background: radial-gradient(ellipse 80% 25% at 60% 45%, rgba(21, 133, 142, 0.9), transparent 70%);
+  animation-duration: 52s;
+  animation-direction: alternate-reverse;
+}
+
+.gloss-ui .aurora .band.b3 {
+  background: radial-gradient(ellipse 50% 40% at 80% 70%, rgba(157, 203, 126, 0.5), transparent 70%);
+  animation-duration: 46s;
+}
+
+.gloss-ui .aurora .band.b4 {
+  background: radial-gradient(ellipse 22% 9% at 18% 30%, rgba(176, 93, 174, 0.35), transparent 70%);
+  animation-duration: 60s;
+}
+
+.gloss-ui .aurora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  opacity: 0.35;
+  background: repeating-linear-gradient(100deg, transparent 0 40px, rgba(255, 255, 255, 0.18) 44px, transparent 52px);
+  filter: blur(10px);
+  mask-image: radial-gradient(ellipse 70% 45% at 50% 50%, #000 30%, transparent 75%);
+}
+
+@keyframes aurora-drift {
+  from {
+    transform: translate3d(-4%, 2%, 0) rotate(-2deg);
+  }
+  to {
+    transform: translate3d(4%, -3%, 0) rotate(2deg);
+  }
+}
+
+/* Reduced motion: system preference or the motion-effects setting. */
+@media (prefers-reduced-motion: reduce) {
+  .gloss-ui *,
+  .gloss-ui *::before,
+  .gloss-ui *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+.gloss-ui.ui-reduce-motion *,
+.gloss-ui.ui-reduce-motion *::before,
+.gloss-ui.ui-reduce-motion *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
+/* Form controls shared by settings and photo mode. */
+.gloss-ui .field {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.4fr) 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 4px;
+  border-bottom: 1px solid rgba(158, 186, 214, 0.45);
+  font-size: 14px;
+}
+
+.gloss-ui .field:last-child {
+  border-bottom: 0;
+}
+
+.gloss-ui .field .value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gloss-ui input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.gloss-ui input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, #b9c9da, #e9f0f7);
+  border: 1px solid rgba(12, 43, 95, 0.35);
+  box-shadow: inset 0 1px 2px rgba(12, 43, 95, 0.3);
+}
+
+.gloss-ui input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, #b9c9da, #e9f0f7);
+  border: 1px solid rgba(12, 43, 95, 0.35);
+}
+
+.gloss-ui input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 1px solid rgba(12, 43, 95, 0.5);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.95) 0 28%, transparent 32%),
+    radial-gradient(circle at 50% 110%, var(--aqua-foam), var(--sky-zenith) 55%, var(--glass-blue-deep));
+  box-shadow: 0 2px 4px rgba(4, 73, 153, 0.4);
+}
+
+.gloss-ui input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(12, 43, 95, 0.5);
+  background: radial-gradient(circle at 50% 110%, var(--aqua-foam), var(--sky-zenith) 55%, var(--glass-blue-deep));
+}
+
+.gloss-ui input[type='range']:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Gel toggle switch built on a checkbox. */
+.gloss-ui .toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 50px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 43, 95, 0.45);
+  background: linear-gradient(to bottom, #c3ccd6, #eef2f6);
+  box-shadow: inset 0 1px 3px rgba(12, 43, 95, 0.35);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.gloss-ui .toggle::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 25%, #ffffff 0 30%, #dfe8f1 70%);
+  border: 1px solid rgba(12, 43, 95, 0.4);
+  box-shadow: 0 1px 3px rgba(12, 43, 95, 0.35);
+  transition: transform 150ms ease;
+}
+
+.gloss-ui .toggle:checked {
+  background: linear-gradient(to bottom, #ccd762 0%, var(--lime) 50%, var(--grass) 51%, var(--lime-mid) 100%);
+}
+
+.gloss-ui .toggle:checked::after {
+  transform: translateX(26px);
+}
+
+.gloss-ui .toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.gloss-ui select {
+  font: 600 13px var(--font-ui);
+  color: var(--ink);
+  padding: 5px 28px 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(12, 43, 95, 0.4);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%) calc(100% - 15px) 52% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%) calc(100% - 10px) 52% / 5px 5px no-repeat,
+    linear-gradient(to bottom, #ffffff, #dde7f1);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
