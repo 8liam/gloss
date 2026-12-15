@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
 import { toSourceUnits } from '../../contracts';
-import { brushGeometry } from './brush-geometry';
+import { basisFromEulerYXZ } from '../../../utils/math/euler-basis';
+import { brushGeometry, obbQuaternion } from './brush-geometry';
 
 const triangles = (positions: ArrayLike<number>): Vector3[][] => {
   const tris: Vector3[][] = [];
@@ -66,5 +67,29 @@ describe('brushGeometry', () => {
     });
     // bottom quad (2 tris) + 2 slope quads (4) + 2 end triangles (2) = 8 tris.
     expect(g.getAttribute('position').count).toBe(24);
+  });
+
+  it('rotates OBBs with the same basis the sim collides against', () => {
+    const angles: readonly (readonly [number, number, number])[] = [
+      [30, 45, 60],
+      [-20, 135, 10],
+      [95, -60, 170],
+      [-45, -200, -33],
+    ];
+    for (const rotation of angles) {
+      const q = obbQuaternion(rotation);
+      const basis = basisFromEulerYXZ(rotation);
+      const axes = [
+        [new Vector3(1, 0, 0), basis.x],
+        [new Vector3(0, 1, 0), basis.y],
+        [new Vector3(0, 0, 1), basis.z],
+      ] as const;
+      for (const [unit, expected] of axes) {
+        const got = unit.clone().applyQuaternion(q);
+        expect(got.x).toBeCloseTo(expected[0], 6);
+        expect(got.y).toBeCloseTo(expected[1], 6);
+        expect(got.z).toBeCloseTo(expected[2], 6);
+      }
+    }
   });
 });
