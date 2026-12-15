@@ -93,6 +93,8 @@ const patrols: Patrol[] = [
   { id: 'feed-north', role: 'feed', points: loop(6272, 7168, -1536, -1152, L.feed), closed: true },
   { id: 'island', role: 'guard', points: loop(4800, 4992, -3520, -3008, L.island), closed: true },
   { id: 'tank-lid', role: 'guard', points: [[3328, -384 + HOVER, 1408], [4352, -384 + HOVER, 1408]], closed: false },
+  // Off the east edge of catwalk node A: it wakes as a player rounds the node and chases them down catwalk 2.
+  { id: 'catwalk', role: 'catwalk', points: [[8432, L.deck + HOVER, 1152], [8432, L.deck + HOVER, 1216]], closed: false },
   { id: 'newsroom', role: 'guard', points: [[7424, L.deck + HOVER, 2240], [8064, L.deck + HOVER, 2240]], closed: false },
   { id: 'uplink-roof', role: 'guard', points: loop(8384, 8576, -704, -448, L.deck), closed: true },
 ];

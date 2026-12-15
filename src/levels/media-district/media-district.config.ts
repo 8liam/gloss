@@ -40,6 +40,8 @@ export const MD_FLATTENERS = {
   avenue: { speed: 200, aggroRadius: 256 },
   /** Small-space guards (island, newsroom roof, uplink roof). */
   guard: { speed: 180, aggroRadius: 256 },
+  /** Catwalk chaser: faster than a walk (130), slower than a run (250), so only a committed run reaches the slideshow. */
+  catwalk: { speed: 190, aggroRadius: 256 },
 } as const;
 
 /** Hover height of a Flattener above the floor it patrols. */
