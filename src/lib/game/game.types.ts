@@ -21,6 +21,12 @@ export interface LevelSource {
 /** Builds Dash's ghost for a route of a level, or null when none can be made. */
 export type DashGhostSource = (level: Level, routeId: string) => Ghost | null;
 
+/** Receives a warning, such as a Dash ghost that could not be generated. */
+export type WarnLogger = (message: string) => void;
+
+/** Generates Dash's ghost, reporting why through `warn` when it returns null. */
+export type DashGhostGenerator = (level: Level, routeId: string, warn: WarnLogger) => Ghost | null;
+
 export interface GameSessionOptions {
   readonly levels: LevelSource;
   /** Defaults to a fresh save. Mutated in place, like the story runtime does. */

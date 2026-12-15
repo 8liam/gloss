@@ -3,7 +3,7 @@ import { GameSim, runAutopilot, type Ghost } from '../../sim';
 import { GHOST_FRAME_STRIDE } from '../../sim/routes/routes.config';
 import { wrapDegrees, yawFacing } from '../../../utils/math/angles';
 import { lerp } from '../../../utils/math/scalar';
-import type { DashGhostSource } from '../game.types';
+import type { DashGhostGenerator, DashGhostSource, WarnLogger } from '../game.types';
 import { DASH_GHOST } from './ghosts.config';
 
 /**
@@ -42,26 +42,46 @@ function levelStartingAt(level: Level, routeId: string): Level | null {
   };
 }
 
+/** Default logger for ghost warnings. */
+export const consoleWarn: WarnLogger = (message) => console.warn(message);
+
 /**
  * Dash's ghost for a route: the autopilot runs the route in a scratch sim on
  * its own bus (so the story never sees it), and the recording plays back at
  * DASH_GHOST.timeScale. Deterministic for a given level. Null when the
- * autopilot cannot finish the route.
+ * autopilot cannot finish the route; `warn` then says why.
+ *
+ * Limit: Dash always starts standing still on the route's first spline
+ * point, facing the second. A route whose real start needs momentum (a
+ * run-up, a drop-in, a surf entry from elsewhere) can fail here or give a
+ * slow ghost even though a player reaching the start gate at speed finishes
+ * fine. Such a route needs its spline to begin at the run-up.
  */
-export function generateDashGhost(level: Level, routeId: string): Ghost | null {
-  const scratch = levelStartingAt(level, routeId);
+export function generateDashGhost(level: Level, routeId: string, warn: WarnLogger = consoleWarn): Ghost | null {
+  const where = `Dash ghost ${level.id}/${routeId}`;
   const route = level.routes.find((r) => r.id === routeId);
-  if (!scratch || !route) return null;
+  if (!route) {
+    warn(`${where}: no such route`);
+    return null;
+  }
+  const scratch = levelStartingAt(level, routeId);
+  if (!scratch) {
+    warn(`${where}: spline "${route.splineId}" needs at least two points`);
+    return null;
+  }
   const sim = new GameSim(scratch, new EventBus());
   const maxSeconds = Math.max(DASH_GHOST.minMaxSeconds, route.parSeconds * DASH_GHOST.maxParMultiple);
   const result = runAutopilot(sim, routeId, { maxSeconds });
   const ghost = sim.lastGhost;
-  if (!result.finished || !ghost || ghost.routeId !== routeId) return null;
+  if (!result.finished || !ghost || ghost.routeId !== routeId) {
+    warn(`${where}: the autopilot did not finish within ${maxSeconds}s from the route's first spline point; racing without Dash`);
+    return null;
+  }
   return stretchGhost(ghost, DASH_GHOST.timeScale);
 }
 
-/** A Dash ghost source with its own cache, keyed by level object and route id. */
-export function createDashGhostSource(generate: DashGhostSource = generateDashGhost): DashGhostSource {
+/** A Dash ghost source with its own cache, keyed by level object and route id. Failures go to `warn` once per route. */
+export function createDashGhostSource(generate: DashGhostGenerator = generateDashGhost, warn: WarnLogger = consoleWarn): DashGhostSource {
   const cache = new WeakMap<Level, Map<string, Ghost | null>>();
   return (level, routeId) => {
     let byRoute = cache.get(level);
@@ -69,7 +89,7 @@ export function createDashGhostSource(generate: DashGhostSource = generateDashGh
       byRoute = new Map();
       cache.set(level, byRoute);
     }
-    if (!byRoute.has(routeId)) byRoute.set(routeId, generate(level, routeId));
+    if (!byRoute.has(routeId)) byRoute.set(routeId, generate(level, routeId, warn));
     return byRoute.get(routeId) ?? null;
   };
 }
