@@ -8,13 +8,21 @@ export const WATER_CONFIG = {
   /** Metres of depth difference that reads as a shoreline. */
   foamDepth: 0.45,
   foamNoiseScale: 2.2,
+  /** Foam breakup: noise drift speed and how much of the foam the noise modulates (0..1). */
+  foam: { speed: 0.6, noiseAmount: 0.6 },
   waveScale: 0.35,
   waveSpeed: 0.55,
   /** Normal perturbation strength. */
   waveStrength: 0.16,
+  /** Second wave octave relative to the first. */
+  secondOctave: { frequency: 2.3, drift: 0.7, timeScale: 1.4, amplitude: 0.5 },
   /** Finite-difference step for normals, metres. */
   normalEpsilon: 0.08,
   refractionStrength: 0.035,
+  /** Brightens the refracted scene before tinting. */
+  refractionGain: 1.25,
+  /** How opaque the water gets once deeper than absorptionDepth (0..1). */
+  absorptionOpacity: 0.85,
   reflectionDistortion: 0.03,
   fresnelBase: 0.04,
   sunSpecularPower: 520,

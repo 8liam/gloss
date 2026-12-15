@@ -82,6 +82,7 @@ export function createBubbles(bodies: readonly WaterBody[], count: number): Bubb
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
+      mesh.dispose();
       mesh.removeFromParent();
     },
   };

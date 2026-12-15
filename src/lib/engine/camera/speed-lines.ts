@@ -49,6 +49,7 @@ export function createSpeedLines(count: number): SpeedLines {
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
+      mesh.dispose();
       mesh.removeFromParent();
     },
   };

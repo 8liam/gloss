@@ -49,8 +49,9 @@ export interface WaterSystem {
 function waveHeight(xz: Node<'vec2'>): FloatNode {
   const t = time.mul(W.waveSpeed);
   const p = xz.mul(W.waveScale);
+  const o = W.secondOctave;
   const a = mx_noise_float(vec3(p.x, p.y, t));
-  const b = mx_noise_float(vec3(p.x.mul(2.3).add(t.mul(0.7)), p.y.mul(2.3), t.mul(1.4))).mul(0.5);
+  const b = mx_noise_float(vec3(p.x.mul(o.frequency).add(t.mul(o.drift)), p.y.mul(o.frequency), t.mul(o.timeScale))).mul(o.amplitude);
   return a.add(b);
 }
 
@@ -77,7 +78,14 @@ type SunUniforms = ReturnType<typeof createSunUniforms>;
 const usesReflector = (quality: ResolvedQuality, body: WaterBody): boolean =>
   quality.reflections && Math.max(body.size[0], body.size[1]) <= W.reflectorMaxSize;
 
-function surfaceMaterial(quality: ResolvedQuality, sun: SunUniforms, waterMesh: Mesh, body: WaterBody): MeshBasicNodeMaterial {
+/** `disposables` collects GPU resources the material owns beyond itself (the reflector's render targets). */
+function surfaceMaterial(
+  quality: ResolvedQuality,
+  sun: SunUniforms,
+  waterMesh: Mesh,
+  body: WaterBody,
+  disposables: { dispose(): void }[],
+): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: true });
   const n = waveNormal();
   const view = normalize(cameraPosition.sub(positionWorld));
@@ -110,16 +118,18 @@ function surfaceMaterial(quality: ResolvedQuality, sun: SunUniforms, waterMesh: 
   const behind = viewportSharedTexture(refractUv).rgb;
   const absorb = smoothstep(0, W.absorptionDepth, thickness);
   const tint = mix(rgb(W.shallowColor), rgb(W.deepColor), absorb);
-  const refracted = mix(behind.mul(tint).mul(1.25), tint, absorb.mul(0.85));
+  const refracted = mix(behind.mul(tint).mul(W.refractionGain), tint, absorb.mul(W.absorptionOpacity));
 
   const refl = reflector({ resolutionScale: quality.reflectionScale });
+  disposables.push(refl);
   refl.uvNode = refl.uvNode?.add(distortion.mul(W.reflectionDistortion)) ?? null;
   waterMesh.add(refl.target);
   refl.target.rotateX(-Math.PI / 2);
   const reflection: Vec3Node = refl.rgb;
 
-  const foamNoise = mx_noise_float(vec3(positionWorld.x, positionWorld.z, time.mul(0.6)).mul(W.foamNoiseScale)).mul(0.5).add(0.5);
-  const foam = float(1).sub(smoothstep(0, W.foamDepth, rawThickness)).mul(foamNoise.mul(0.6).add(0.4)).clamp(0, 1);
+  const f = W.foam;
+  const foamNoise = mx_noise_float(vec3(positionWorld.x, positionWorld.z, time.mul(f.speed)).mul(W.foamNoiseScale)).mul(0.5).add(0.5);
+  const foam = float(1).sub(smoothstep(0, W.foamDepth, rawThickness)).mul(foamNoise.mul(f.noiseAmount).add(1 - f.noiseAmount)).clamp(0, 1);
   const surface = mix(refracted, reflection, fresnel).add(specular);
   material.colorNode = vec4(mix(surface, rgb(W.foamColor), foam), 1);
   return material;
@@ -136,11 +146,12 @@ export function createWater(level: Level, quality: ResolvedQuality): WaterSystem
       : [],
   );
   const meshes: Mesh[] = [];
+  const disposables: { dispose(): void }[] = [];
   for (const body of bodies) {
     const geometry = new PlaneGeometry(body.size[0], body.size[1], 1, 1);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new Mesh(geometry);
-    mesh.material = surfaceMaterial(quality, sun, mesh, body);
+    mesh.material = surfaceMaterial(quality, sun, mesh, body, disposables);
     mesh.position.copy(body.center);
     mesh.receiveShadow = false;
     mesh.castShadow = false;
@@ -175,6 +186,7 @@ export function createWater(level: Level, quality: ResolvedQuality): WaterSystem
         const mat: unknown = m.material;
         if (mat instanceof MeshBasicNodeMaterial) mat.dispose();
       }
+      disposables.forEach((d) => d.dispose());
       bubbles?.dispose();
       root.removeFromParent();
     },
