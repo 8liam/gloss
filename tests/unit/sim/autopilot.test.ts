@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createAutopilot, runAutopilot } from '../../../src/lib/sim';
+import { Autopilot, createAutopilot, runAutopilot, type AutopilotView } from '../../../src/lib/sim';
+import type { Vec3Tuple } from '../../../src/lib/contracts';
 import { fixtureSim, ofType } from './helpers';
 
 const ROUTE_ID = 'fixture-fast-line';
@@ -53,3 +54,53 @@ describe('autopilot on the fixture course', () => {
     expect(() => createAutopilot(bad, ROUTE_ID)).toThrow(/jump@12 is past the last spline point \(11\)/);
   });
 });
+
+describe('autopilot details', () => {
+  it('reports a surf normal only while the controller is on a surf plane', () => {
+    const { sim } = fixtureSim();
+    const pilot = createAutopilot(sim, ROUTE_ID);
+    let surfTicks = 0;
+    for (let i = 0; i < 12 * 64; i++) {
+      const normal = sim.surfNormal();
+      if (normal) surfTicks++;
+      if (!sim.player.surfing) expect(normal).toBeNull();
+      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: normal, ladderFacing: sim.ladderFacing(), ladderTop: sim.ladderTop() }));
+    }
+    expect(surfTicks).toBeGreaterThan(0);
+  });
+
+  it('stops facing the ladder once the climb is done, and does not regrab it', () => {
+    const { sim } = fixtureSim();
+    // Up a ladder on the +X wall (facing -X), then off to the side (+Z) at the top.
+    const route = { id: 'side-exit', kind: 'time-trial' as const, splineId: 'side-exit', parSeconds: 10, hints: [] };
+    const spline = {
+      id: 'side-exit',
+      closed: false,
+      points: [
+        [0, 0, 0],
+        [0, 400, 0],
+        [0, 400, 300],
+      ] satisfies Vec3Tuple[],
+    };
+    const view = (position: Vec3Tuple): AutopilotView => {
+      const snapshot = sim.snapshot();
+      return {
+        snapshot: { ...snapshot, player: { ...snapshot.player, position, speed: 0, onGround: false } },
+        surfNormal: null,
+        ladderFacing: [-1, 0, 0],
+        ladderTop: 400,
+      };
+    };
+    // Facing the wall: +X.
+    const wallYaw = -90;
+    const low = new Autopilot(route, spline);
+    low.resync([0, 20, 0]);
+    expect(low.next(view([0, 20, 0])).yaw).toBe(wallYaw);
+
+    const top = new Autopilot(route, spline);
+    top.resync([0, 350, 0]);
+    expect(top.next(view([0, 350, 0])).yaw).not.toBe(wallYaw);
+    expect(top.next(view([0, 350, 0])).yaw).not.toBe(wallYaw);
+  });
+});
+

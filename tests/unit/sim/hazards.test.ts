@@ -77,12 +77,22 @@ describe('respawns', () => {
       sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null, ladderTop: null }));
     expect(sim.snapshot().carryingOrb).toBe('parcel');
     expect(sim.snapshot().timer).toMatchObject({ kind: 'delivery', parSeconds: 18 });
-    expect(sim.snapshot().collected.has('orb-start')).toBe(true);
+    const carried = sim.snapshot().collected;
+    expect(carried.has('orb-start')).toBe(true);
     sim.respawn();
     const after = sim.snapshot();
     expect(after.carryingOrb).toBeNull();
     expect(after.timer?.kind).not.toBe('delivery');
     expect(after.collected.has('orb-start')).toBe(false);
+    // The old snapshot's set is untouched; a new set replaced it.
+    expect(carried.has('orb-start')).toBe(true);
+  });
+
+  it('reuses the collected set between snapshots until it changes', () => {
+    const { sim } = fixtureSim();
+    const first = sim.snapshot().collected;
+    sim.step(frame({ yaw: -90 }));
+    expect(sim.snapshot().collected).toBe(first);
   });
 
   it('does not refire a trigger the player respawns inside', () => {
