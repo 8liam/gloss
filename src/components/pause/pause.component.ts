@@ -23,5 +23,5 @@ export function createPause(props: PauseProps): PauseView {
   enableArrowNav(menu, '.menu-item');
   win.body.append(h('p', { class: 'pause__subtitle', text: S.subtitle }), menu);
   const root = h('div', { class: 'pause-overlay', attrs: { 'data-screen': 'pause' } }, win.root);
-  return { root, focus: () => focusFirst(menu) };
+  return { root, focus: () => focusFirst(menu), destroy: win.destroy };
 }

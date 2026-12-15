@@ -209,3 +209,8 @@
     filter: brightness(1.15);
   }
 }
+
+.gloss-ui .field.is-locked:focus-visible {
+  outline: 2px solid var(--glass-blue);
+  outline-offset: 1px;
+}

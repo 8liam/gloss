@@ -10,4 +10,5 @@ export interface PauseProps {
 export interface PauseView {
   readonly root: HTMLElement;
   focus(): void;
+  destroy(): void;
 }

@@ -1,4 +1,4 @@
-import { button, h } from '../shared/dom';
+import { button, h, trapFocus } from '../shared/dom';
 import { GLASS_WINDOW_CLASSES as C, GLASS_WINDOW_LABELS as L } from './glass-window.config';
 import type { GlassWindow, GlassWindowProps } from './glass-window.types';
 import './glass-window.css';
@@ -8,6 +8,8 @@ let windowCount = 0;
 /** A frosted glass window with a tinted title bar. Callers fill `body`. */
 export function createGlassWindow(props: GlassWindowProps): GlassWindow {
   windowCount += 1;
+  /** Whoever had focus when the window opened gets it back on destroy. */
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const titleId = `glass-window-title-${windowCount}`;
   const titleEl = h('h2', { class: C.title, text: props.title, attrs: { id: titleId } });
   const controls = h('div', { class: C.controls });
@@ -39,5 +41,15 @@ export function createGlassWindow(props: GlassWindowProps): GlassWindow {
       }
     });
   }
-  return { root, body, titleEl };
+  if (props.modal) trapFocus(root);
+  return {
+    root,
+    body,
+    titleEl,
+    destroy() {
+      const active = document.activeElement;
+      const lostFocus = active === null || active === document.body || root.contains(active);
+      if (opener?.isConnected && lostFocus) opener.focus({ preventScroll: true });
+    },
+  };
 }

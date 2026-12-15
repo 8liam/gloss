@@ -105,6 +105,7 @@ export const SETTINGS_LABELS = {
   colourblind: 'Colourblind mode',
   physicsNote: 'Physics is part of the game, not a setting. These values are locked so every run is fair.',
   locked: 'Locked',
+  swappedWith: 'Swapped with',
   on: 'On',
   off: 'Off',
   done: 'Done',
@@ -112,5 +113,25 @@ export const SETTINGS_LABELS = {
 
 /** Key code that cancels a keybind capture. */
 export const CAPTURE_CANCEL_CODE = 'Escape';
+
+/** Codes that never bind: modifiers on their own, and Tab so keyboard users can leave. Capture keeps waiting. */
+export const CAPTURE_IGNORED_CODES = [
+  'ShiftLeft',
+  'ShiftRight',
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight',
+  'OSLeft',
+  'OSRight',
+  'CapsLock',
+  'Fn',
+  'Tab',
+] as const;
+
+/** Id of the physics-locked note, which each locked row points at with aria-describedby. */
+export const PHYSICS_NOTE_ID = 'settings-physics-note';
 
 export const LOCK_SVG = `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/></svg>`;

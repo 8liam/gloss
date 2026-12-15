@@ -16,4 +16,6 @@ export interface GlassWindow {
   readonly root: HTMLElement;
   readonly body: HTMLElement;
   readonly titleEl: HTMLElement;
+  /** Gives focus back to the element that opened the window, if it is still on the page. */
+  destroy(): void;
 }

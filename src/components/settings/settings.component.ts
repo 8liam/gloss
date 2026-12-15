@@ -18,11 +18,13 @@ import {
   ANTIALIAS_LABELS,
   AUDIO_SLIDERS,
   CAPTURE_CANCEL_CODE,
+  CAPTURE_IGNORED_CODES,
   COLOURBLIND_LABELS,
   GRAPHICS_PRESET_VALUES,
   GRAPHICS_SLIDERS,
   GRAPHICS_TOGGLES,
   LOCK_SVG,
+  PHYSICS_NOTE_ID,
   PRESET_LABELS,
   SENSITIVITY_SLIDER,
   SETTINGS_LABELS as L,
@@ -36,6 +38,8 @@ import './settings.css';
 
 type Sync = (settings: GameSettings) => void;
 
+const isIgnoredCode = (code: string): boolean => (CAPTURE_IGNORED_CODES as readonly string[]).includes(code);
+
 let fieldId = 0;
 const nextId = (): string => `settings-field-${(fieldId += 1)}`;
 
@@ -44,6 +48,13 @@ export function createSettings(props: SettingsProps): SettingsView {
   const { store } = props;
   const syncs: Sync[] = [];
   let stopCapture: (() => void) | null = null;
+  /** Polite live region: the swap message is read out, not just shown. */
+  const liveRegion = h('div', { class: 'visually-hidden', attrs: { role: 'status', 'aria-live': 'polite', 'data-testid': 'settings-live' } });
+  const announce = (message: string): void => {
+    liveRegion.textContent = '';
+    // Re-set on the next tick so repeated identical messages are announced again.
+    setTimeout(() => (liveRegion.textContent = message), 0);
+  };
 
   const field = (label: string, control: HTMLElement, value?: HTMLElement, hint?: string): HTMLElement => {
     const id = control.id || nextId();
@@ -147,22 +158,32 @@ export function createSettings(props: SettingsProps): SettingsView {
       keyButton.classList.add('is-capturing');
       keyButton.setAttribute('aria-live', 'assertive');
       const onKey = (event: KeyboardEvent): void => {
+        if (isIgnoredCode(event.code)) {
+          // Tab keeps its normal job (focus leaves, blur ends capture). Modifiers are swallowed.
+          if (event.code !== 'Tab') event.preventDefault();
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
         finish();
         if (event.code !== CAPTURE_CANCEL_CODE && event.code) {
-          store.update('input', { keybinds: rebind(store.get().input.keybinds, action, event.code) });
+          const binds = store.get().input.keybinds;
+          const swapped = ACTION_IDS.find((other) => other !== action && binds[other] === event.code);
+          store.update('input', { keybinds: rebind(binds, action, event.code) });
+          if (swapped) announce(`${L.swappedWith} ${ACTION_LABELS[swapped]}`);
           props.onUiSound('click');
         }
       };
       const finish = (): void => {
         window.removeEventListener('keydown', onKey, true);
+        keyButton.removeEventListener('blur', finish);
         keyButton.classList.remove('is-capturing');
         keyButton.removeAttribute('aria-live');
         stopCapture = null;
         keyButton.textContent = keyLabel(store.get().input.keybinds[action]);
       };
       window.addEventListener('keydown', onKey, true);
+      keyButton.addEventListener('blur', finish);
       stopCapture = finish;
     };
     syncs.push((s) => {
@@ -187,7 +208,7 @@ export function createSettings(props: SettingsProps): SettingsView {
 
   // Physics: read-only.
   const physics = section(
-    h('p', { class: 'settings__note' }, staticSvg(LOCK_SVG, 'settings__lock'), h('span', { text: L.physicsNote })),
+    h('p', { class: 'settings__note', attrs: { id: PHYSICS_NOTE_ID } }, staticSvg(LOCK_SVG, 'settings__lock'), h('span', { text: L.physicsNote })),
     ...LOCKED_PHYSICS_ROWS.map((row) => {
       const raw: unknown = MOVEMENT_SETTINGS[row.key];
       const display = formatLockedValue(raw);
@@ -199,8 +220,11 @@ export function createSettings(props: SettingsProps): SettingsView {
       const value = h('span', { class: 'value settings__locked-value' }, staticSvg(LOCK_SVG, 'settings__lock'), h('span', { class: 'visually-hidden', text: L.locked }));
       const row_ = field(row.label, control, value);
       row_.classList.add('is-locked');
-      row_.dataset['testid'] = 'physics-row';
       row_.setAttribute('data-testid', 'physics-row');
+      row_.tabIndex = 0;
+      row_.setAttribute('role', 'group');
+      row_.setAttribute('aria-label', `${row.label}: ${display}. ${L.locked}`);
+      row_.setAttribute('aria-describedby', PHYSICS_NOTE_ID);
       return row_;
     }),
   );
@@ -232,7 +256,7 @@ export function createSettings(props: SettingsProps): SettingsView {
   };
   const win = createGlassWindow({ title: SETTINGS_TITLE, className: 'settings', onClose: close, modal: true });
   const panelWrap = h('div', { class: 'settings__panels' }, ...Object.values(panels));
-  win.body.append(tabList, panelWrap, h('div', { class: 'settings__footer' }, button(L.done, 'pill lime', close)));
+  win.body.append(liveRegion, tabList, panelWrap, h('div', { class: 'settings__footer' }, button(L.done, 'pill lime', close)));
   const root = h('div', { class: 'settings-overlay', attrs: { 'data-screen': 'settings' } }, win.root);
 
   function selectTab(tab: SettingsTabId): void {
@@ -258,6 +282,7 @@ export function createSettings(props: SettingsProps): SettingsView {
     destroy() {
       stopCapture?.();
       unsubscribe();
+      win.destroy();
     },
   };
 }
