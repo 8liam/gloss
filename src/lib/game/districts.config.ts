@@ -24,6 +24,8 @@ export const DISTRICT_BLURBS = {
 export const AREA_FLAG = '--area';
 
 export const DISTRICT_TEXT = {
+  /** What free roam is, for the Districts menus and the start toast. One copy for terminal and browser. */
+  freeRoam: 'Free roam: every area open, nothing saved to your story.',
   /** Pip, when the player walks into a locked exit. `{area}` and `{quest}` are filled in. */
   lockedByQuest: '{area} is still syncing. Finish "{quest}" and the gate opens. Probably.',
   /** Pip, for a locked area no quest opens. */

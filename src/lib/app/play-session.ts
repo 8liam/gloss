@@ -1,10 +1,9 @@
-import { createEmptySave, HUB_AREA_ID, type EventBus, type GameEvent, type InputFrame, type SaveData } from '../contracts';
-import { GameSession, MemoryGhostStore, type DashGhostSource, type GhostStore, type Interactable, type LevelSource, type SaveSink } from '../game';
+import { createEmptySave, HUB_AREA_ID, type AreaId, type EventBus, type GameEvent, type InputFrame, type SaveData } from '../contracts';
+import { freeRoamSave, GameSession, lockedExitHint, MemoryGhostStore, type DashGhostSource, type GhostStore, type Interactable, type LevelSource, type SaveSink } from '../game';
 import { FixedStepLoop, type GameSim } from '../sim';
 import { getStoryData, type PipSituation } from '../story';
 import { APP_TEXT as T, PLAY_CONFIG as C } from './app.config';
 import type { PlayMode } from './app.types';
-import { createFreeRoamSave } from './free-roam';
 
 const fill = (template: string, value: string): string => template.replace('{x}', value);
 
@@ -19,7 +18,7 @@ export interface PlaySessionOptions {
   /** Shared with the UI, audio and engine, so their listeners survive new sessions. */
   readonly bus: EventBus;
   readonly mode: PlayMode;
-  /** The stored story save. Read once for story mode; free roam never reads or writes it. */
+  /** The stored story save. Read once at start; free roam plays a copy and never writes it. */
   readonly storedSave: () => SaveData;
   /** Story autosaves. Not used in free roam. */
   readonly sink: SaveSink;
@@ -56,6 +55,8 @@ export class PlaySession {
   private lastPip = -Infinity;
   private idleSeconds = 0;
   private readonly unsubscribe: () => void;
+  /** Clock time of the last locked-gate hint, per target area. */
+  private readonly lockedHints = new Map<AreaId, number>();
 
   constructor(private readonly options: PlaySessionOptions) {
     this.mode = options.mode;
@@ -170,8 +171,8 @@ export class PlaySession {
 
   private initialSave(): SaveData {
     const mode = this.mode;
-    if (mode.kind === 'free-roam') return createFreeRoamSave(mode.area);
     const stored = this.options.storedSave();
+    if (mode.kind === 'free-roam') return freeRoamSave(stored);
     if (mode.start === 'continue') return structuredClone(stored);
     const fresh = createEmptySave();
     fresh.bootSeen = stored.bootSeen;
@@ -201,6 +202,14 @@ export class PlaySession {
     this.pip(situation);
   }
 
+  /** Pip explains a locked gate, at most once per cooldown for the same gate. Same rule as the terminal. */
+  private lockedExit(area: AreaId): void {
+    const last = this.lockedHints.get(area);
+    if (last !== undefined && this.clock - last < C.lockedHintCooldownSeconds) return;
+    this.lockedHints.set(area, this.clock);
+    this.options.notify.pip(lockedExitHint(area));
+  }
+
   private onEvent(event: GameEvent): void {
     const notify = this.options.notify;
     switch (event.type) {
@@ -216,6 +225,9 @@ export class PlaySession {
         break;
       case 'route/finished':
         if (event.beatGhost !== null) notify.toast(event.beatGhost ? T.beatGhost : T.lostGhost, 'dash');
+        break;
+      case 'area/exited':
+        if (!this.session.isUnlocked(event.target)) this.lockedExit(event.target);
         break;
       case 'ending/reached':
         this.endingReached = true;

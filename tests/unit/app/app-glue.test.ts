@@ -1,13 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseAppQuery } from '../../../src/lib/app/app-query';
-import { createFreeRoamSave } from '../../../src/lib/app/free-roam';
 import { PersistentGhostStore, type GhostBackend } from '../../../src/lib/app/ghost-db';
 import { keyLabel } from '../../../src/lib/app/key-label';
 import { districtAreas, registryLevelSource } from '../../../src/lib/app/level-source';
 import { PlaySession, type PlaySessionOptions } from '../../../src/lib/app/play-session';
-import { SoundEmitters } from '../../../src/lib/app/sound-emitters';
+import { reportUnknownSound, SoundEmitters } from '../../../src/lib/app/sound-emitters';
 import { AREA_IDS, createEmptySave, EMPTY_INPUT_FRAME, EventBus, HUB_AREA_ID, type InputFrame, type SaveData } from '../../../src/lib/contracts';
-import { MemoryGhostStore } from '../../../src/lib/game';
+import { DISTRICT_ORDER, freeRoamSave, MemoryGhostStore, type GhostStore } from '../../../src/lib/game';
 import { serializeGhost, type Ghost } from '../../../src/lib/sim';
 import { getLevel } from '../../../src/levels/registry';
 
@@ -23,18 +22,23 @@ describe('parseAppQuery', () => {
   });
 });
 
-describe('createFreeRoamSave', () => {
-  it('opens every area and starts in the picked one', () => {
-    const save = createFreeRoamSave('media-district');
-    expect(save.currentArea).toBe('media-district');
+describe('freeRoamSave', () => {
+  it('opens every area on a copy and leaves the stored save as it was', () => {
+    const stored = createEmptySave();
+    stored.bootSeen = true;
+    stored.areas['aquarium-plaza'] = { unlocked: false, restoredPercent: 40, bestTimes: {}, bestDeliveries: {} };
+    const save = freeRoamSave(stored);
     expect(save.bootSeen).toBe(true);
+    expect(save.areas['aquarium-plaza']?.restoredPercent).toBe(40);
     for (const area of AREA_IDS) expect(save.areas[area]?.unlocked).toBe(true);
+    expect(stored.areas['aquarium-plaza']?.unlocked).toBe(false);
+    expect(stored.areas['the-cloud']).toBeUndefined();
   });
 });
 
 describe('level source', () => {
   it('serves all six areas', () => {
-    expect(districtAreas()).toEqual([...AREA_IDS]);
+    expect(districtAreas()).toEqual([...DISTRICT_ORDER]);
     for (const area of AREA_IDS) expect(registryLevelSource.get(area).id).toBe(area);
   });
 });
@@ -77,6 +81,26 @@ describe('PersistentGhostStore', () => {
     expect(store.get(GHOST.routeId)).toBe(GHOST);
   });
 
+  it('stops waiting for a backend that never answers', async () => {
+    const warnings: string[] = [];
+    const stuck: GhostBackend = { loadAll: () => new Promise<readonly string[]>(() => undefined), put: () => Promise.resolve() };
+    const store = new PersistentGhostStore(stuck, (m) => warnings.push(m));
+    expect(await store.hydrate(5)).toBe(0);
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('a late hydrate never replaces a ghost put during play', async () => {
+    let answer: (rows: readonly string[]) => void = () => undefined;
+    const late: GhostBackend = { loadAll: () => new Promise<readonly string[]>((resolve) => (answer = resolve)), put: () => Promise.resolve() };
+    const store = new PersistentGhostStore(late, () => undefined);
+    expect(await store.hydrate(5)).toBe(0);
+    const fresh: Ghost = { ...GHOST, seconds: 1 };
+    store.put(fresh);
+    answer([serializeGhost(GHOST)]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.get(GHOST.routeId)).toBe(fresh);
+  });
+
   it('works in memory without a backend', async () => {
     const store = new PersistentGhostStore(null);
     expect(await store.hydrate()).toBe(0);
@@ -103,23 +127,34 @@ describe('SoundEmitters', () => {
   });
 });
 
+describe('reportUnknownSound', () => {
+  it('logs each unknown id once, and only in dev', () => {
+    const logs: string[] = [];
+    reportUnknownSound('no-such-sound-a', (m) => logs.push(m), true);
+    reportUnknownSound('no-such-sound-a', (m) => logs.push(m), true);
+    reportUnknownSound('no-such-sound-b', (m) => logs.push(m), false);
+    expect(logs).toHaveLength(1);
+  });
+});
+
 describe('PlaySession', () => {
   const forward: InputFrame = { ...EMPTY_INPUT_FRAME, forward: true };
 
-  const make = (mode: PlaySessionOptions['mode'], stored: SaveData = createEmptySave()) => {
+  const make = (mode: PlaySessionOptions['mode'], stored: SaveData = createEmptySave(), ghosts: GhostStore = new MemoryGhostStore()) => {
     const saves: SaveData[] = [];
     const toasts: string[] = [];
+    const pips: string[] = [];
     const play = new PlaySession({
       levels: registryLevelSource,
       bus: new EventBus(),
       mode,
       storedSave: () => stored,
       sink: { save: (data) => saves.push(data) },
-      ghosts: new MemoryGhostStore(),
-      notify: { pip: () => undefined, toast: (text) => toasts.push(text) },
+      ghosts,
+      notify: { pip: (text) => pips.push(text), toast: (text) => toasts.push(text) },
       dashGhosts: () => null,
     });
-    return { play, saves, toasts };
+    return { play, saves, toasts, pips };
   };
 
   it('starts a new story game in the hub and autosaves it, keeping the boot flag', () => {
@@ -154,6 +189,45 @@ describe('PlaySession', () => {
     play.frame(0.1, true, () => forward);
     expect(saves).toEqual([]);
     expect(play.saveSnapshot()).toBeNull();
+    play.dispose();
+  });
+
+  it('free roam keeps new ghosts away from the persisted store; story writes them', () => {
+    for (const mode of [{ kind: 'free-roam', area: HUB_AREA_ID }, { kind: 'story', start: 'new' }] as const) {
+      const persisted = new MemoryGhostStore();
+      const { play } = make(mode, createEmptySave(), persisted);
+      const sim = play.sim;
+      if (!sim) throw new Error('no sim');
+      vi.spyOn(sim, 'lastGhost', 'get').mockReturnValue(GHOST);
+      play.session.bus.emit({ type: 'route/finished', routeId: GHOST.routeId, seconds: GHOST.seconds, beatGhost: null });
+      expect(persisted.get(GHOST.routeId)).toBe(mode.kind === 'story' ? GHOST : null);
+      play.dispose();
+    }
+  });
+
+  it('Continue after free roam loads the real save', () => {
+    const stored = createEmptySave();
+    stored.playtimeSeconds = 12;
+    stored.currentArea = 'aquarium-plaza';
+    stored.areas['aquarium-plaza'] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
+    const before = structuredClone(stored);
+    const roam = make({ kind: 'free-roam', area: 'the-cloud' }, stored);
+    for (let i = 0; i < 10; i++) roam.play.frame(1 / 30, true, () => forward);
+    roam.play.dispose();
+    expect(stored).toEqual(before);
+    const { play } = make({ kind: 'story', start: 'continue' }, stored);
+    expect(play.session.area).toBe('aquarium-plaza');
+    expect(play.session.isUnlocked('the-cloud')).toBe(false);
+    expect(play.saveSnapshot()?.playtimeSeconds).toBe(12);
+    play.dispose();
+  });
+
+  it('Pip explains a locked gate once per cooldown', () => {
+    const { play, pips } = make({ kind: 'story', start: 'new' });
+    play.session.bus.emit({ type: 'area/exited', area: HUB_AREA_ID, target: 'the-cloud' });
+    play.session.bus.emit({ type: 'area/exited', area: HUB_AREA_ID, target: 'the-cloud' });
+    expect(pips).toHaveLength(1);
+    expect(pips[0]).toContain('The Cloud');
     play.dispose();
   });
 

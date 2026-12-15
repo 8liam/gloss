@@ -26,13 +26,36 @@ export class PersistentGhostStore implements GhostStore {
     private readonly warn: GhostWarn = (message) => console.warn(message),
   ) {}
 
-  async hydrate(): Promise<number> {
+  /**
+   * Load stored ghosts into memory. Resolves after `timeoutMs` at the latest,
+   * so a blocked IndexedDB upgrade never blocks boot; ghosts that arrive later
+   * still load, but never replace one put during play.
+   */
+  async hydrate(timeoutMs: number = GHOST_DB.hydrateTimeoutMs): Promise<number> {
     if (!this.backend) return 0;
+    const load = this.load(this.backend);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<number>((resolve) => {
+      timer = setTimeout(() => {
+        this.warn(`[ghosts] stored ghosts not ready after ${timeoutMs} ms; starting without them`);
+        resolve(0);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([load, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async load(backend: GhostBackend): Promise<number> {
     let loaded = 0;
     try {
-      for (const text of await this.backend.loadAll()) {
+      for (const text of await backend.loadAll()) {
         try {
-          this.memory.put(deserializeGhost(text));
+          const ghost = deserializeGhost(text);
+          if (this.memory.get(ghost.routeId)) continue;
+          this.memory.put(ghost);
           loaded++;
         } catch (error) {
           this.warn(`[ghosts] skipped a stored ghost: ${String(error)}`);

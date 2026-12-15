@@ -8,6 +8,19 @@ export interface EmitterHit {
   readonly position: Vec3Tuple;
 }
 
+/** Unknown level sound ids already reported, so each logs once per page. */
+const reportedUnknown = new Set<string>();
+
+/** Dev builds only: tsx and vitest may run without Vite's `import.meta.env`. */
+const isDev = (): boolean => import.meta.env?.DEV === true;
+
+/** Log an unknown level `soundId` once, in dev builds. It still plays the fallback sound. */
+export function reportUnknownSound(soundId: string, log: (message: string) => void = (m) => console.warn(m), dev: boolean = isDev()): void {
+  if (!dev || reportedUnknown.has(soundId)) return;
+  reportedUnknown.add(soundId);
+  log(`[audio] unknown level sound "${soundId}", playing the fallback`);
+}
+
 interface Emitter {
   readonly sfx: SfxId;
   readonly position: Vec3Tuple;
@@ -24,11 +37,12 @@ export class SoundEmitters {
   private readonly emitters: Emitter[];
 
   constructor(level: Level, private readonly cooldownSeconds: number = SOUND_EMITTERS.cooldownSeconds) {
-    this.emitters = level.entities.flatMap((e) =>
-      e.type === 'sound'
-        ? [{ sfx: resolveSound(e.soundId).id, position: e.position, radiusSq: e.radius * e.radius, inside: false, lastPlayed: -Infinity }]
-        : [],
-    );
+    this.emitters = level.entities.flatMap((e) => {
+      if (e.type !== 'sound') return [];
+      const sound = resolveSound(e.soundId);
+      if (!sound.known) reportUnknownSound(e.soundId);
+      return [{ sfx: sound.id, position: e.position, radiusSq: e.radius * e.radius, inside: false, lastPlayed: -Infinity }];
+    });
   }
 
   /** Sounds to start now, for a player at `position` (Source units) at time `seconds`. */

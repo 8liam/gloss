@@ -1,5 +1,3 @@
-import type { UiSoundId as AudioUiSoundId } from '../audio';
-import type { UiSoundId } from '../../components/ui-root/ui-root.types';
 import type { PipSituation } from '../story';
 
 /** URL query flags the game page reads. */
@@ -23,20 +21,12 @@ export const PLAY_CONFIG = {
   maxFrameSeconds: 0.1,
   /** Pip comments the game raises itself, and how often at most. Same numbers as the terminal. */
   pip: { highSpeed: 1100, idleSeconds: 25, cooldownSeconds: 30 },
+  /** A locked gate's hint repeats at most this often. Same number as the terminal. */
+  lockedHintCooldownSeconds: 3,
 } as const;
 
 /** Pip situations the play loop raises. The UI and story raise the rest. */
 export const PLAY_PIP_SITUATIONS = ['high-speed', 'idle', 'falling', 'minimize-clicked'] as const satisfies readonly PipSituation[];
-
-/** UI component sounds to the audio system's UI sounds. */
-export const UI_TO_AUDIO_SOUND = {
-  click: 'click',
-  toggle: 'click',
-  slide: 'hover',
-  open: 'confirm',
-  prompt: 'confirm',
-  shutter: 'confirm',
-} as const satisfies Record<UiSoundId, AudioUiSoundId>;
 
 /** HUD and toast copy. `{x}` is replaced. */
 export const APP_TEXT = {
@@ -46,15 +36,19 @@ export const APP_TEXT = {
   questCompleted: 'Task complete: {x}',
   beatGhost: 'You beat Dash',
   lostGhost: 'Dash was faster',
-  freeRoam: 'Free roam: {x}. Your story save is untouched.',
   pointerHint: 'Click to look around',
 } as const;
 
 /** Toast titles for the game's own toasts. */
-export const APP_TOAST_TITLES = { quest: 'Tasks', dash: 'Dash', freeRoam: 'Districts' } as const;
+export const APP_TOAST_TITLES = { quest: 'Tasks', dash: 'Dash' } as const;
 
 /** IndexedDB ghost store. The object store name is GHOST_STORE_NAME from contracts. */
-export const GHOST_DB = { name: 'gloss', version: 1 } as const;
+export const GHOST_DB = {
+  name: 'gloss',
+  version: 1,
+  /** Boot waits at most this long for stored ghosts (a blocked upgrade never resolves). */
+  hydrateTimeoutMs: 1500,
+} as const;
 
 /** Level `sound` entities: a one-shot when the player enters the radius, then at most this often. */
 export const SOUND_EMITTERS = { cooldownSeconds: 12 } as const;

@@ -1,6 +1,8 @@
+import { DISTRICT_TEXT } from '../../lib/game/districts.config';
+
 export const DISTRICTS_TEXT = {
   title: 'Districts',
-  intro: 'Free roam: every area open, nothing saved to your story.',
+  intro: DISTRICT_TEXT.freeRoam,
   hint: 'Up/Down choose  Enter play  Esc back',
   open: 'open',
   locked: 'story: locked',

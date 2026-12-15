@@ -1,18 +1,19 @@
-import { mountUi } from '../../components/ui-root/ui-root.component';
-import type { UiHandle, UiScreen } from '../../components/ui-root/ui-root.types';
-import { createAudioSystem } from '../audio';
-import { EventBus, type GameSettings, type SimSnapshot, type Vec3Tuple } from '../contracts';
-import { createEngine } from '../engine/engine';
-import { createInputController } from '../input/input-controller';
-import { createSaveStore, createSettingsStore, createUiPrefsStore } from '../persistence';
-import { APP_TEXT, APP_TOAST_TITLES, FAST_BOOT_TIMING, UI_TO_AUDIO_SOUND } from './app.config';
-import type { AppQuery, PlayMode } from './app.types';
-import { indexedDbGhostBackend, PersistentGhostStore } from './ghost-db';
-import { keyLabel } from './key-label';
-import { districtAreas, registryLevelSource } from './level-source';
-import { PlaySession } from './play-session';
-import { SoundEmitters } from './sound-emitters';
-import { AREA_NAMES } from '../../components/hud/hud.config';
+import { mountUi } from '../ui-root/ui-root.component';
+import type { UiHandle, UiScreen } from '../ui-root/ui-root.types';
+import { createAudioSystem } from '../../lib/audio';
+import { APP_TOAST_TITLES, FAST_BOOT_TIMING } from '../../lib/app/app.config';
+import type { AppQuery, PlayMode } from '../../lib/app/app.types';
+import { indexedDbGhostBackend, PersistentGhostStore } from '../../lib/app/ghost-db';
+import { keyLabel } from '../../lib/app/key-label';
+import { districtAreas, registryLevelSource } from '../../lib/app/level-source';
+import { PlaySession } from '../../lib/app/play-session';
+import { SoundEmitters } from '../../lib/app/sound-emitters';
+import { EventBus, type GameSettings, type SimSnapshot, type Vec3Tuple } from '../../lib/contracts';
+import { createEngine } from '../../lib/engine/engine';
+import { districtName, DISTRICT_TEXT } from '../../lib/game';
+import { createInputController } from '../../lib/input/input-controller';
+import { createSaveStore, createSettingsStore, createUiPrefsStore } from '../../lib/persistence';
+import { GAME_APP_TEXT, UI_TO_AUDIO_SOUND, WORLD_SCREENS } from './game-app.config';
 
 declare global {
   interface Window {
@@ -25,8 +26,7 @@ declare global {
   }
 }
 
-/** Screens where the world is drawn and the HUD is up. */
-const WORLD_SCREENS: readonly UiScreen[] = ['hud', 'pause', 'photo', 'settings'];
+const isWorldScreen = (screen: UiScreen): boolean => (WORLD_SCREENS as readonly UiScreen[]).includes(screen);
 
 function withPreset(settings: GameSettings, query: AppQuery): GameSettings {
   return query.preset ? { ...settings, graphics: { ...settings.graphics, preset: query.preset } } : settings;
@@ -56,10 +56,17 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
   let emitters: SoundEmitters | null = null;
   let snapshot: SimSnapshot | null = null;
   let captureNext = false;
+  /** A dialogue was open last frame: pointer lock and keyboard capture are released for its choices. */
+  let wasTalking = false;
 
   const persist = (): void => {
     const save = play?.saveSnapshot();
     if (save) saveStore.update(() => save);
+  };
+
+  const release = (): void => {
+    input.setKeyboardCapture(false);
+    if (input.locked) document.exitPointerLock();
   };
 
   const stop = (): void => {
@@ -69,8 +76,8 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
     play = null;
     emitters = null;
     snapshot = null;
-    input.setKeyboardCapture(false);
-    if (input.locked) document.exitPointerLock();
+    wasTalking = false;
+    release();
   };
 
   const lock = (): void => {
@@ -94,7 +101,7 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
         toast: (text, title) => uiRef.current?.toast(text, { title: APP_TOAST_TITLES[title] }),
       },
     });
-    if (mode.kind === 'free-roam') uiRef.current?.toast(APP_TEXT.freeRoam.replace('{x}', AREA_NAMES[mode.area]), { title: APP_TOAST_TITLES.freeRoam });
+    if (mode.kind === 'free-roam') uiRef.current?.toast(DISTRICT_TEXT.freeRoam, { title: districtName(mode.area) });
     lock();
   };
 
@@ -141,6 +148,8 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
     if (!event.paused) lock();
   });
 
+  const talking = (): boolean => play?.session.dialogue() != null;
+
   const pause = (): void => {
     if (!play || ui.screen() !== 'hud') return;
     play.setPaused(true);
@@ -149,25 +158,27 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
 
   input.onAction((action) => {
     const screen = ui.screen();
-    const talking = play?.session.dialogue() != null;
     if (action === 'pause') {
       if (screen === 'hud') pause();
       else if (screen === 'pause') play?.setPaused(false);
       else if (screen === 'photo') ui.show('hud');
     } else if (action === 'respawn' && screen === 'hud') play?.respawn();
     else if (action === 'photo-mode' && screen === 'hud' && play) ui.show('photo');
-    else if ((action === 'interact' || action === 'jump') && screen === 'hud' && talking) ui.advanceDialogue();
+    else if ((action === 'interact' || action === 'jump') && screen === 'hud' && talking()) ui.advanceDialogue();
   });
   // Escape releases pointer lock before the page sees the key: losing the lock mid-run pauses,
-  // unless a dialogue is open (choices need the mouse).
+  // unless a dialogue is open (the loop released it so the choices get the mouse).
   let wasLocked = false;
   document.addEventListener('pointerlockchange', () => {
     const lost = wasLocked && !input.locked;
     wasLocked = input.locked;
-    if (lost && play && ui.screen() === 'hud' && play.session.dialogue() === null) pause();
+    if (lost && ui.screen() === 'hud' && !talking()) pause();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') pause();
   });
   window.addEventListener('click', () => {
-    if (play && ui.screen() === 'hud' && play.session.dialogue() === null) lock();
+    if (play && ui.screen() === 'hud' && !play.session.paused && !talking()) lock();
   });
   const unlockAudio = (): void => {
     void audio.unlock();
@@ -190,51 +201,73 @@ export async function startGameApp(canvas: HTMLCanvasElement, uiHost: HTMLElemen
   window.__glossPlayer = null;
   window.__glossArea = null;
   let last = performance.now();
-  const frame = (now: number): void => {
+
+  const tick = (now: number): void => {
     const seconds = Math.max(0, (now - last) / 1000);
     last = now;
     const screen = ui.screen();
     // Credits closed or the title came back some other way: the run is over.
     if (play && (screen === 'title' || screen === 'boot')) stop();
     const current = play;
-    if (current && WORLD_SCREENS.includes(screen)) {
-      const playing = screen === 'hud' && !current.session.paused;
-      input.setKeyboardCapture(playing);
-      current.frame(seconds, playing, () => input.sample());
-      const sim = current.takeNewSim();
-      if (sim) {
-        engine.loadLevel(sim.level);
-        audio.setArea(sim.level.id);
-        emitters = new SoundEmitters(sim.level);
-      }
-      const view = current.takeViewSync();
-      if (view) input.setView(view.yaw, view.pitch);
-      snapshot = current.sim?.snapshot() ?? null;
-      if (snapshot) {
-        engine.setLocalView(input.view());
-        engine.render(snapshot, current.alpha);
-        audio.update(snapshot, seconds);
-        if (playing) for (const hit of emitters?.update(snapshot.player.position, current.clock) ?? []) audio.playSfx(hit.sfx, { position: hit.position });
-        if (captureNext) {
-          captureNext = false;
-          saveCanvas(canvas);
-        }
-        window.__glossFrames = (window.__glossFrames ?? 0) + 1;
-        window.__glossPlayer = [...snapshot.player.position];
-        window.__glossArea = snapshot.area;
-      }
-      ui.setPrompt(current.prompt(keyLabel(settingsStore.get().input.keybinds.interact)));
-      ui.setObjective(current.objective());
-      if (current.creditsDue()) {
-        current.endingReached = false;
-        current.setPaused(false);
-        persist();
-        input.setKeyboardCapture(false);
-        if (input.locked) document.exitPointerLock();
-        ui.show(current.session.ending === 'update' ? 'credits-flat' : 'credits');
-      }
+    const inWorld = current !== null && isWorldScreen(screen);
+    // Off the world screens the canvas would show the last frame of a finished run.
+    canvas.style.visibility = inWorld ? '' : 'hidden';
+    if (!current || !inWorld) return;
+
+    const playing = screen === 'hud' && !current.session.paused;
+    const inDialogue = current.session.dialogue() !== null;
+    // A dialogue's choices need the mouse and Space/Enter: release both while it is open, re-lock after.
+    if (inDialogue && !wasTalking && input.locked) document.exitPointerLock();
+    if (!inDialogue && wasTalking && playing) lock();
+    wasTalking = inDialogue;
+    input.setKeyboardCapture(playing && !inDialogue);
+
+    current.frame(seconds, playing, () => input.sample());
+    const sim = current.takeNewSim();
+    if (sim) {
+      engine.loadLevel(sim.level);
+      audio.setArea(sim.level.id);
+      emitters = new SoundEmitters(sim.level);
     }
+    const view = current.takeViewSync();
+    if (view) input.setView(view.yaw, view.pitch);
+    snapshot = current.sim?.snapshot() ?? null;
+    if (snapshot) {
+      engine.setLocalView(input.view());
+      engine.render(snapshot, current.alpha);
+      audio.update(snapshot, seconds);
+      if (playing) for (const hit of emitters?.update(snapshot.player.position, current.clock) ?? []) audio.playSfx(hit.sfx, { position: hit.position });
+      if (captureNext) {
+        captureNext = false;
+        saveCanvas(canvas);
+      }
+      window.__glossFrames = (window.__glossFrames ?? 0) + 1;
+      window.__glossPlayer = [...snapshot.player.position];
+      window.__glossArea = snapshot.area;
+    }
+    ui.setPrompt(current.prompt(keyLabel(settingsStore.get().input.keybinds.interact)));
+    ui.setObjective(current.objective());
+    if (current.creditsDue()) {
+      current.endingReached = false;
+      current.setPaused(false);
+      persist();
+      release();
+      ui.show(current.session.ending === 'update' ? 'credits-flat' : 'credits');
+    }
+  };
+
+  // The next frame is booked before this one runs, so one throw never stops the loop. It is reported once.
+  let reported = false;
+  const frame = (now: number): void => {
     requestAnimationFrame(frame);
+    try {
+      tick(now);
+    } catch (error) {
+      if (reported) return;
+      reported = true;
+      console.error(GAME_APP_TEXT.frameErrorLog, error);
+      ui.toast(GAME_APP_TEXT.frameError, { title: GAME_APP_TEXT.frameErrorTitle });
+    }
   };
   requestAnimationFrame(frame);
 }

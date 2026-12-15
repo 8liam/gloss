@@ -1,3 +1,4 @@
+import { DISTRICT_TEXT } from '../../lib/game/districts.config';
 import type { Wallpaper } from './title.types';
 
 export const TITLE_STRINGS = {
@@ -9,7 +10,7 @@ export const TITLE_STRINGS = {
   credits: 'Credits',
   districts: 'Districts',
   districtsTitle: 'Districts',
-  districtsBody: 'Free roam. Visit any district. Your story save stays as it is.',
+  districtsBody: DISTRICT_TEXT.freeRoam,
   districtsClose: 'Cancel',
   quit: 'Turn off afternoon',
   continueMeta: 'Chapter {chapter}, {area}',
