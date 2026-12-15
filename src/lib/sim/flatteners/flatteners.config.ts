@@ -4,6 +4,12 @@ export const FLATTENER = {
   patrolSpeedFactor: 0.5,
   /** Hunting stops past aggroRadius times this. */
   loseRadiusFactor: 1.5,
+  /** Half size of the box a Flattener sees and moves with (units). */
+  hullHalfExtent: 8,
+  /** Hunting stops after the player has been out of sight this long (seconds). */
+  loseSightTime: 1,
+  /** A returning Flattener that moves less than this in a tick is stuck and snaps back to its patrol line (units). */
+  stuckDistance: 0.5,
   /** Flattener centre to player hull centre distance that counts as a touch. */
   touchRadius: 40,
   /** After a strike, further touches are ignored this long. */

@@ -24,6 +24,23 @@ describe('flatteners', () => {
     expect(sim.snapshot().strikes).toBe(0);
   });
 
+  it('never strike a player behind walls', () => {
+    const common = { material: 'concrete' as const, solid: true, tags: [] as string[] };
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-yard' }, (level) => {
+      // A closed hut around cp-yard (800, 8, 900); the patrol loop circles outside it.
+      level.brushes.push(
+        { kind: 'aabb', min: [700, 0, 850], max: [716, 200, 950], ...common },
+        { kind: 'aabb', min: [884, 0, 850], max: [900, 200, 950], ...common },
+        { kind: 'aabb', min: [700, 0, 850], max: [900, 200, 866], ...common },
+        { kind: 'aabb', min: [700, 0, 934], max: [900, 200, 950], ...common },
+        { kind: 'aabb', min: [700, 200, 850], max: [900, 216, 950], ...common },
+      );
+    });
+    stepFor(sim, 10, frame({ yaw: -90 }));
+    expect(ofType(events, 'flattener/hunting')).toHaveLength(0);
+    expect(ofType(events, 'flattener/touched')).toHaveLength(0);
+  });
+
   it('lose a player who outruns them', () => {
     const { sim, events } = fixtureSim({ checkpointId: 'cp-yard' });
     stepFor(sim, 0.2, frame({ yaw: -90 }));

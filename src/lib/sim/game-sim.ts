@@ -83,7 +83,7 @@ export class GameSim {
     for (const m of GLOSS_PAINT.milestones) if (this.glossField.restoredPercent >= m) this.restoredMilestones.add(m);
     this.triggers = new TriggerTracker(level.triggers);
     const splines = new Map(level.splines.map((s) => [s.id, s]));
-    this.flatteners = level.entities.flatMap((e) => (e.type === 'flattener' ? [createFlattener(e, splines)] : []));
+    this.flatteners = level.entities.flatMap((e) => (e.type === 'flattener' ? [createFlattener(e, splines, this.world)] : []));
     this.pickups = new Pickups(level.entities, new Set(options.foundItemIds ?? []), SIM_TICK_HZ);
     this.routes = new RouteTracker(level.routes, level.splines, SIM_TICK_HZ);
     this.interactables = level.entities.filter((e): e is EntityOf<'interact'> => e.type === 'interact');
@@ -302,7 +302,7 @@ export class GameSim {
       if (change === 'lost') this.bus.emit({ type: 'flattener/lost', flattenerId: f.id });
     }
     for (const f of this.flatteners) {
-      if (distance3(f.position, centre) > FLATTENER.touchRadius) continue;
+      if (!f.seesTarget || distance3(f.position, centre) > FLATTENER.touchRadius) continue;
       const hit = this.strikes.touch();
       if (!hit) continue;
       this.bus.emit({ type: 'flattener/touched', flattenerId: f.id, strike: hit.strike });
