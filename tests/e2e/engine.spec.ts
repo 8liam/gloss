@@ -62,14 +62,14 @@ async function renderAndMeasure(page: Page, url: string, frameTimeout: number): 
 }
 
 test('engine renders the dev sandbox without console errors', async ({ page }) => {
-  const { errors, stddev } = await renderAndMeasure(page, '/?preset=potato', FRAME_TIMEOUT_MS);
+  const { errors, stddev } = await renderAndMeasure(page, '/showcase.html?preset=potato', FRAME_TIMEOUT_MS);
   expect(stddev).toBeGreaterThan(MIN_PIXEL_STDDEV);
   expect(errors).toEqual([]);
 });
 
 test('high preset renders on the forced WebGL2 backend', async ({ page }) => {
   test.setTimeout(HIGH_FRAME_TIMEOUT_MS + 30_000);
-  const { errors, backend, stddev } = await renderAndMeasure(page, '/?webgl&preset=high', HIGH_FRAME_TIMEOUT_MS);
+  const { errors, backend, stddev } = await renderAndMeasure(page, '/showcase.html?webgl&preset=high', HIGH_FRAME_TIMEOUT_MS);
   expect(backend).toBe('webgl2');
   expect(stddev).toBeGreaterThan(MIN_PIXEL_STDDEV);
   expect(errors).toEqual([]);
