@@ -96,7 +96,8 @@ function raymarchedClouds(steps: number, u: CloudUniforms): Mesh {
       const h = p.y.sub(SKY_CONFIG.cloudBase).div(span).clamp(0, 1);
       const q = p.mul(SKY_CONFIG.cloudNoiseScale);
       const xz = q.xz.mul(M.mapScale);
-      const map = mx_noise_float(xz).add(mx_noise_float(xz.mul(M.mapLacunarity)).mul(M.mapPersistence)).mul(0.5).add(0.5);
+      // One map octave: a third inlined noise per step crashes swiftshader's WebGL2, and a fractal call costs ~3 ms.
+      const map = mx_noise_float(xz).mul(0.5).add(0.5);
       // Puff height as a fraction of the slab: 0 at the coverage threshold, domeHeight at map 1.
       const top = map.sub(threshold).div(threshold.oneMinus().max(0.05)).max(0).pow(M.domePower).mul(M.domeHeight);
       const detail = mx_noise_float(q.mul(M.detailScale)).mul(M.detailAmount);

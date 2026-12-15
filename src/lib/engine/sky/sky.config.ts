@@ -221,10 +221,8 @@ export const SKY_CONFIG = {
     minUp: 0.0001,
     /** Metres; longest march through the slab. Longer steps smear low clouds. */
     maxMarch: 900,
-    /** 2D puff map frequency (times cloudNoiseScale) and its second octave. */
+    /** 2D puff map frequency (times cloudNoiseScale). */
     mapScale: 1.1,
-    mapLacunarity: 2.7,
-    mapPersistence: 0.45,
     /** Dome profile: puff height curve and tallest puff as a fraction of the slab. */
     domePower: 0.35,
     domeHeight: 0.55,
