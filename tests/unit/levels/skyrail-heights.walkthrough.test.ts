@@ -1,14 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_INPUT_FRAME, EventBus, PHYSICS_TICK_HZ, type GameEvent, type Vec3Tuple, type WalkthroughLeg } from '../../../src/lib/contracts';
+import {
+  EMPTY_INPUT_FRAME,
+  EventBus,
+  HUB_AREA_ID,
+  PHYSICS_TICK_HZ,
+  type GameEvent,
+  type SaveData,
+  type Vec3Tuple,
+  type WalkthroughLeg,
+} from '../../../src/lib/contracts';
+import { GameSession, type LevelSource } from '../../../src/lib/game';
+import { PLAYTHROUGH, PlaythroughDriver, registryLevels } from '../../../src/lib/game/playthrough';
 import { Autopilot, GameSim } from '../../../src/lib/sim';
+import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT } from '../../../src/lib/sim/routes/routes.config';
+import { getStoryData } from '../../../src/lib/story';
 import { getLevel, getWalkthrough } from '../../../src/levels/registry';
+import { yawFacing } from '../../../src/utils/math/angles';
+import { createSession, driveStory, fixtureLevels } from '../game/helpers';
 
 /**
  * Plays the Skyrail Heights walkthrough leg by leg in one sim, optional legs
- * included, through real physics. A leg passes when the player gets within
- * LEG_END_RADIUS of its spline end inside maxSeconds without a respawn.
+ * included, through real physics. A leg passes when the player reaches its
+ * spline end inside maxSeconds without a respawn. The end gate is the
+ * playthrough driver's: the route finish cylinder round the last point.
  */
-const LEG_END_RADIUS = 48;
 /** Interact steps need the player this close to the entity (units, 3D). */
 const INTERACT_REACH = 160;
 
@@ -20,6 +35,8 @@ interface LegResult {
 }
 
 const distance = (a: Vec3Tuple, b: Vec3Tuple): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const atEnd = (at: Vec3Tuple, end: Vec3Tuple): boolean =>
+  Math.hypot(at[0] - end[0], at[2] - end[2]) <= ROUTE_FINISH_RADIUS && Math.abs(at[1] - end[1]) <= ROUTE_GATE_HALF_HEIGHT;
 
 function origin(sim: GameSim): Vec3Tuple {
   const o = sim.player.origin;
@@ -38,7 +55,7 @@ function playLeg(sim: GameSim, leg: WalkthroughLeg, respawns: () => number): Leg
   let ticks = 0;
   let reached = false;
   while (ticks < maxTicks) {
-    if (distance(origin(sim), end) <= LEG_END_RADIUS) {
+    if (atEnd(origin(sim), end)) {
       reached = true;
       break;
     }
@@ -48,12 +65,24 @@ function playLeg(sim: GameSim, leg: WalkthroughLeg, respawns: () => number): Leg
   return { id: leg.id, reached, seconds: ticks / PHYSICS_TICK_HZ, respawns: respawns() - before };
 }
 
+/** Walk straight at a point, as the playthrough driver does before an interact. */
+function walkTo(sim: GameSim, target: Vec3Tuple): void {
+  for (let i = 0; i < Math.ceil(PLAYTHROUGH.approachSeconds * PHYSICS_TICK_HZ); i++) {
+    const at = origin(sim);
+    const dx = target[0] - at[0];
+    const dz = target[2] - at[2];
+    if (Math.hypot(dx, dz) <= PLAYTHROUGH.approachDistance) return;
+    sim.step({ ...EMPTY_INPUT_FRAME, forward: true, yaw: yawFacing(dx, dz) });
+  }
+}
+
 function runSteps(sim: GameSim, leg: WalkthroughLeg): void {
   for (const step of leg.then) {
     switch (step.kind) {
       case 'interact': {
         const entity = sim.level.entities.find((e) => e.id === step.entityId);
         if (!entity) throw new Error(`leg ${leg.id}: unknown entity ${step.entityId}`);
+        walkTo(sim, entity.position);
         expect(distance(origin(sim), entity.position), `leg ${leg.id} reach ${step.entityId}`).toBeLessThanOrEqual(INTERACT_REACH);
         sim.step({ ...EMPTY_INPUT_FRAME, yaw: sim.player.yaw, interact: true });
         break;
@@ -128,4 +157,94 @@ describe('skyrail-heights walkthrough', () => {
     expect(events.some((e) => e.type === 'area/restored' && e.percent >= 75)).toBe(true);
     expect(events.some((e) => e.type === 'area/exited')).toBe(false);
   });
+});
+
+/**
+ * The same walkthrough through GameSession and the playthrough driver, so NPC
+ * talk, quest offers and dialogue run as in the game. From a save at the
+ * Heights' chapter, required legs complete main-skyrail-run; with optional
+ * legs every Skyrail quest completes. Both runs then walk exit-lagoon-key into
+ * sh-exit-east and land in the hub.
+ */
+const SESSION_TIMEOUT_MS = 300_000;
+const AREA = 'skyrail-heights';
+const MAIN_QUEST = 'main-skyrail-run';
+
+/** A save at the area's chapter with every earlier main quest done (story only, on fixture levels). */
+function saveAtSkyrailChapter(): SaveData {
+  const chapter = getStoryData().quests.find((q) => q.id === MAIN_QUEST)?.chapter ?? 0;
+  const { session } = createSession();
+  session.enterArea(HUB_AREA_ID);
+  driveStory(session, { finalChoice: 'archive', includeSide: false, untilChapter: chapter });
+  const save = structuredClone(session.save);
+  session.dispose();
+  return save;
+}
+
+/** Registry levels, with the fixture course standing in for any area that has no level yet (the hub, on this branch). */
+const fixtures = fixtureLevels();
+const levels: LevelSource = {
+  has: (area) => registryLevels.has(area) || fixtures.has(area),
+  get: (area) => (registryLevels.has(area) ? registryLevels.get(area) : fixtures.get(area)),
+};
+
+interface SessionRun {
+  readonly events: GameEvent[];
+  readonly completed: readonly string[];
+  /** Respawns over the area's legs, before the exit. */
+  readonly respawns: number;
+  readonly area: string | null;
+}
+
+function playThroughSession(includeOptional: boolean): SessionRun {
+  const walkthrough = getWalkthrough(AREA);
+  if (!walkthrough) throw new Error(`no walkthrough for ${AREA}`);
+  const bus = new EventBus((error) => {
+    throw error;
+  });
+  const events: GameEvent[] = [];
+  bus.onAny((e) => events.push(e));
+  const session = new GameSession({ levels, bus, save: saveAtSkyrailChapter() });
+  // The target only matters for the final choice, which the Heights never reach.
+  const driver = new PlaythroughDriver(session, 'archive');
+  if (!session.enterArea(AREA)) throw new Error(`${AREA} is locked`);
+  driver.playLegs(walkthrough, includeOptional);
+  const completed = [...driver.questsCompleted];
+  const respawns = driver.legs.reduce((sum, leg) => sum + leg.respawns, 0);
+  driver.travel(HUB_AREA_ID);
+  driver.dispose();
+  session.dispose();
+  return { events, completed, respawns, area: session.area };
+}
+
+const exits = (events: readonly GameEvent[]) => events.flatMap((e) => (e.type === 'area/exited' ? [e] : []));
+
+describe('skyrail-heights walkthrough through GameSession', () => {
+  it(
+    'completes main-skyrail-run on the required legs, then leaves for the hub by exit-lagoon-key',
+    () => {
+      const run = playThroughSession(false);
+      expect(run.respawns).toBe(0);
+      expect(run.completed).toContain(MAIN_QUEST);
+      expect(run.events).toContainEqual({ type: 'quest/completed', questId: MAIN_QUEST });
+      expect(exits(run.events)).toEqual([{ type: 'area/exited', area: AREA, target: HUB_AREA_ID }]);
+      expect(run.area).toBe(HUB_AREA_ID);
+    },
+    SESSION_TIMEOUT_MS,
+  );
+
+  it(
+    'completes every Skyrail quest with the optional legs, then leaves for the hub from the same spot',
+    () => {
+      const run = playThroughSession(true);
+      const areaQuests = getStoryData()
+        .quests.filter((q) => q.area === AREA)
+        .map((q) => q.id);
+      expect(run.respawns).toBe(0);
+      expect(run.completed).toEqual(expect.arrayContaining(areaQuests));
+      expect(exits(run.events)).toEqual([{ type: 'area/exited', area: AREA, target: HUB_AREA_ID }]);
+      expect(run.area).toBe(HUB_AREA_ID);
+    },
+    SESSION_TIMEOUT_MS,
+  );
 });

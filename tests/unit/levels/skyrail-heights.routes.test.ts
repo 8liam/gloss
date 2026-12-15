@@ -66,10 +66,19 @@ describe('skyrail-heights timed routes', () => {
     });
   }
 
-  it('fires sh-arrival on the fast line and repaints the flattened roofs past 75%', () => {
+  it('fires sh-arrival at the end of the fast line, before the finish, and repaints the flattened roofs past 75%', () => {
     const { sim, events } = newSim();
     runAutopilot(sim, 'sh-bubble-trail', { maxSeconds: MAX_SECONDS });
     expect(ofType(events, 'trigger/entered').map((e) => e.triggerId)).toContain('sh-arrival');
+    // main-skyrail-run takes its objectives in order: reach sh-arrival, then finish the route.
+    const arrival = events.findIndex((e) => e.type === 'trigger/entered' && e.triggerId === 'sh-arrival');
+    const lastCheckpoint = events.findIndex((e) => e.type === 'checkpoint/reached' && e.checkpointId === 'cp-turbine-plaza');
+    const finish = events.findIndex((e) => e.type === 'route/finished' && e.routeId === 'sh-bubble-trail');
+    expect(lastCheckpoint).toBeGreaterThanOrEqual(0);
+    expect(arrival).toBeGreaterThan(lastCheckpoint);
+    expect(arrival).toBeLessThan(finish);
+    // At speed the line stays clear of every Flattener.
+    expect(ofType(events, 'flattener/touched')).toHaveLength(0);
     expect(sim.glossField.restoredPercent).toBeGreaterThanOrEqual(75);
     expect(ofType(events, 'area/exited')).toHaveLength(0);
     expect(ofType(events, 'collectible/found')).toHaveLength(0);
@@ -194,6 +203,24 @@ describe('skyrail-heights skill gates', () => {
     for (let i = 0; i < 10 * PHYSICS_TICK_HZ && !ofType(events, 'trigger/entered').some((e) => e.triggerId === KOI_TRIGGER); i++) stepPilot(sim, pilot);
     expect(ofType(events, 'trigger/entered').map((e) => e.triggerId)).toContain(KOI_TRIGGER);
     expect(ofType(events, 'player/respawned')).toHaveLength(0);
+  });
+
+  it('bends the fast line round the plaza fountain: the old straight z = 0 line is blocked', () => {
+    const fastLine = level.splines.find((s) => s.id === 'fast-line');
+    const fountain = level.brushes.find((b) => b.id === 'plaza-fountain');
+    if (!fastLine || !fountain || fountain.kind !== 'aabb') throw new Error('no fast line or fountain');
+    expect(fountain.solid).toBe(true);
+    expect(fountain.min[2]).toBeLessThan(0);
+    expect(fountain.max[2]).toBeGreaterThan(0);
+    const beside = fastLine.points.filter((p) => p[0] >= fountain.min[0] - 64 && p[0] <= fountain.max[0] + 64);
+    expect(beside.some((p) => p[2] < fountain.min[2] - 128)).toBe(true);
+  });
+
+  it('flattens a runner who stops on the maglev deck: the rail Flattener covers the line', () => {
+    const { sim, events } = newSim('cp-rail-east');
+    const frame = { ...EMPTY_INPUT_FRAME, yaw: sim.player.yaw };
+    for (let i = 0; i < 20 * PHYSICS_TICK_HZ && ofType(events, 'flattener/touched').length === 0; i++) sim.step(frame);
+    expect(ofType(events, 'flattener/touched').map((e) => e.flattenerId)).toContain('flattener-rail');
   });
 
   it('sends a walker on the mood-meter vents back: the vent Flattener outruns run speed', () => {
