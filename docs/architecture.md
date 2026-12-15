@@ -15,6 +15,8 @@ GLOSS keeps three layers apart. The engine and presentation may import game logi
 | `src/lib/audio/` | Presentation | no | adaptive score, synth, SFX, spatial audio, buses |
 | `src/components/` | Presentation | no | boot, title desktop, menus, settings, pause, HUD, Pip, dialogue box, photo mode |
 | `src/lib/tui/`, `src/tui/` | Presentation (terminal) | yes | the `npx gloss` front end on `tui`: software first-person renderer (half-block truecolor, z-buffer, gloss field sampled per pixel), held-key input to `InputFrame`, `GameSession` at 64 Hz, HUD, boot, consent, menus, settings, file-backed saves under `~/.config/gloss`. No audio. Entry `src/terminal-main.ts`, built to `dist/terminal/gloss.mjs` |
+| `src/lib/app/` | Presentation (browser) | partly | the browser game: `PlaySession` (headless, the web twin of the terminal's `GameRuntime`), `game-app.ts` wiring engine, UI, audio, input and persistence, free roam, the IndexedDB ghost store, level `sound` emitters. Entry `src/main.ts`; the engine showcase is `src/showcase-main.ts` at `showcase.html` |
+| `src/lib/assets/` | Shared | yes | catalogue from level `propId` and `soundId` to the renderer's procedural props and the synth's sounds |
 | `src/utils/` | Pure helpers | yes | math, rng, easing |
 
 ## Rules

@@ -149,6 +149,8 @@ A level with no exit trigger to the target fails the run. `allowDirectEnter` (dr
 
 ## What `main.ts` must wire
 
+`src/lib/app/game-app.ts` does all of this for the browser; `src/lib/app/play-session.ts` is the headless part.
+
 1. Build a `LevelSource` from `src/levels/registry.ts` (`registryLevels` in the playthrough module is one).
 2. Load the save and settings through the persistence stores. Hydrate the IndexedDB ghost store into memory and pass it as `ghostStore`. Pass a `SaveSink` that writes to the save store.
 3. `new GameSession({ levels, save, sink, ghostStore })`, then `resume()` for Continue or `enterArea(HUB_AREA_ID)` for New game. Call `markBootSeen()` when the boot sequence ends.
