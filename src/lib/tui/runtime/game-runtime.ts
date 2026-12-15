@@ -1,4 +1,4 @@
-import { AREA_IDS, createEmptySave, HUB_AREA_ID, type AreaId, type CharacterId, type GameEvent, type SaveData, type SimSnapshot } from '../../contracts';
+import { AREA_IDS, createEmptySave, HUB_AREA_ID, type AreaId, type CharacterId, type GameEvent, type Quest, type SaveData, type SimSnapshot } from '../../contracts';
 import { GameSession, lockedExitHint, MemoryGhostStore, type DashGhostSource, type LevelSource } from '../../game';
 import { FixedStepLoop, type GameSim } from '../../sim';
 import { getStoryData, type PipSituation } from '../../story';
@@ -9,6 +9,10 @@ import { RUNTIME_CONFIG as R, TOAST_TEXT as T } from './runtime.config';
 import type { ActiveTask, DialogueView, RuntimeMode, TitleCard, Toast } from './runtime.types';
 
 const fill = (template: string, value: string): string => template.replace('{x}', value);
+
+let questIndex: ReadonlyMap<string, Quest> | null = null;
+/** Story quests by id, built once: `task()` runs every frame. */
+const questById = (): ReadonlyMap<string, Quest> => (questIndex ??= new Map(getStoryData().quests.map((q) => [q.id, q])));
 
 export interface GameRuntimeOptions {
   readonly levels: LevelSource;
@@ -203,14 +207,15 @@ export class GameRuntime {
    * is in, so it never sends the player back to the story's chapter.
    */
   task(): ActiveTask | null {
-    const quests = getStoryData().quests;
     const area = this.session.area;
-    const tasks = this.session.story.activeObjectives().flatMap((active) => {
-      const quest = quests.find((q) => q.id === active.questId);
-      if (!quest || (this.runMode === 'free-roam' && quest.area !== area)) return [];
-      return [{ quest, objective: active.objective }];
-    });
-    return tasks.find((t) => t.quest.kind === 'main') ?? tasks[0] ?? null;
+    let first: ActiveTask | null = null;
+    for (const active of this.session.story.activeObjectives()) {
+      const quest = questById().get(active.questId);
+      if (!quest || (this.runMode === 'free-roam' && quest.area !== area)) continue;
+      if (quest.kind === 'main') return { quest, objective: active.objective };
+      first ??= { quest, objective: active.objective };
+    }
+    return first;
   }
 
   /** The active task's title, for the HUD. */

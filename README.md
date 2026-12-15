@@ -24,7 +24,7 @@ The game has six areas. A new game starts in Lagoon Key, the hub. The other five
 
 The HUD shows the area's name for two seconds on arrival, the active task (main quest first), and a compass line: an arrow, the target and its distance. The target is the task's trigger, orb or NPC in this area, or the pier exit toward the task's area, or the nearest exit when there is no task.
 
-Districts, on the title menu, lists all six areas with a blurb, how much of each is restored and the best route time from your save. Picking one starts free roam there. `--area <id>` does the same from the command line and skips the menus; ids are `lagoon-key`, `aquarium-plaza`, `skyrail-heights`, `greenhouse-arcology`, `media-district` and `the-cloud`.
+Districts, on the title menu, lists all six areas with a blurb, how much of each is restored and the best route time from your save. Picking one starts free roam there. `--area <id>` (or `--area=<id>`) does the same from the command line and skips the menus, and cannot be combined with `--bench`. With `--web` it opens the browser build at `?area=<id>`; ids are `lagoon-key`, `aquarium-plaza`, `skyrail-heights`, `greenhouse-arcology`, `media-district` and `the-cloud`.
 
 Free roam plays a copy of your save with every area open. The copy is never written: no autosave, no save on pause or quit, and route ghosts stay in memory. Quitting to the title throws it away, and Continue picks the story up where it was.
 

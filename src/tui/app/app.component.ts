@@ -1,6 +1,6 @@
 import { type AppOptions, type Frame, type Key } from 'tui';
 import { HUB_AREA_ID, type AreaId, type Level } from '../../lib/contracts';
-import { areaExits, bearingTo, DISTRICT_BLURBS, districtName, listDistricts, pickWaypoint, type AreaExit } from '../../lib/game';
+import { areaExits, bearingTo, DISTRICT_BLURBS, districtName, exitWaypoint, listDistricts, nearestExit, objectiveWaypoint, type AreaExit, type District, type Waypoint } from '../../lib/game';
 import { mouseStick } from '../../lib/tui/input/input-mapper';
 import { ALL_GLOSSY, glossSampler } from '../../lib/tui/render/gloss-sampler';
 import type { Scene, SceneSprite } from '../../lib/tui/render/render.types';
@@ -13,7 +13,9 @@ import { drawCredits } from '../credits/credits.component';
 import { drawDialogue } from '../dialogue/dialogue.component';
 import { drawDistricts } from '../districts/districts.component';
 import { drawGateLabels } from '../gate-labels/gate-labels.component';
+import type { GateLabel } from '../gate-labels/gate-labels.types';
 import { drawHud } from '../hud/hud.component';
+import type { HudProps } from '../hud/hud.types';
 import { drawMenu } from '../menu/menu.component';
 import { MENU_TEXT, PAUSE_ITEMS, TITLE_ITEMS, type PauseAction, type TitleAction } from '../menu/menu.config';
 import { SceneView } from '../scene-view/scene-view.component';
@@ -59,8 +61,20 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
   /** The sprite list handed to the renderer, refilled each frame. */
   const frameSprites: SceneSprite[] = [];
   const bench = { frames: 0, elapsed: 0, renderTotal: 0, renderWorst: 0, done: false };
-  /** Area exits of the current level, found once per level. */
-  const exits = { level: null as Level | null, list: [] as AreaExit[] };
+  /** Gates of the current level with their barrier sprites, rebuilt only when the level or an exit's lock changes. */
+  const gates = { level: null as Level | null, exits: [] as AreaExit[], list: [] as GateLabel[], barriers: [] as SceneSprite[] };
+  /** The objective's waypoint, recomputed only when the level, the objective or the orb state changes. */
+  const waypoint = {
+    level: null as Level | null,
+    objective: null as object | null,
+    carrying: false,
+    target: null as Waypoint | null,
+    exits: new Map<string, Waypoint | null>(),
+  };
+  /** One compass object, refilled each frame. */
+  const compass: { -readonly [K in keyof NonNullable<HudProps['compass']>]: NonNullable<HudProps['compass']>[K] } = { arrow: '↑', metres: 0, label: '' };
+  /** The Districts list, read from the save once per visit to the screen. */
+  let districts: District[] = [];
 
   if (options.bench) {
     runtime.newGame();
@@ -103,7 +117,10 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
   const pickTitle = (action: TitleAction): void => {
     if (action === 'continue') startPlaying('continue');
     else if (action === 'new') startPlaying('new');
-    else if (action === 'districts') go({ kind: 'districts', highlighted: HUB_AREA_ID });
+    else if (action === 'districts') {
+      districts = listDistricts(stores.save.get());
+      go({ kind: 'districts', highlighted: HUB_AREA_ID });
+    }
     else if (action === 'settings') go({ kind: 'settings', from: 'title', row: 0 });
     else options.onQuit();
   };
@@ -132,6 +149,38 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
 
   const held = (frame: Frame): ((key: string) => boolean) =>
     options.bench ? (key) => (BENCH_HELD as readonly string[]).includes(key) : (key) => frame.held(key);
+
+  const refreshGates = (level: Level): void => {
+    let stale = gates.level !== level;
+    for (let i = 0; !stale && i < gates.list.length; i++) {
+      const gate = gates.list[i];
+      if (gate && gate.locked === runtime.session.isUnlocked(gate.exit.target)) stale = true;
+    }
+    if (!stale) return;
+    if (gates.level !== level) gates.exits = areaExits(level);
+    gates.level = level;
+    gates.list = gates.exits.map((exit) => ({ exit, locked: !runtime.session.isUnlocked(exit.target) }));
+    gates.barriers = gates.list.flatMap((g) =>
+      g.locked ? [{ id: `barrier:${g.exit.id}`, kind: 'barrier' as const, x: g.exit.x, y: g.exit.floor, z: g.exit.z }] : [],
+    );
+  };
+
+  /** The compass target: the cached objective waypoint, else the nearest exit's (cached per exit). Expects `refreshGates` ran for `level`. */
+  const waypointFor = (level: Level, task: ReturnType<GameRuntime['task']>, carrying: boolean, player: readonly [number, number, number]): Waypoint | null => {
+    const objective = task?.objective ?? null;
+    if (waypoint.level !== level || waypoint.objective !== objective || waypoint.carrying !== carrying) {
+      if (waypoint.level !== level) waypoint.exits.clear();
+      waypoint.level = level;
+      waypoint.objective = objective;
+      waypoint.carrying = carrying;
+      waypoint.target = objectiveWaypoint(level, task, carrying, gates.exits);
+    }
+    if (waypoint.target) return waypoint.target;
+    const nearest = nearestExit(gates.exits, player);
+    if (!nearest) return null;
+    if (!waypoint.exits.has(nearest.target)) waypoint.exits.set(nearest.target, exitWaypoint(level, nearest.target, gates.exits));
+    return waypoint.exits.get(nearest.target) ?? null;
+  };
 
   /** Advance and draw the game: playing moves the world, paused only redraws it. */
   const drawGame = (frame: Frame, seconds: number, playing: boolean): void => {
@@ -167,14 +216,8 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
     frameSprites.length = 0;
     for (const sprite of visibleStatics.list) frameSprites.push(sprite);
     for (const sprite of movingSprites(snap, runtime.alpha)) frameSprites.push(sprite);
-    if (exits.level !== sim.level) {
-      exits.level = sim.level;
-      exits.list = areaExits(sim.level);
-    }
-    const gates = exits.list.map((exit) => ({ exit, locked: !runtime.session.isUnlocked(exit.target) }));
-    for (const gate of gates) {
-      if (gate.locked) frameSprites.push({ id: `barrier:${gate.exit.id}`, kind: 'barrier', x: gate.exit.x, y: gate.exit.floor, z: gate.exit.z });
-    }
+    refreshGates(sim.level);
+    for (const sprite of gates.barriers) frameSprites.push(sprite);
     game.draw(
       frame,
       frame.rect,
@@ -190,16 +233,20 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
       settings.graphics.renderScale,
       true,
     );
-    drawGateLabels(frame, frame.rect, game, gates);
+    drawGateLabels(frame, frame.rect, game, gates.list);
     const task = runtime.task();
-    const waypoint = pickWaypoint(sim.level, snap.player.position, task, snap.carryingOrb !== null);
+    const target = waypointFor(sim.level, task, snap.carryingOrb !== null, snap.player.position);
+    if (target) {
+      bearingTo(snap.player.position, runtime.input.yaw, target, compass);
+      compass.label = target.label;
+    }
     const card = runtime.titleCard();
     drawHud(frame, {
       snapshot: snap,
       objective: task?.quest.title ?? null,
       freeRoam: runtime.mode === 'free-roam',
       titleCard: card ? { name: districtName(card.area), blurb: DISTRICT_BLURBS[card.area] } : null,
-      compass: waypoint ? { ...bearingTo(snap.player.position, runtime.input.yaw, waypoint), label: waypoint.label } : null,
+      compass: target ? compass : null,
       toasts: runtime.toasts,
       interact: runtime.session.dialogue() ? null : runtime.session.nearbyInteractable(),
       cruise: runtime.input.cruise,
@@ -290,7 +337,7 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
         drawBackdrop(frame);
         const current = screen;
         drawDistricts(frame, {
-          districts: listDistricts(stores.save.get()),
+          districts,
           highlighted: current.highlighted,
           onHighlight: (area) => go({ ...current, highlighted: area }),
           onPick: startFreeRoam,

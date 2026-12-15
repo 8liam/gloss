@@ -1,4 +1,4 @@
-import { AREA_NAMES } from '../../components/hud/hud.config';
+import { AREA_NAMES } from './areas.config';
 import { AREA_IDS, type AreaId, type SaveData } from '../contracts';
 import { getStoryData } from '../story';
 import { AREA_FLAG, DISTRICT_BLURBS, DISTRICT_ORDER, DISTRICT_TEXT } from './districts.config';
@@ -55,13 +55,26 @@ export function listDistricts(save: SaveData): District[] {
   });
 }
 
-/** Read `--area <id>` from command line arguments. */
+/** The value given to `--area`, as `--area <id>` or `--area=<id>`. Null when the flag is absent; undefined when it has no value. */
+function areaFlagValue(args: readonly string[]): string | null | undefined {
+  const prefix = `${AREA_FLAG}=`;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === AREA_FLAG) {
+      const next = args[i + 1];
+      return next === undefined || next.startsWith('-') ? undefined : next;
+    }
+    if (arg?.startsWith(prefix)) return arg.length > prefix.length ? arg.slice(prefix.length) : undefined;
+  }
+  return null;
+}
+
+/** Read `--area <id>` or `--area=<id>` from command line arguments. */
 export function parseAreaArg(args: readonly string[]): AreaArg {
-  const index = args.indexOf(AREA_FLAG);
-  if (index < 0) return { kind: 'none' };
+  const value = areaFlagValue(args);
+  if (value === null) return { kind: 'none' };
   const valid = DISTRICT_TEXT.validAreas.replace('{ids}', DISTRICT_ORDER.join(', '));
-  const value = args[index + 1];
-  if (value === undefined || value.startsWith('-')) return { kind: 'error', message: `${DISTRICT_TEXT.missingArea} ${valid}` };
+  if (value === undefined) return { kind: 'error', message: `${DISTRICT_TEXT.missingArea} ${valid}` };
   if (!isAreaId(value)) return { kind: 'error', message: `${DISTRICT_TEXT.unknownArea.replace('{id}', value)} ${valid}` };
   return { kind: 'area', area: value };
 }

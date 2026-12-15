@@ -26,6 +26,9 @@ export interface Bearing {
   readonly metres: number;
 }
 
+/** A Bearing a caller owns and lets `bearingTo` fill, to skip one allocation per frame. */
+export type MutableBearing = { -readonly [K in keyof Bearing]: Bearing[K] };
+
 /** Every area exit in a level, at the centre of its trigger box. */
 export function areaExits(level: Level): AreaExit[] {
   return level.triggers.flatMap((t) =>
@@ -40,10 +43,24 @@ function objectiveArea(quest: Quest, objective: Objective): AreaId {
   return 'area' in objective ? objective.area : quest.area;
 }
 
-function exitWaypoint(level: Level, target: AreaId): Waypoint | null {
-  const exits = areaExits(level);
+/** The waypoint at the exit to `target`, else the exit back to the hub. Null when the level has neither. */
+export function exitWaypoint(level: Level, target: AreaId, exits: readonly AreaExit[] = areaExits(level)): Waypoint | null {
   const exit = exits.find((e) => e.target === target) ?? exits.find((e) => e.target === HUB_AREA_ID);
   return exit ? { x: exit.x, z: exit.z, label: WAYPOINT_TEXT.exitTo.replace('{area}', districtName(exit.target)) } : null;
+}
+
+/** The exit closest to the player on the ground plane. Null for a level without exits. */
+export function nearestExit(exits: readonly AreaExit[], player: readonly [number, number, number]): AreaExit | null {
+  let best: AreaExit | null = null;
+  let bestDistance = Infinity;
+  for (const exit of exits) {
+    const distance = Math.hypot(exit.x - player[0], exit.z - player[2]);
+    if (distance < bestDistance) {
+      best = exit;
+      bestDistance = distance;
+    }
+  }
+  return best;
 }
 
 function localWaypoint(level: Level, objective: Objective, carryingOrb: boolean, label: string): Waypoint | null {
@@ -71,9 +88,25 @@ function localWaypoint(level: Level, objective: Objective, carryingOrb: boolean,
 }
 
 /**
- * Where the compass points: the active objective when it is in this level,
- * else the exit toward the objective's area (or back to the hub). With no
- * objective, the nearest exit.
+ * Where the active objective sends the compass: the objective itself when it
+ * is in this level, else the exit toward its area (or back to the hub). Null
+ * when there is no objective or it has no place in the level. Depends only on
+ * its arguments, so callers may cache it per level, objective and orb state.
+ */
+export function objectiveWaypoint(
+  level: Level,
+  active: { readonly quest: Quest; readonly objective: Objective } | null,
+  carryingOrb: boolean,
+  exits: readonly AreaExit[] = areaExits(level),
+): Waypoint | null {
+  if (!active) return null;
+  const area = objectiveArea(active.quest, active.objective);
+  if (area !== level.id) return exitWaypoint(level, area, exits);
+  return localWaypoint(level, active.objective, carryingOrb, active.quest.title);
+}
+
+/**
+ * Where the compass points: the objective waypoint, else the nearest exit.
  */
 export function pickWaypoint(
   level: Level,
@@ -81,27 +114,24 @@ export function pickWaypoint(
   active: { readonly quest: Quest; readonly objective: Objective } | null,
   carryingOrb: boolean,
 ): Waypoint | null {
-  if (active) {
-    const area = objectiveArea(active.quest, active.objective);
-    if (area !== level.id) return exitWaypoint(level, area);
-    const local = localWaypoint(level, active.objective, carryingOrb, active.quest.title);
-    if (local) return local;
-  }
-  const nearest = areaExits(level).sort(
-    (a, b) => Math.hypot(a.x - player[0], a.z - player[2]) - Math.hypot(b.x - player[0], b.z - player[2]),
-  )[0];
-  return nearest ? exitWaypoint(level, nearest.target) : null;
+  const exits = areaExits(level);
+  const target = objectiveWaypoint(level, active, carryingOrb, exits);
+  if (target) return target;
+  const nearest = nearestExit(exits, player);
+  return nearest ? exitWaypoint(level, nearest.target, exits) : null;
 }
 
 /**
  * Arrow and distance from the player to a waypoint. `yaw` uses the library
  * convention: 0 faces -Z, positive turns toward -X.
  */
-export function bearingTo(player: readonly [number, number, number], yaw: number, target: Waypoint): Bearing {
+export function bearingTo(player: readonly [number, number, number], yaw: number, target: Waypoint, out: MutableBearing = { arrow: COMPASS_ARROWS[0], metres: 0 }): Bearing {
   const dx = target.x - player[0];
   const dz = target.z - player[2];
   const heading = (Math.atan2(-dx, -dz) * 180) / Math.PI;
   const turn = ((((heading - yaw + 180) % 360) + 360) % 360) - 180;
   const step = ((Math.round(turn / 45) % COMPASS_ARROWS.length) + COMPASS_ARROWS.length) % COMPASS_ARROWS.length;
-  return { arrow: COMPASS_ARROWS[step] ?? COMPASS_ARROWS[0], metres: Math.round(Math.hypot(dx, dz) / UNITS_PER_METRE) };
+  out.arrow = COMPASS_ARROWS[step] ?? COMPASS_ARROWS[0];
+  out.metres = Math.round(Math.hypot(dx, dz) / UNITS_PER_METRE);
+  return out;
 }

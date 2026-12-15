@@ -17,6 +17,7 @@ Usage: gloss [--web] [--area <id>] [--fps] [--bench <seconds>]
   --web            open the browser build instead
   --area <id>      free roam in one area, every area open, nothing saved
                    ids: ${DISTRICT_ORDER.join(', ')}
+                   --area=<id> works too; with --web it opens the browser at ?area=<id>
   --fps            show the measured frame rate
   --bench <s>      play a scripted new game for <s> seconds, then print timings
   --help           this text
@@ -41,6 +42,10 @@ async function main(args: readonly string[]): Promise<number> {
   const area = parseAreaArg(args);
   if (area.kind === 'error') {
     process.stderr.write(`gloss: ${area.message}\n`);
+    return USAGE_ERROR;
+  }
+  if (area.kind === 'area' && args.includes('--bench')) {
+    process.stderr.write(`${TERMINAL_TEXT.areaWithBench}\n`);
     return USAGE_ERROR;
   }
   const noTty = ttyProblem(process.stdin, process.stdout);

@@ -13,11 +13,37 @@ const FRAME_MS = 16;
 const kittyPress = (code: number): string => `\x1b[${code};1:1u`;
 const kittyRelease = (code: number): string => `\x1b[${code};1:3u`;
 const KEY_W = 'w'.charCodeAt(0);
-const KEY_J = 'j'.charCodeAt(0);
-const KEY_L = 'l'.charCodeAt(0);
+/** Arrow keys in the kitty protocol: `CSI 1 ; 1:event letter`. */
+const arrowPress = (letter: 'C' | 'D'): string => `\x1b[1;1:1${letter}`;
+const arrowRelease = (letter: 'C' | 'D'): string => `\x1b[1;1:3${letter}`;
+const ARROW_LEFT = 'D';
+const ARROW_RIGHT = 'C';
 const AIM_TOLERANCE = 4;
 /** Centre (x, z) of lagoon-key's exit trigger to Skyrail Heights. */
 const EXIT_SKYRAIL = [2600, 3420] as const;
+/** Near the end of each exit pier, past the exit trigger's centre (z 3420) so the walk stops inside it. */
+const PIER_END_Z = 3470;
+/** cp-dock, then along the sand to the Plaza pier and down it: the gaps between piers are open sea. */
+const PATH_DOCK_TO_PLAZA = [
+  [2200, 2600],
+  [2200, PIER_END_Z],
+] as const;
+/** From the hut spawn along the boardwalk (two logs to jump), through the dock gate and down the Skyrail pier. From lagoon-key's toDock walkthrough spline. */
+const PATH_SPAWN_TO_SKYRAIL = [
+  [-3000, 2328],
+  [-1300, 2328],
+  [1100, 2328],
+  [1700, 2250],
+  [2600, 2100],
+  [2600, 2400],
+  [2600, PIER_END_Z],
+] as const;
+/** How close counts as reaching a path point, Source units. */
+const PATH_REACH = 64;
+/** Less movement than this over STALL_MS means blocked: jump. */
+const STALL_UNITS = 8;
+const STALL_MS = 240;
+const SPACE = ' '.charCodeAt(0);
 
 type TestApp = ReturnType<typeof createTestApp>;
 type Gloss = ReturnType<typeof createGlossApp>;
@@ -96,12 +122,61 @@ function aimAt(app: TestApp, gloss: Gloss, x: number, z: number): void {
     const target = (Math.atan2(-(x - position[0]), -(z - position[2])) * 180) / Math.PI;
     const delta = ((((target - gloss.runtime.input.yaw + 180) % 360) + 360) % 360) - 180;
     if (Math.abs(delta) < AIM_TOLERANCE) return;
-    const key = delta > 0 ? KEY_J : KEY_L;
-    app.input(kittyPress(key));
+    const arrow = delta > 0 ? ARROW_LEFT : ARROW_RIGHT;
+    app.input(arrowPress(arrow));
     app.advance(FRAME_MS);
-    app.input(kittyRelease(key));
+    app.input(arrowRelease(arrow));
   }
   throw new Error('could not aim');
+}
+
+/** Turn toward (x, z) and hold W, in legs, until `done` or out of legs. */
+function walkInto(app: TestApp, gloss: Gloss, x: number, z: number, done: () => boolean): void {
+  for (let leg = 0; leg < 20 && !done(); leg++) {
+    aimAt(app, gloss, x, z);
+    app.input(kittyPress(KEY_W));
+    for (let t = 0; t < 500 && !done(); t += FRAME_MS) app.advance(FRAME_MS);
+    app.input(kittyRelease(KEY_W));
+  }
+}
+
+/** Walk `points` in order with arrows to turn, W to go and Space when blocked, until `done` or the path ends. */
+function walkPath(app: TestApp, gloss: Gloss, points: readonly (readonly [number, number])[], done: () => boolean): void {
+  const position = (): readonly number[] => gloss.runtime.snapshot()?.player.position ?? [0, 0, 0];
+  for (const [x, z] of points) {
+    const reached = (): boolean => {
+      const p = position();
+      return Math.hypot(x - (p[0] ?? 0), z - (p[2] ?? 0)) < PATH_REACH;
+    };
+    for (let leg = 0; leg < 40 && !reached() && !done(); leg++) {
+      aimAt(app, gloss, x, z);
+      app.input(kittyPress(KEY_W));
+      let last = position();
+      for (let t = 0; t < 500 && !reached() && !done(); t += FRAME_MS) {
+        app.advance(FRAME_MS);
+        if (t % STALL_MS === 0 && t > 0) {
+          const now = position();
+          if (Math.hypot((now[0] ?? 0) - (last[0] ?? 0), (now[2] ?? 0) - (last[2] ?? 0)) < STALL_UNITS) {
+            app.input(kittyPress(SPACE));
+            app.advance(FRAME_MS);
+            app.input(kittyRelease(SPACE));
+          }
+          last = now;
+        }
+      }
+      app.input(kittyRelease(KEY_W));
+    }
+    if (done()) return;
+  }
+}
+
+/** Skip boot and pick Continue on the title. */
+function continueStory(app: TestApp): void {
+  app.advance(1);
+  app.press('x');
+  app.advance(FRAME_MS);
+  app.press('enter');
+  run(app, 100);
 }
 
 describe('districts data', () => {
@@ -139,6 +214,9 @@ describe('districts data', () => {
     const missing = parseAreaArg(['--area']);
     expect(missing.kind).toBe('error');
     expect(parseAreaArg(['--area', '--fps']).kind).toBe('error');
+    expect(parseAreaArg(['--area=the-cloud'])).toEqual({ kind: 'area', area: 'the-cloud' });
+    expect(parseAreaArg(['--area=']).kind).toBe('error');
+    expect(parseAreaArg(['--area=atlantis']).kind).toBe('error');
   });
 });
 
@@ -210,7 +288,6 @@ describe('districts menu', () => {
     app.press('enter');
     app.advance(FRAME_MS);
     expect(gloss.screen()).toBe('title');
-    gloss.runtime.persist();
     expect(stores.save.get()).toEqual(before);
     expect(writes.get(SAVE_STORAGE_KEY) ?? 0).toBe(0);
     expect(writes.get(GHOST_STORE_NAME) ?? 0).toBe(0);
@@ -221,24 +298,25 @@ describe('districts menu', () => {
     expect(gloss.runtime.sim?.level.id).toBe('lagoon-key');
     expect(gloss.runtime.session.isUnlocked('skyrail-heights')).toBe(false);
   });
+
+  it('free roam crosses a pier gate the story keeps locked', () => {
+    const { app, gloss } = boot(seeded([]), 'lagoon-key');
+    run(app, 100);
+    expect(gloss.runtime.mode).toBe('free-roam');
+    const crossed = (): boolean => gloss.runtime.sim?.level.id === 'skyrail-heights';
+    walkPath(app, gloss, PATH_SPAWN_TO_SKYRAIL, crossed);
+    expect(crossed()).toBe(true);
+    expect(gloss.runtime.mode).toBe('free-roam');
+  });
 });
 
 describe('hub exits', () => {
   it('a locked exit shows Pip saying what opens it, and the area does not change', () => {
     const { app, gloss } = boot(seeded([]));
-    app.advance(1);
-    app.press('x');
-    app.advance(FRAME_MS);
-    app.press('enter');
-    run(app, 100);
+    continueStory(app);
     expect(gloss.runtime.sim?.level.id).toBe('lagoon-key');
     const hinted = (): boolean => gloss.runtime.toasts.some((t) => t.speaker === 'pip' && t.text.includes('Skyrail Heights'));
-    for (let leg = 0; leg < 20 && !hinted(); leg++) {
-      aimAt(app, gloss, EXIT_SKYRAIL[0], EXIT_SKYRAIL[1]);
-      app.input(kittyPress(KEY_W));
-      for (let t = 0; t < 500 && !hinted(); t += FRAME_MS) app.advance(FRAME_MS);
-      app.input(kittyRelease(KEY_W));
-    }
+    walkInto(app, gloss, EXIT_SKYRAIL[0], EXIT_SKYRAIL[1], hinted);
     expect(hinted()).toBe(true);
     run(app, 300);
     expect(gloss.runtime.sim?.level.id).toBe('lagoon-key');
@@ -247,15 +325,20 @@ describe('hub exits', () => {
     expect(screen).toContain('Plaza reboot');
   });
 
+  it('an unlocked exit switches area', () => {
+    const { app, gloss } = boot(seeded(['aquarium-plaza']));
+    continueStory(app);
+    expect(gloss.runtime.sim?.level.id).toBe('lagoon-key');
+    const arrived = (): boolean => gloss.runtime.sim?.level.id === 'aquarium-plaza';
+    walkPath(app, gloss, PATH_DOCK_TO_PLAZA, arrived);
+    expect(arrived()).toBe(true);
+    expect(gloss.runtime.mode).toBe('story');
+  });
+
   it('labels the pier gates and marks locked ones', () => {
     const { app, gloss } = boot(seeded(['aquarium-plaza']));
-    app.advance(1);
-    app.press('x');
-    app.advance(FRAME_MS);
-    app.press('enter');
-    run(app, 100);
-    const player = gloss.runtime.snapshot()?.player.position ?? [0, 0, 0];
-    gloss.runtime.input.sync((Math.atan2(-(EXIT_SKYRAIL[0] - player[0]), -(EXIT_SKYRAIL[1] - player[2])) * 180) / Math.PI, -3);
+    continueStory(app);
+    aimAt(app, gloss, EXIT_SKYRAIL[0], EXIT_SKYRAIL[1]);
     run(app, 100);
     const screen = screenText(app);
     expect(screen).toContain('Skyrail Heights [locked]');
