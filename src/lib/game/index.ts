@@ -5,3 +5,7 @@ export { createDashGhostSource, generateDashGhost, sharedDashGhosts, stretchGhos
 export { DASH_GHOST } from './ghosts/ghosts.config';
 export { AUTOSAVE_PRIORITY, AUTOSAVE_REASONS, DIALOGUE_BLOCKS_MOVEMENT, MAX_RESTORED_PERCENT, NPC_TALK, SESSION_STATES } from './game.config';
 export type * from './game.types';
+export { districtName, listDistricts, lockedExitHint, parseAreaArg, unlockQuestTitle, type AreaArg, type District } from './districts';
+export { AREA_FLAG, DISTRICT_BLURBS, DISTRICT_ORDER, DISTRICT_TEXT } from './districts.config';
+export { areaExits, bearingTo, pickWaypoint, type AreaExit, type Bearing, type Waypoint } from './waypoint';
+export { COMPASS_ARROWS, UNITS_PER_METRE, WAYPOINT_TEXT } from './waypoint.config';
