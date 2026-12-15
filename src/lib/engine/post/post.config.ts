@@ -3,8 +3,10 @@ export const REDUCED_BLOOM_FACTOR = 0.35;
 
 export const POST_CONFIG = {
   bloomRadius: 0.35,
-  /** Chromatic aberration strength at and above maxSpeed u/s. */
-  chromaticAberration: { maxStrength: 1.6, minSpeed: 420, maxSpeed: 1400, scale: 1.05 },
+  /** Bloom before a sky preset sets its own. */
+  defaultBloom: { strength: 0.4, threshold: 0.9 },
+  /** Chromatic aberration strength at full speed factor (CAMERA_CONFIG.speedFactor sets the speed range). */
+  chromaticAberration: { maxStrength: 1.6, scale: 1.05 },
   vignette: { strength: 0.18, radius: 0.9, softness: 0.6 },
   /** Display-space grade after AgX: AgX's base look is muted; Frutiger Aero is not. */
   grade: { saturation: 1.45, contrast: 1.12 },
@@ -29,6 +31,11 @@ export const POST_CONFIG = {
     /** Fade rays as the sun leaves the view; dot(viewDir, sunDir) below this gives zero. */
     minFacing: 0.2,
     tint: [1, 0.97, 0.88],
+    /** Exponential falloff of the ray mask with screen distance from the sun. */
+    sunFalloff: 6,
+    /** Depth at or above this counts as sky (cleared depth). */
+    skyDepth: 0.99999,
+    /** Metres along the sun direction used to project the sun to screen space. */
+    projectDistance: 1000,
   },
-  smaa: { enabled: true },
 } as const;

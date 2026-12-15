@@ -6,11 +6,8 @@ export const RENDERER_CONFIG = {
   /** AgX keeps saturated aqua and sky blues from clipping to cyan. */
   toneMapping: 'agx',
   exposure: 1.15,
-  /** Query flag that forces the WebGL2 backend, for testing the fallback. */
-  forceWebGLQuery: 'webgl',
 } as const satisfies {
   logPrefix: string;
   toneMapping: 'agx' | 'aces';
   exposure: number;
-  forceWebGLQuery: string;
 };

@@ -192,4 +192,18 @@ export const CAUSTICS_CONFIG = {
   /** Metres below the surface over which caustics fade out. */
   fadeDepth: 6,
   color: 0xc9fbff,
+  /** World Y shifts the pattern so walls do not show vertical streaks. */
+  depthSkew: 0.35,
+  /** Second Worley layer relative to the first: frequency, XZ offset, time scale. */
+  secondLayer: { frequency: 1.37, offset: [3.1, 1.7], timeScale: 1.3 },
+  /** Pre-sharpen gain and post-sharpen clamp. */
+  gain: 1.6,
+  maxBrightness: 2,
+} as const;
+
+/** Fake-refraction glass (potato, low): fresnel edge whitening. */
+export const FAKE_REFRACTION_CONFIG = {
+  fresnelPower: 3,
+  /** 0..1, how far grazing angles fade to white. */
+  fresnelWhite: 0.6,
 } as const;

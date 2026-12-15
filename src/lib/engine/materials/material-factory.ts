@@ -19,15 +19,15 @@ import {
 } from 'three/tsl';
 import { MATERIAL_IDS, type MaterialId } from '../../contracts';
 import type { ResolvedQuality } from '../quality/quality';
-import { CAUSTICS_CONFIG, FLAT_BLEND, MATERIAL_PARAMS, type MaterialParams } from './materials.config';
+import { CAUSTICS_CONFIG, FAKE_REFRACTION_CONFIG, FLAT_BLEND, MATERIAL_PARAMS, type MaterialParams } from './materials.config';
 import type { CausticVolume, FloatNode, GlossBlend, GlossBlendContext, SurfaceNodes, Vec3Node } from './materials.types';
+import { surfacePattern } from './surface-patterns';
 
 /** sRGB hex to a linear-space vec3 constant (Color converts on construction). */
 export function rgb(hex: number): Vec3Node {
   const c = new Color(hex);
   return vec3(c.r, c.g, c.b);
 }
-import { surfacePattern } from './surface-patterns';
 
 /**
  * Placeholder gloss-to-flat blend: desaturate toward a flat grey, push
@@ -80,11 +80,13 @@ function createCausticUniforms(): CausticUniforms {
 
 /** Animated caustic net from two drifting Worley layers. */
 function causticPattern(): FloatNode {
-  const t = time.mul(CAUSTICS_CONFIG.speed);
-  const p = positionWorld.xz.add(positionWorld.y.mul(0.35)).mul(CAUSTICS_CONFIG.scale);
+  const C = CAUSTICS_CONFIG;
+  const L = C.secondLayer;
+  const t = time.mul(C.speed);
+  const p = positionWorld.xz.add(positionWorld.y.mul(C.depthSkew)).mul(C.scale);
   const a = mx_worley_noise_float(vec3(p.x, p.y, t));
-  const b = mx_worley_noise_float(vec3(p.x.mul(1.37).add(3.1), p.y.mul(1.37).sub(1.7), t.mul(1.3)));
-  return a.min(b).mul(1.6).pow(CAUSTICS_CONFIG.sharpness).clamp(0, 2);
+  const b = mx_worley_noise_float(vec3(p.x.mul(L.frequency).add(L.offset[0]), p.y.mul(L.frequency).sub(L.offset[1]), t.mul(L.timeScale)));
+  return a.min(b).mul(C.gain).pow(C.sharpness).clamp(0, C.maxBrightness);
 }
 
 /**
@@ -111,8 +113,8 @@ export function createMaterialFactory(glossNode: FloatNode, initialQuality: Reso
       // No framebuffer copy, so it stays valid inside reflector passes.
       const viewDir = normalize(positionWorld.sub(cameraPosition));
       const behind = pmremTexture(environment, refract(viewDir, normalWorld, 1 / params.ior), float(params.roughness));
-      const fresnel = float(1).sub(dot(normalWorld, viewDir.negate()).abs()).pow(3);
-      surfaceColor = mix(behind.mul(base), vec3(1, 1, 1), fresnel.mul(0.6));
+      const fresnel = float(1).sub(dot(normalWorld, viewDir.negate()).abs()).pow(FAKE_REFRACTION_CONFIG.fresnelPower);
+      surfaceColor = mix(behind.mul(base), vec3(1, 1, 1), fresnel.mul(FAKE_REFRACTION_CONFIG.fresnelWhite));
     }
     const emissiveBase: Vec3Node = rgb(params.emissive).mul(params.emissiveIntensity).add(pattern.emissive.mul(params.emissiveIntensity));
     const surface: SurfaceNodes = {

@@ -58,15 +58,15 @@ export function createPostPipeline(renderer: WebGPURenderer, scene: Scene, camer
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
 
-  const bloomStrength = uniform(0.4);
-  const bloomThreshold = uniform(0.9);
+  let skyBloom: { strength: number; threshold: number } = { ...P.defaultBloom };
+  const bloomStrength = uniform(skyBloom.strength);
+  const bloomThreshold = uniform(skyBloom.threshold);
   const caStrength = uniform(0);
   const flareStrength = uniform(0);
   const sunUv = uniform(new Vector2(0.5, 0.5));
   const sunVisible = uniform(0);
   const rayTint = uniform(new Color(...P.godRays.tint));
   let quality = initial;
-  let skyBloom = { strength: 0.4, threshold: 0.9 };
   let disposeGraph: (() => void) | null = null;
   const sunDir = new Vector3(0, 1, 0);
   const tmp = new Vector3();
@@ -101,8 +101,8 @@ export function createPostPipeline(renderer: WebGPURenderer, scene: Scene, camer
     }
 
     if (quality.godRays) {
-      const isSky = select(sceneDepth.r.greaterThanEqual(0.99999), float(1), float(0));
-      const nearSun = exp(distance(screenUV, sunUv).mul(-6));
+      const isSky = select(sceneDepth.r.greaterThanEqual(P.godRays.skyDepth), float(1), float(0));
+      const nearSun = exp(distance(screenUV, sunUv).mul(-P.godRays.sunFalloff));
       const mask = vec4(color.rgb.mul(isSky).mul(nearSun).mul(rayTint), 1);
       const rays = radialBlur(mask, {
         center: sunUv,
@@ -172,7 +172,7 @@ export function createPostPipeline(renderer: WebGPURenderer, scene: Scene, camer
       if (quality.godRays) {
         camera.getWorldDirection(viewDir);
         const facing = viewDir.dot(sunDir);
-        tmp.copy(camera.position).addScaledVector(sunDir, 1000).project(camera);
+        tmp.copy(camera.position).addScaledVector(sunDir, P.godRays.projectDistance).project(camera);
         sunUv.value.set(tmp.x * 0.5 + 0.5, 0.5 - tmp.y * 0.5);
         sunVisible.value = Math.max(0, (facing - P.godRays.minFacing) / (1 - P.godRays.minFacing));
       }
