@@ -18,10 +18,10 @@ Sky preset is `greenhouse-mist`. Units are Source units, Y up.
  |
 3380 |  o<==================================================== orb (O)    |
      |  "  FERN GARDEN (floor 0)          koi pond          leaf (192)  |
-2600 +--"-------------------------+  patrol-canopy (z 2520, x 1100-1560) +
+2600 +--"-------------------------+  patrol-canopy (z 2520, x 1250-1560) +
      |  "  CANOPY (top 960)       |                 balcony corridor    |
 2100 |  " 6 <==================== 5 <-- B3 <-- B2 <-- B1 <---+          |
-     |  "  (radio)   trellis-2 ^  |  704   640   576          |         |
+     |  " (radio band) trellis-2 ^ |  704   640   576          |         |
 1600 |  "    \         v          |  TIER-2 DECK (top 512)  4 |         |
      |  "     7       [V] vault   +---------------------------+---------+
 1000 |  " SOLAR \       shaft                         trellis-1 ^ ######  <- plant-room glass
@@ -29,7 +29,7 @@ Sky preset is `greenhouse-mist`. Units are Source units, Y up.
  400 |  " (60deg) 8                                               patrol-tier-1
    0 |  " S ==1====>====2==A1==A2==A3==A4==========================>  (x 4520)
      |  "  ATRIUM      x1700 crouch-jumps x4  (64 per step)               |
--320 |  "    |   9       patrol-terraces (x 2450-3750, y 300) ---         |
+-320 |  "    |   9       terraces-west (2450-2900) / east (3300-3750)     |
      |  "    |    \    duct shelf   irrigation tower                      |
 -1500|  "     \    10                                                    |
      |  ""=====\=====>  (carry turns north to x 1700)                    |
@@ -48,7 +48,7 @@ Beat by beat:
 4. Turn north. Hold jump to z 300, release at z 700 and climb trellis-1 at x 4100 onto the misting deck (y 512).
 5. Run west along z 1600 and crouch-jump the three B terraces (faces 3000, 2616, 2232; tops 576, 640, 704). The top terrace is `cp-top-terrace`.
 6. Take trellis-2 at z 2100 up the canopy wall onto the canopy (y 960) and bunny-hop west.
-7. Cut the canopy diagonally past the radio at (1050, 1700) and drop off the south-west edge at (700, 1300). Ada's radio call plays as Wren runs through its band; nobody stands still for it, because the canopy Flattener is already hunting.
+7. Cut the canopy diagonally to (1050, 1700) and drop off the south-west edge at (700, 1300). Ada's radio band covers the canopy's west edge (x 620..900), just before the drop.
 8. Surf the solar roof south. The line holds the glass at (540, 870, 1000), (400, 625, 200) and (250, 366, -600), which is enough to reach about 1200 u/s.
 9. Come off the roof foot at (90, 60, -1150). The south envelope wall and the long lawn soak up the overshoot.
 10. Run out to the hub at (100, 8, -2300). The route ends there, beside the exit pier.
@@ -64,18 +64,20 @@ Beat by beat:
 
 ## Flatteners
 
-Three Flatteners, tuned in `GA_FLATTENER` (`greenhouse-arcology.config.ts`), patrol open splines (`PATROLS` in `greenhouse-arcology.splines.ts`). Each one hovers beside a stretch where stopping is tempting, inside aggro range of anyone who stands there, but off to the side of the line and slower than the line moves past it. Run speed between planter faces is 250 u/s and a ladder climbs at 200, so a hunter can only acquire a runner from the side or behind and never closes. A player who stops is caught.
+Four Flatteners, tuned in `GA_FLATTENER` (`greenhouse-arcology.config.ts`), patrol short open splines (`PATROLS` in `greenhouse-arcology.splines.ts`). Each one hovers beside a stretch where stopping is tempting, inside aggro range of anyone who stands there, but off to the side of the line and slower than the line moves past it. Run speed between planter faces is 250 u/s and a ladder climbs at 200, so a hunter can only acquire a runner from the side or behind and never closes. A player who stops is caught.
 
-- **flattener-terraces** (speed 160, aggro 450) hovers at y 300 along z -320, from the first A face to the last (x 2450..3750). It is 320 units south of the lane and above every planter top, so it sees all four takeoff points.
-- **flattener-tier-1** (speed 100, aggro 480) hovers at y 300 over the east service corridor (x 4520, z 1000..1300), 420 units east of the trellis-1 foot. It is the slowest hunter because the climb is slow: the ladder plus the dismount over the deck lip take about 2.8 s, and the dismount crawls at about 30 u/s.
-- **flattener-canopy** (speed 150, aggro 470) hovers along the canopy's north edge (z 2520, x 1100..1560), 420 units north of the trellis-2 top. The fast line and the vault carry turn south off the ladder, away from it. The radio is 880 units away.
+- **flattener-terraces-west** and **flattener-terraces-east** (speed 160, aggro 450) hover at y 300 along z -320, 320 units south of the lane and above every planter top. West covers faces 1 and 2 (x 2450..2900), east covers faces 3 and 4 (x 3300..3750). The patrols are short so a stall at any face is back in range within seconds.
+- **flattener-tier-1** (speed 100, aggro 480) hovers at y 300 over the east service corridor (x 4520, z 1100..1300), 420 units east of the trellis-1 foot. It is the slowest hunter because the climb is slow: the ladder plus the dismount over the deck lip take about 2.8 s, and the dismount crawls at about 30 u/s.
+- **flattener-canopy** (speed 150, aggro 470) hovers along the canopy's north edge (z 2520, x 1250..1560), 420 units north of the trellis-2 top. The fast line and the vault carry turn south off the ladder, away from it.
 
 Ladder tops set the limits. A hunter that could see a trellis climb at close range would catch every dismount, so no patrol sits near one.
 
+Ada's radio call (`ga-canopy-radio`) blocks movement while the dialogue is open, and the sim keeps running. The canopy hunter usually picks Wren up at the trellis-2 top, so the radio band sits on the canopy's far west edge (x 620..900), about 1000 units from the patrol. By the time Wren reaches it the hunter has given up (past 1.5 times its aggro radius) and is flying home. The walkthrough stands still for 6 s at the band's east edge and asserts no Flattener touches anywhere in the walkthrough.
+
 The routes test proves both halves:
 
-- **Stopping is punished.** It drives the line to each of the four A takeoff points, the trellis-1 foot and the canopy landing, then stands still. Each site must be touched within one patrol cycle plus the hunt across the aggro radius (terraces 36 s, tier 1 18 s, canopy 16 s). Measured: 1.4 to 2.2 s at faces 2 to 4, 3.1 s at the trellis foot, 2.0 s on the canopy. Face 1 sits at the patrol's west end, so a player who stops there waits for the patrol to come back: 25.8 s in the test.
-- **Moving is not.** The fast line and the sticky-note line are run after every idle from 0 s to one full terrace cycle, in 0.5 s steps, so the patrols meet the runner in every phase. No run is touched. The fast line, vine climb, sticky-note line and seed-vault carry, and the six shifted starts, all assert zero touches too.
+- **Stopping is punished.** It drives the fast line to each of the four A takeoff points, the trellis-1 foot and the trellis-2 dismount, then stands still. Before each run it idles at the spawn for 0 s up to one full patrol cycle in 0.5 s steps, so the hunter is met in every phase. Every phase must be touched within `GA_STALL_SECONDS` (10 s). Worst cases: faces 1 to 4 at 6.9, 1.8, 2.7 and 1.5 s, trellis-1 foot 3.1 s, canopy 4.5 s.
+- **Moving is not.** The fast line and the sticky-note line are run after the same idle sweep, across the longest patrol cycle. No run is touched. The vine climb, the seed-vault carry, the six shifted starts and the whole walkthrough also assert zero touches.
 
 ## Pars
 
@@ -86,15 +88,15 @@ The pars come from the quest data (`src/lib/story/data/quests.data.ts`). The lev
 | ga-fast-line | fast-line | 52 s | 40.08 s | 77 % |
 | ga-vine-climb | time-trial | 36 s | 27.36 s | 76 % |
 | ga-sticky-note-line | time-trial | 40 s | 30.50 s | 76 % |
-| ga-seed-vault | delivery | 65 s | 49.42 s | 76 % |
+| ga-seed-vault | delivery | 65 s | 51.41 s | 79 % |
 
 Every route leaves about 25 % headroom, enough for a human who misses one crouch-jump and recovers on the next step, and not enough to dawdle.
 
 **Sticky-note line.** "Find the terrace line that gets there." The route is the whole terrace line: it starts on the lawn at `cp-lawn`, crosses the atrium, crouch-jumps the four A planters, climbs trellis-1, runs the deck and crouch-jumps the three B planters along the north lane (z 1800) to the note on the top-terrace glass.
 
-**Seed vault.** The catalogue orb waits in the far north-east corner of the fern garden (4400, 3380). The vault is at the bottom of a shaft in the canopy's south-east corner (x 1300..1492, z 1100..1292), so the carry ends with a 960-unit drop. The deck and the plant-room glass across the east service corridor wall the garden off from the atrium, so the shortest carry goes all the way round: west along the garden at hop speed, south down the west lawn past the roof foot, a wide turn east (the pufferfish shelf punishes a tight one at 1000 u/s), then the whole climb: four crouch-jumps, trellis-1, three crouch-jumps, trellis-2, and the shaft. The timer only runs while the orb is carried, so the walk from the tender to the orb is free.
+**Seed vault.** The catalogue orb waits in the far north-east corner of the fern garden (3900, 3380). The vault is at the bottom of a shaft in the canopy's south-east corner (x 1300..1492, z 1100..1292), so the carry ends with a 960-unit drop. The deck and the plant-room glass across the east service corridor wall the garden off from the atrium, so the shortest carry goes all the way round: west along the garden at hop speed, south down the west lawn past the roof foot, a wide turn east (the pufferfish shelf punishes a tight one at 1000 u/s), then the whole climb: four crouch-jumps, trellis-1, three crouch-jumps, trellis-2, and the shaft. The timer only runs while the orb is carried, so the walk from the tender to the orb is free.
 
-Known expert skip: the carry reaches about 1100 u/s on the west lawn. Surfing up the solar roof onto the canopy takes about 1240 u/s, which cuts the carry to roughly 20 s. It is left in as a speedrun line for the delivery.
+Possible expert skip (not tested): the carry reaches about 1100 u/s on the west lawn. Climbing the 960-unit solar roof by surfing up it needs about 1240 u/s, which would skip both terrace flights and both trellises. If a player manages it, it is left in as a speedrun line for the delivery.
 
 Robustness: the routes test starts the fast line and the vine climb from six shifted and rotated starts. All of them finish under par with no touch.
 
