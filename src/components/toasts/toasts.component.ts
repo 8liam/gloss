@@ -7,9 +7,22 @@ import './toasts.css';
 export function createToasts(): ToastsView {
   const root = h('div', { class: 'toasts', attrs: { role: 'status', 'aria-live': 'polite', 'data-testid': 'toasts' } });
 
+  /** Every pending timeout, so destroy() leaves nothing running. */
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const later = (work: () => void, ms: number): void => {
+    const handle = setTimeout(() => {
+      timers.delete(handle);
+      work();
+    }, ms);
+    timers.add(handle);
+  };
   const remove = (toast: HTMLElement): void => {
     toast.classList.add('is-leaving');
-    setTimeout(() => toast.remove(), TOAST_LEAVE_MS);
+    later(() => toast.remove(), TOAST_LEAVE_MS);
+  };
+  const cancelTimers = (): void => {
+    timers.forEach((handle) => clearTimeout(handle));
+    timers.clear();
   };
 
   return {
@@ -24,9 +37,14 @@ export function createToasts(): ToastsView {
       toast.append(body);
       root.append(toast);
       while (root.children.length > TOAST_MAX_VISIBLE) root.firstElementChild?.remove();
-      setTimeout(() => remove(toast), options.durationMs ?? TOAST_DURATION_MS);
+      later(() => remove(toast), options.durationMs ?? TOAST_DURATION_MS);
     },
     clear() {
+      cancelTimers();
+      root.replaceChildren();
+    },
+    destroy() {
+      cancelTimers();
       root.replaceChildren();
     },
   };

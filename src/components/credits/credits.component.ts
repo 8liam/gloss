@@ -31,9 +31,10 @@ export function createCredits(props: CreditsProps): CreditsView {
     h('div', { class: 'credits__viewport', attrs: { tabindex: '0' } }, roll),
     close,
   );
-  root.addEventListener('keydown', (event) => {
+  const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') props.onClose();
-  });
+  };
+  root.addEventListener('keydown', onKey);
   queueMicrotask(() => focusFirst(root));
-  return { root, destroy: () => undefined };
+  return { root, destroy: () => root.removeEventListener('keydown', onKey) };
 }

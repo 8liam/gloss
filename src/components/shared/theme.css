@@ -298,22 +298,27 @@
   }
 }
 
-/* Reduced motion: system preference or the motion-effects setting. */
+/*
+ * Reduced motion (system preference or the motion-effects setting) and
+ * photosensitive mode: no animation at all, so decorative loops (boot glow,
+ * fish swim, credits roll, aurora drift) and flashes never run.
+ */
 @media (prefers-reduced-motion: reduce) {
   .gloss-ui *,
   .gloss-ui *::before,
   .gloss-ui *::after {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
     transition-duration: 1ms !important;
   }
 }
 
 .gloss-ui.ui-reduce-motion *,
 .gloss-ui.ui-reduce-motion *::before,
-.gloss-ui.ui-reduce-motion *::after {
-  animation-duration: 1ms !important;
-  animation-iteration-count: 1 !important;
+.gloss-ui.ui-reduce-motion *::after,
+.gloss-ui.ui-photosensitive *,
+.gloss-ui.ui-photosensitive *::before,
+.gloss-ui.ui-photosensitive *::after {
+  animation: none !important;
   transition-duration: 1ms !important;
 }
 

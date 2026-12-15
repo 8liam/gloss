@@ -12,6 +12,8 @@ export interface PhotoModeProps {
   onChange: (state: PhotoState) => void;
   onCapture: (state: PhotoState) => void;
   onExit: () => void;
+  /** True when photosensitive mode is on. Caps the flare so the renderer never strobes or blows out. */
+  photosensitive?: () => boolean;
   onUiSound: (sound: 'click' | 'shutter' | 'slide') => void;
 }
 
