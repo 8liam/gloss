@@ -80,6 +80,24 @@ describe('buildWorld', () => {
     ).toThrow(/unbounded/);
   });
 
+  it('rejects a planes brush with a plane that is not a face, naming the brush', () => {
+    const box = [
+      { normal: [1, 0, 0], dist: 128 },
+      { normal: [-1, 0, 0], dist: 128 },
+      { normal: [0, 1, 0], dist: 0 },
+      { normal: [0, -1, 0], dist: 32 },
+      { normal: [0, 0, 1], dist: 128 },
+      { normal: [0, 0, -1], dist: 128 },
+    ] satisfies { normal: [number, number, number]; dist: number }[];
+    // x <= 500 never touches the box.
+    expect(() => brushFromPlanes([...box, { normal: [1, 0, 0], dist: 500 }], 'loose-wall')).toThrow(/"loose-wall": plane 6 touches 0/);
+    // A plane that only clips one edge touches 2 vertices.
+    expect(() => brushFromPlanes([...box, { normal: [1, 1, 0], dist: 128 }], 'edge-cut')).toThrow(/"edge-cut": plane 6 touches 2/);
+    expect(() =>
+      buildWorld({ brushes: [{ kind: 'planes', id: 'bad-brush', planes: [...box, { normal: [0, 1, 0], dist: 64 }], ...common }], ladders: [] }),
+    ).toThrow(/bad-brush/);
+  });
+
   it('skips render-only brushes and builds ladders', () => {
     const world = buildWorld({
       brushes: [{ kind: 'aabb', min: [-64, -32, -64], max: [64, 0, 64], ...common, solid: false }],

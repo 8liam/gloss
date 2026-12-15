@@ -12,7 +12,7 @@ import {
 } from '@unsurf/cs-movement';
 import type { Level, LevelBrush, LevelLadder, Vec3Tuple } from '../../contracts';
 import { basisFromEulerYXZ } from '../../../utils/math/euler-basis';
-import { PLANE_PARALLEL_EPSILON, PLANE_VERTEX_EPSILON } from './world.config';
+import { PLANE_MIN_FACE_VERTICES, PLANE_PARALLEL_EPSILON, PLANE_VERTEX_EPSILON } from './world.config';
 
 const v = (t: readonly [number, number, number]): Vec3 => vec3(t[0], t[1], t[2]);
 
@@ -30,16 +30,21 @@ function intersect3(a: Plane, b: Plane, c: Plane): Vec3 | null {
   );
 }
 
-/** Convex brush from outward planes. Its AABB comes from the plane-intersection vertices. */
-export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: number }[]): Brush {
+const near = (a: Vec3, b: Vec3): boolean =>
+  Math.abs(a.x - b.x) <= PLANE_VERTEX_EPSILON && Math.abs(a.y - b.y) <= PLANE_VERTEX_EPSILON && Math.abs(a.z - b.z) <= PLANE_VERTEX_EPSILON;
+
+/**
+ * Convex brush from outward planes. Its AABB comes from the plane-intersection
+ * vertices. Throws when the planes bound nothing, or when a plane touches
+ * fewer than PLANE_MIN_FACE_VERTICES vertices (a redundant or misplaced plane).
+ */
+export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: number }[], id = 'unnamed'): Brush {
   const normalized: Plane[] = planes.map((p) => {
     const len = Math.hypot(p.normal[0], p.normal[1], p.normal[2]);
     if (len === 0) throw new Error('planes brush has a zero-length normal');
     return { normal: vec3(p.normal[0] / len, p.normal[1] / len, p.normal[2] / len), dist: p.dist / len };
   });
-  const min = vec3(Infinity, Infinity, Infinity);
-  const max = vec3(-Infinity, -Infinity, -Infinity);
-  let vertices = 0;
+  const vertices: Vec3[] = [];
   for (let i = 0; i < normalized.length; i++) {
     for (let j = i + 1; j < normalized.length; j++) {
       for (let k = j + 1; k < normalized.length; k++) {
@@ -47,17 +52,26 @@ export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: numb
         if (!a || !b || !c) continue;
         const p = intersect3(a, b, c);
         if (!p || !normalized.every((pl) => dot(pl.normal, p) <= pl.dist + PLANE_VERTEX_EPSILON)) continue;
-        vertices++;
-        min.x = Math.min(min.x, p.x);
-        min.y = Math.min(min.y, p.y);
-        min.z = Math.min(min.z, p.z);
-        max.x = Math.max(max.x, p.x);
-        max.y = Math.max(max.y, p.y);
-        max.z = Math.max(max.z, p.z);
+        if (!vertices.some((q) => near(p, q))) vertices.push(p);
       }
     }
   }
-  if (vertices < 4) throw new Error('planes brush is empty or unbounded');
+  if (vertices.length < 4) throw new Error(`planes brush "${id}" is empty or unbounded`);
+  normalized.forEach((pl, i) => {
+    const touching = vertices.filter((p) => Math.abs(dot(pl.normal, p) - pl.dist) <= PLANE_VERTEX_EPSILON).length;
+    if (touching < PLANE_MIN_FACE_VERTICES)
+      throw new Error(`planes brush "${id}": plane ${i} touches ${touching} vertices, needs ${PLANE_MIN_FACE_VERTICES}`);
+  });
+  const min = vec3(Infinity, Infinity, Infinity);
+  const max = vec3(-Infinity, -Infinity, -Infinity);
+  for (const p of vertices) {
+    min.x = Math.min(min.x, p.x);
+    min.y = Math.min(min.y, p.y);
+    min.z = Math.min(min.z, p.z);
+    max.x = Math.max(max.x, p.x);
+    max.y = Math.max(max.y, p.y);
+    max.z = Math.max(max.z, p.z);
+  }
   return { planes: normalized, min, max };
 }
 
@@ -71,7 +85,7 @@ export function toLibraryBrush(brush: LevelBrush): Brush {
       return brushFromOrientedBox(v(brush.center), v(brush.halfExtents), v(basis.x), v(basis.y), v(basis.z));
     }
     case 'planes':
-      return brushFromPlanes(brush.planes);
+      return brushFromPlanes(brush.planes, brush.id);
   }
 }
 
