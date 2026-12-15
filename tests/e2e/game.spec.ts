@@ -5,7 +5,9 @@ const AREAS = ['lagoon-key', 'aquarium-plaza', 'skyrail-heights', 'greenhouse-ar
 const MIN_FRAMES = 3;
 /** SwiftShader compiles shaders slowly; Dash's ghost is generated on the first entry to an area. */
 const FRAME_TIMEOUT_MS = 90_000;
+/** Hold at least this long, and keep holding up to the max while the player has not moved far enough (slow frames under load). */
 const HOLD_MS = 3_000;
+const MAX_HOLD_MS = 20_000;
 /** Source units the player must get from the start while holding W and jumping. Some spawns face a wall within a few metres. */
 const MIN_MOVED = 16;
 
@@ -35,8 +37,8 @@ async function runForward(page: Page): Promise<number> {
   if (!start) return 0;
   let furthest = 0;
   await page.keyboard.down('KeyW');
-  const until = Date.now() + HOLD_MS;
-  while (Date.now() < until) {
+  const started = Date.now();
+  while (Date.now() - started < HOLD_MS || (furthest <= MIN_MOVED && Date.now() - started < MAX_HOLD_MS)) {
     await page.keyboard.down('Space');
     await page.waitForTimeout(120);
     await page.keyboard.up('Space');
