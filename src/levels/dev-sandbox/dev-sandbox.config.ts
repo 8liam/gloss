@@ -35,6 +35,8 @@ export const SHOWCASE_QUERY = {
   noPaint: 'nopaint',
   /** Fixed camera for screenshots: ?pose=x,y,z,yaw,pitch (metres, degrees). */
   pose: 'pose',
+  /** Expose window.__glossShowcase so e2e can change settings at runtime. */
+  testHook: 'testhook',
 } as const;
 
 /** Fly camera start pose, metres / degrees. */

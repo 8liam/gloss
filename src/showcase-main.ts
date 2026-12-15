@@ -1,4 +1,4 @@
-import { GRAPHICS_PRESETS, LevelSchema, SKY_PRESET_IDS, createDefaultSettings, type GameSettings, type SkyPresetId } from './lib/contracts';
+import { GRAPHICS_PRESETS, LevelSchema, SKY_PRESET_IDS, createDefaultSettings, type GameSettings, type GraphicsSettings, type SkyPresetId } from './lib/contracts';
 import type { BenchRecorder, BenchResult } from './lib/engine/bench/bench';
 import { BENCH_CONFIG } from './lib/engine/bench/bench.config';
 import { FLY_CAMERA_CONFIG } from './lib/engine/debug/debug.config';
@@ -18,6 +18,8 @@ declare global {
     __glossFrames?: number;
     /** Set when a ?bench run finishes. */
     __glossBench?: BenchResult;
+    /** Set with ?testhook: runtime settings changes for e2e. */
+    __glossShowcase?: { setPreset(preset: GraphicsSettings['preset']): void };
   }
 }
 
@@ -63,6 +65,9 @@ async function boot(): Promise<void> {
   const sim = createFakeSim(level, !params.has(Q.noPaint));
   const input = createInputController(canvas, settings.input);
   window.addEventListener('resize', () => engine.resize());
+  if (params.has(Q.testHook)) {
+    window.__glossShowcase = { setPreset: (preset) => engine.setSettings({ ...settings, graphics: { ...settings.graphics, preset } }) };
+  }
 
   // Dev tools load on demand so they stay out of the main chunk: frame graph, fly camera (F), bench.
   const graph: FrameGraph | null =
