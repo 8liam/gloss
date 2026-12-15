@@ -25,7 +25,7 @@ const npcs: EntityInput[] = [
   { type: 'npc', id: 'npc-plain-billboard', position: [640, 1024, -1150], yaw: 0, characterId: 'plain', dialogueId: 'plain-first-contact' },
   { type: 'npc', id: 'npc-mika', position: [3560, 0, 1040], yaw: -135, characterId: 'mika', dialogueId: 'mika-meet' },
   { type: 'npc', id: 'npc-mika-bench', position: [4090, 0, 2040], yaw: 180, characterId: 'mika' },
-  { type: 'npc', id: 'npc-dash-plaza', position: [5480, 0, 1300], yaw: -90, characterId: 'dash', dialogueId: 'dash-race-chat-1' },
+  { type: 'npc', id: 'npc-dash-plaza', position: [5300, 0, 1320], yaw: -90, characterId: 'dash', dialogueId: 'dash-race-chat-1' },
   { type: 'npc', id: 'npc-lunch-crowd', position: [8380, 0, 300], yaw: 90, characterId: 'citizen', ambientId: 'ap-citizens' },
   { type: 'npc', id: 'npc-fountain-kid', position: [4460, 0, 1960], yaw: 45, characterId: 'citizen', ambientId: 'ap-citizens' },
 ];
@@ -35,7 +35,7 @@ const collectibles: EntityInput[] = [
   { type: 'fish', id: 'fish-chrome-clownfish', position: [1040, 260, 2512], fishId: 'chrome-clownfish' },
   { type: 'fish', id: 'fish-bevel-tetra', position: [4000, 118, 2690], fishId: 'bevel-tetra' },
   { type: 'gadget', id: 'gadget-weather', position: [8000, 356, 2540], gadgetId: 'weather-gadget' },
-  { type: 'wallpaper', id: 'wallpaper-bubble-dawn', position: [4230, 68, 1500], wallpaperId: 'bubble-dawn' },
+  { type: 'wallpaper', id: 'wallpaper-bubble-dawn', position: [4110, 210, 1565], wallpaperId: 'bubble-dawn' },
 ];
 
 const deliveries: EntityInput[] = [

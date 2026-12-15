@@ -161,7 +161,7 @@ export function wedgeX(id: string, x: readonly [number, number], z: readonly [nu
   const dy = y[1] - y[0];
   const length = Math.hypot(dx, dy);
   const theta = Math.atan2(dy, dx);
-  const t = AP_BUILD.rampThickness;
+  const t = AP_BUILD.wedgeThickness;
   return {
     kind: 'obb',
     id,

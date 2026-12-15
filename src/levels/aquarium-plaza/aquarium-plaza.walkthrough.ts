@@ -13,11 +13,15 @@ const talk = (entityId: string): NonNullable<WalkthroughInput['legs'][number]['t
   { kind: 'wait', seconds: T.talk },
 ];
 
+/** Stand still for a moment to shed speed, so the next leg starts from rest. */
+const settle: NonNullable<WalkthroughInput['legs'][number]['then']> = [{ kind: 'wait', seconds: T.settle }];
+
 /**
  * Story-order playthrough of Aquarium Plaza. Required legs finish
  * `main-plaza-reboot` (arrive, hear Plain, restore 60% of the flattened
- * quarter, meet Mika) and leave by the ferry dock. Optional legs run every
- * side quest from Mika's spot by the fountain and return there.
+ * quarter, meet Mika) and end by the fountain. Optional legs run every
+ * side quest from Mika's spot and return there. Both end where the
+ * `exit-lagoon-key` spline starts, so the trip home is the same either way.
  */
 export const walkthrough: WalkthroughInput = {
   area: 'aquarium-plaza',
@@ -56,18 +60,18 @@ export const walkthrough: WalkthroughInput = {
       splineId: 'wt-ring-climb',
       maxSeconds: T.short,
       optional: true,
-      hints: [{ at: 0, action: 'release-jump' }],
+      // Index 1, not 0: the driver resyncs at the leg start, which skips a hint on the first point.
+      hints: [{ at: 1, action: 'release-jump' }],
     },
     { id: 'tank-ring', splineId: 'ap-tank-ring', maxSeconds: T.medium, optional: true },
     // ap-wallpaper-bubble-dawn: air-strafe round the fountain pillar.
-    { id: 'to-diving-board', splineId: 'wt-to-board', maxSeconds: T.medium, optional: true },
+    // Stop at the foot of the stairs: the gate is timed from a standing start.
+    { id: 'to-diving-board', splineId: 'wt-to-board', maxSeconds: T.medium, optional: true, then: settle },
     { id: 'bubble-gate', splineId: 'ap-gate-bubble', maxSeconds: T.short, optional: true },
     // ap-gadget-weather: surf the roof curve onto the shark tank.
     { id: 'to-weather-tower', splineId: 'wt-to-weather', maxSeconds: T.medium, optional: true },
     { id: 'weather-gate', splineId: 'ap-gate-weather', hints: routeHints('ap-gate-weather'), maxSeconds: T.short, optional: true },
     { id: 'back-to-fountain', splineId: 'wt-back-to-fountain', maxSeconds: T.medium, optional: true },
-
-    // Home to Lagoon Key by the ferry dock.
-    { id: 'ferry-home', splineId: 'wt-ferry', maxSeconds: T.medium },
+    // Home to Lagoon Key is the driver's travel step, along the `exit-lagoon-key` spline to the ferry dock.
   ],
 };

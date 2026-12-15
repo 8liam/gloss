@@ -1,143 +1,79 @@
 import { describe, expect, it } from 'vitest';
-import {
-  EMPTY_INPUT_FRAME,
-  EventBus,
-  LevelSchema,
-  PHYSICS_TICK_HZ,
-  WalkthroughSchema,
-  type GameEvent,
-  type LevelRoute,
-  type Vec3Tuple,
-  type WalkthroughLeg,
-} from '../../../src/lib/contracts';
-import { Autopilot, GameSim } from '../../../src/lib/sim';
+import { EventBus, LevelSchema, WalkthroughSchema, type AreaId, type Level } from '../../../src/lib/contracts';
+import { GameSession, type LevelSource } from '../../../src/lib/game';
+import { PlaythroughDriver } from '../../../src/lib/game/playthrough';
+import { getStoryData } from '../../../src/lib/story';
 import { level } from '../../../src/levels/aquarium-plaza/aquarium-plaza.level';
 import { walkthrough } from '../../../src/levels/aquarium-plaza/aquarium-plaza.walkthrough';
+import { createSession, driveStory, fixtureLevels } from '../game/helpers';
 
-/** A leg is done once the player is this close (XZ) to its last spline point, and within LEG_END_HEIGHT of it. */
-const LEG_END_RADIUS = 96;
-const LEG_END_HEIGHT = 128;
+const AREA: AreaId = 'aquarium-plaza';
+const TIMEOUT_MS = 300_000;
+/** A leg must finish inside this share of its maxSeconds, so it never passes by a hair. */
+const LEG_MARGIN = 0.9;
 /** Main-quest restore objective (DESIGN.md, main-plaza-reboot). */
 const RESTORE_TARGET = 60;
+const AREA_QUESTS = getStoryData()
+  .quests.filter((q) => q.area === AREA)
+  .map((q) => q.id);
 
-interface LegResult {
-  readonly id: string;
-  readonly optional: boolean;
-  readonly reached: boolean;
-  readonly seconds: number;
-  readonly maxSeconds: number;
-  readonly respawns: number;
-  readonly restoredPercent: number;
+/** This area for real; every other area (the hub included) is the fixture course. */
+function levels(): LevelSource {
+  const fixtures = fixtureLevels();
+  const plaza: Level = LevelSchema.parse(level);
+  return { has: () => true, get: (area) => (area === AREA ? plaza : fixtures.get(area)) };
 }
 
-/**
- * Plays every leg in order, optional ones included, in one continuous sim
- * through real physics: the autopilot drives each leg's spline, then the
- * leg's steps run (interact presses, waits).
- */
-function playWalkthrough(): { results: LegResult[]; events: GameEvent[]; sim: GameSim } {
-  const parsed = LevelSchema.parse(level);
-  const plan = WalkthroughSchema.parse(walkthrough);
-  const bus = new EventBus((error) => {
-    throw error;
-  });
-  const events: GameEvent[] = [];
-  bus.onAny((e) => events.push(e));
-  const sim = new GameSim(parsed, bus);
-  const origin = (): Vec3Tuple => [sim.player.origin.x, sim.player.origin.y, sim.player.origin.z];
-  const respawnCount = (): number => events.filter((e) => e.type === 'player/respawned').length;
-
-  const runLeg = (leg: WalkthroughLeg): LegResult => {
-    const spline = parsed.splines.find((s) => s.id === leg.splineId);
-    const end = spline?.points[spline.points.length - 1];
-    if (!spline || !end) throw new Error(`leg ${leg.id}: unknown spline ${leg.splineId}`);
-    const route: LevelRoute = { id: `leg-${leg.id}`, kind: 'speedrun', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints };
-    const pilot = new Autopilot(route, spline);
-    const before = respawnCount();
-    let seen = before;
-    const maxTicks = Math.ceil(leg.maxSeconds * PHYSICS_TICK_HZ);
-    let ticks = 0;
-    const atEnd = (): boolean => {
-      const p = origin();
-      return Math.hypot(p[0] - end[0], p[2] - end[2]) <= LEG_END_RADIUS && Math.abs(p[1] - end[1]) <= LEG_END_HEIGHT;
-    };
-    while (ticks < maxTicks && !atEnd()) {
-      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: sim.surfNormal(), ladderFacing: sim.ladderFacing(), ladderTop: sim.ladderTop() }));
-      ticks++;
-      if (respawnCount() > seen) {
-        seen = respawnCount();
-        pilot.resync(origin());
-      }
-    }
-    const reached = atEnd();
-    const seconds = ticks / PHYSICS_TICK_HZ;
-    const yaw = sim.player.yaw;
-    for (const step of leg.then) {
-      if (step.kind === 'interact') {
-        sim.step({ ...EMPTY_INPUT_FRAME, yaw, interact: true });
-        sim.step({ ...EMPTY_INPUT_FRAME, yaw });
-      } else if (step.kind === 'wait') {
-        for (let i = 0; i < Math.round(step.seconds * PHYSICS_TICK_HZ); i++) sim.step({ ...EMPTY_INPUT_FRAME, yaw });
-      }
-      // 'choose' answers a dialogue: the story runtime's job, not the sim's.
-    }
-    return {
-      id: leg.id,
-      optional: leg.optional,
-      reached,
-      seconds,
-      maxSeconds: leg.maxSeconds,
-      respawns: respawnCount() - before,
-      restoredPercent: sim.glossField.restoredPercent,
-    };
-  };
-
-  return { results: plan.legs.map(runLeg), events, sim };
+/** A save at this area's chapter with every earlier main quest done (story only, on fixture levels). */
+function saveAtChapter() {
+  const chapter = getStoryData().quests.find((q) => q.kind === 'main' && q.area === AREA)?.chapter ?? 0;
+  const { session } = createSession();
+  session.enterArea('lagoon-key');
+  driveStory(session, { finalChoice: 'archive', includeSide: false, untilChapter: chapter });
+  const save = structuredClone(session.save);
+  session.dispose();
+  return save;
 }
 
 describe('aquarium-plaza walkthrough', () => {
-  const { results, events } = playWalkthrough();
-  const ofType = <T extends GameEvent['type']>(type: T): Extract<GameEvent, { type: T }>[] =>
-    events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+  it(
+    'plays every leg through the playthrough driver, finishes every area quest and walks home',
+    () => {
+      const plan = WalkthroughSchema.parse(walkthrough);
+      const bus = new EventBus((error) => {
+        throw error;
+      });
+      const session = new GameSession({ levels: levels(), bus, save: saveAtChapter() });
+      const driver = new PlaythroughDriver(session, 'fork');
+      expect(session.enterArea(AREA)).toBe(true);
 
-  it('reports leg times', () => {
-    const table = results.map(
-      (r) =>
-        `${r.optional ? '(opt) ' : '      '}${r.id.padEnd(20)} ${r.seconds.toFixed(2).padStart(6)} s / ${r.maxSeconds} s  respawns ${r.respawns}  restored ${r.restoredPercent.toFixed(1)}%`,
-    );
-    console.log(`aquarium-plaza walkthrough\n${table.join('\n')}`);
-    expect(results.length).toBe(walkthrough.legs.length);
-  });
+      driver.playLegs(plan, true);
 
-  for (const leg of walkthrough.legs) {
-    it(`leg ${leg.id} reaches its spline end within ${leg.maxSeconds} s without falling`, () => {
-      const r = results.find((x) => x.id === leg.id);
-      expect(r?.reached, `leg ${leg.id} reached`).toBe(true);
-      expect(r?.seconds ?? Infinity).toBeLessThanOrEqual(leg.maxSeconds);
-      expect(r?.respawns, `leg ${leg.id} respawns`).toBe(0);
-    });
-  }
+      const table = driver.legs.map((l) => {
+        const leg = plan.legs.find((p) => p.id === l.legId);
+        const kind = leg?.optional ? 'optional' : 'required';
+        return `${l.legId.padEnd(20)} ${kind} ${l.seconds.toFixed(2).padStart(6)} s / ${leg?.maxSeconds ?? '?'} s, respawns ${l.respawns}`;
+      });
+      console.info(table.join('\n'));
 
-  it('paints the flattened quarter past the main-quest target before meeting Mika', () => {
-    const restore = results.find((r) => r.id === 'restore');
-    expect(restore?.restoredPercent ?? 0).toBeGreaterThanOrEqual(RESTORE_TARGET);
-    expect(ofType('area/restored').map((e) => e.percent)).toEqual(expect.arrayContaining([25, 50]));
-  });
+      expect(driver.legs.map((l) => l.legId)).toEqual(plan.legs.map((l) => l.id));
+      for (const report of driver.legs) {
+        const maxSeconds = plan.legs.find((l) => l.id === report.legId)?.maxSeconds ?? 0;
+        expect(report.respawns, `${report.legId} respawns`).toBe(0);
+        expect(report.skipped, `${report.legId} skipped steps`).toEqual([]);
+        expect(report.seconds, `${report.legId} seconds`).toBeLessThan(maxSeconds * LEG_MARGIN);
+      }
 
-  it('enters every reach and skill-gate trigger', () => {
-    const entered = new Set(ofType('trigger/entered').map((e) => e.triggerId));
-    for (const id of ['ap-arrival', 'ap-chrome-clownfish-ledge', 'ap-bevel-tetra-duct', 'ap-bubble-dawn-ledge', 'ap-weather-gadget-ledge'])
-      expect(entered.has(id), id).toBe(true);
-  });
+      expect(session.save.areas[AREA]?.restoredPercent ?? 0).toBeGreaterThanOrEqual(RESTORE_TARGET);
+      for (const questId of AREA_QUESTS) expect(session.save.quests[questId], questId).toBe('completed');
+      expect(session.save.fish).toEqual(expect.arrayContaining(['chrome-clownfish', 'bevel-tetra']));
+      expect(session.save.gadgets).toContain('weather-gadget');
+      expect(session.save.wallpapers).toContain('bubble-dawn');
 
-  it('collects every fish, gadget and wallpaper and delivers the kiosk orb', () => {
-    const found = ofType('collectible/found').map((e) => e.itemId);
-    expect(found).toEqual(expect.arrayContaining(['chrome-clownfish', 'bevel-tetra', 'weather-gadget', 'bubble-dawn']));
-    expect(ofType('orb/delivered').map((e) => e.deliveryId)).toContain('ap-kiosk-refill');
-  });
-
-  it('runs the tank ring and leaves for Lagoon Key', () => {
-    expect(ofType('route/finished').map((e) => e.routeId)).toContain('ap-tank-ring');
-    expect(ofType('area/exited')).toEqual([{ type: 'area/exited', area: 'aquarium-plaza', target: 'lagoon-key' }]);
-  });
+      driver.travel('lagoon-key');
+      expect(session.area).toBe('lagoon-key');
+      driver.dispose();
+    },
+    TIMEOUT_MS,
+  );
 });

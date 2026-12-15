@@ -89,7 +89,8 @@ const GATE_WEATHER: SplineInput = {
     [8050, 600, 1600],
     [8050, 480, 2200],
     [8000, 328, 2400],
-    [8000, 328, 2640],
+    // Past the gadget, so a run that ends at the finish gate has already picked it up.
+    [8000, 328, 2760],
   ],
 };
 
@@ -182,9 +183,9 @@ const WALKTHROUGH: SplineInput[] = [
       [-380, 8, 800],
       [-650, 8, 1100],
       [-650, 8, 1500],
-      [-650, 8, 2100],
-      [-250, 8, 2100],
-      [2250, 8, 2100],
+      [-650, 8, 2050],
+      [-250, 8, 2050],
+      [2250, 8, 2050],
       [2250, 8, 1700],
       [2250, 8, 1100],
       [1850, 8, 1100],
@@ -225,13 +226,14 @@ const WALKTHROUGH: SplineInput[] = [
     ],
   },
   { id: 'wt-to-dash', points: [[4000, 8, 1010], [4500, 8, 1010], [4900, 8, 1400], [5250, 8, 1400]] },
-  { id: 'wt-ring-climb', points: [[5250, 8, 1400], [5582, 8, 1400], [5582, 1104, 1400], [5760, 1096, 1400]] },
+  { id: 'wt-ring-climb', points: [[5250, 8, 1400], [5300, 8, 1400], [5582, 8, 1400], [5582, 1104, 1400], [5760, 1096, 1400]] },
   { id: 'wt-to-board', points: [[5450, 8, 1400], [5100, 8, 1900], [4600, 8, 2100], [3000, 8, 2150], [2100, 8, 1850], [1950, 8, 1550], [2200, 8, 1500]] },
   { id: 'wt-to-weather', points: [[4380, 40, 1500], [4600, 8, 1500], [5100, 8, 600], [7700, 8, 500], [8050, 8, 700], [8050, 8, 900]] },
   {
     id: 'wt-back-to-fountain',
     points: [
-      [8000, 328, 2640],
+      // Hop height above the roof, so a player still bouncing off the gate counts as at the start.
+      [8000, 360, 2760],
       [7500, 8, 2450],
       [7300, 8, 2150],
       [4600, 8, 2050],
@@ -240,7 +242,8 @@ const WALKTHROUGH: SplineInput[] = [
       [3480, 8, 1000],
     ],
   },
-  { id: 'wt-ferry', points: [[3480, 8, 1000], [2600, 8, 300], [-600, 8, 250], [-740, 8, 250]] },
+  // The playthrough driver's way home: `exit-<area>` is its authored path to the area-exit trigger.
+  { id: 'exit-lagoon-key', points: [[3480, 8, 1000], [2600, 8, 300], [-600, 8, 250], [-760, 8, 250]] },
 ];
 
 export const splines: SplineInput[] = [FAST_LINE, KIOSK_LINE, TANK_RING, GATE_CLOWNFISH, GATE_WEATHER, GATE_BUBBLE, GATE_TETRA, ...WALKTHROUGH, ...PATROLS];

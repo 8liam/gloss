@@ -19,7 +19,8 @@ export const triggers: TriggerInput[] = [
 
   // Water: the shark pool and the fountain basin respawn.
   { id: 'shark-pool', kind: 'water', min: [2000, -560, -1800], max: [7200, -240, -200], checkpointId: 'cp-slide-deck' },
-  { id: 'fountain-basin', kind: 'water', min: [3632, -8, 1132], max: [4368, 16, 1868], checkpointId: 'cp-fountain' },
+  // A miss on the bubble gate lands here, so the basin sends the player back to the foot of the board stairs for another try.
+  { id: 'fountain-basin', kind: 'water', min: [3632, -8, 1132], max: [4368, 16, 1868], checkpointId: 'cp-board-stairs' },
 
   // Back to Lagoon Key: the ferry gangway behind the spawn, and the ferry dock at the west end of the plaza.
   { id: 'ap-exit-gangway', kind: 'area-exit', min: [-800, 1024, -1256], max: [-720, 1300, -744], targetArea: 'lagoon-key' },

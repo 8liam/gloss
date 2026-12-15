@@ -15,6 +15,8 @@ export const AP_BUILD = {
   ladderHalfWidth: 32,
   /** Ladder volumes run this far above the top floor. */
   ladderOvershoot: 16,
+  /** Walkable wedges are this deep, so the slab fills the space under the slope down to the floor and nothing can get under it. */
+  wedgeThickness: 400,
 } as const;
 
 /** Surf angles, degrees from horizontal. The brief asks for 50 to 65. */
@@ -65,4 +67,6 @@ export const AP_LEG_SECONDS = {
   long: 75,
   /** Standing time for a dialogue or a cutscene. */
   talk: 2,
+  /** Standing time to shed speed before a gate that starts from rest. */
+  settle: 1,
 } as const;
