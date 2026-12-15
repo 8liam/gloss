@@ -1,13 +1,4 @@
-import type { AreaId } from '../../lib/contracts';
-
-export const AREA_NAMES = {
-  'lagoon-key': 'Lagoon Key',
-  'aquarium-plaza': 'Aquarium Plaza',
-  'skyrail-heights': 'Skyrail Heights',
-  'greenhouse-arcology': 'Greenhouse Arcology',
-  'media-district': 'Media District',
-  'the-cloud': 'The Cloud',
-} as const satisfies Record<AreaId, string>;
+export { AREA_NAMES } from '../../lib/game/areas.config';
 
 export const HUD_LABELS = {
   gloss: 'Gloss',

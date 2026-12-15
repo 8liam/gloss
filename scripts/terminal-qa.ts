@@ -8,6 +8,7 @@ import { staticLevels } from '../src/levels/static-registry';
 import { type AreaId, createEmptySave } from '../src/lib/contracts';
 import { createMemoryStorage } from '../src/lib/persistence';
 import { createTerminalStores } from '../src/lib/tui/persistence/stores';
+import { DISTRICT_ORDER } from '../src/lib/game';
 import { createGlossApp } from '../src/tui/app/app.component';
 import { bootSeconds } from '../src/tui/boot/boot.component';
 
@@ -55,7 +56,7 @@ function run(app: TestApp, ms: number): void {
   for (let t = 0; t < ms; t += FRAME_MS) app.advance(FRAME_MS);
 }
 
-function start(area: AreaId | null) {
+function start(area: AreaId | null, startArea?: AreaId) {
   const stores = createTerminalStores(createMemoryStorage());
   if (area !== null) {
     const save = createEmptySave();
@@ -65,7 +66,7 @@ function start(area: AreaId | null) {
     save.areas[area] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
     stores.save.update(() => save);
   }
-  const gloss = createGlossApp({ stores, levels: staticLevels, dashGhosts: () => null, onQuit: () => undefined });
+  const gloss = createGlossApp({ stores, levels: staticLevels, dashGhosts: () => null, onQuit: () => undefined, ...(startArea ? { startArea } : {}) });
   const app = createTestApp({ ...gloss.options, columns: COLUMNS, rows: ROWS });
   return { gloss, app };
 }
@@ -139,5 +140,40 @@ for (const [index, area] of (['media-district', 'aquarium-plaza'] as const).entr
     gloss.runtime.input.sync((Math.atan2(-dx, -dz) * 180) / Math.PI, -10);
     run(app, SETTLE_MS);
     snap(app, `${String(10 + index)}-${area}-flat`);
+  }
+}
+
+// Districts: the menu, then every area in free roam with its title card up, then the hub facing the pier gates.
+{
+  const { app } = start('lagoon-key');
+  app.advance(1);
+  app.press('x');
+  run(app, 100);
+  app.press('down');
+  app.press('down');
+  app.press('enter');
+  run(app, 100);
+  snap(app, '20-districts');
+}
+for (const [index, area] of DISTRICT_ORDER.entries()) {
+  const { app } = start(null, area);
+  run(app, SETTLE_MS);
+  snap(app, `${String(21 + index)}-free-roam-${area}`);
+}
+{
+  const { gloss, app } = start('lagoon-key');
+  app.advance(1);
+  app.press('x');
+  run(app, 100);
+  app.press('enter');
+  run(app, SETTLE_MS);
+  const player = gloss.runtime.snapshot()?.player.position;
+  const exit = gloss.runtime.sim?.level.triggers.find((t) => t.id === 'exit-skyrail-heights');
+  if (player && exit) {
+    const dx = (exit.min[0] + exit.max[0]) / 2 - player[0];
+    const dz = (exit.min[2] + exit.max[2]) / 2 - player[2];
+    gloss.runtime.input.sync((Math.atan2(-dx, -dz) * 180) / Math.PI, -3);
+    run(app, 2500);
+    snap(app, '27-hub-pier-gates');
   }
 }

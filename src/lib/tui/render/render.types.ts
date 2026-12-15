@@ -34,7 +34,7 @@ export interface SceneFace {
   readonly radius: number;
 }
 
-export type SpriteKind = 'npc' | 'flattener' | 'orb' | 'dropoff' | 'fish' | 'gadget' | 'wallpaper' | 'ghost';
+export type SpriteKind = 'npc' | 'flattener' | 'orb' | 'dropoff' | 'fish' | 'gadget' | 'wallpaper' | 'ghost' | 'barrier';
 
 /** A billboard drawn after geometry. */
 export interface SceneSprite {

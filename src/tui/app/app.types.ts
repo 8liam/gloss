@@ -1,3 +1,4 @@
+import type { AreaId } from '../../lib/contracts';
 import type { DashGhostSource, LevelSource } from '../../lib/game';
 import type { TerminalStores } from '../../lib/tui/persistence/stores';
 
@@ -9,6 +10,7 @@ export type Screen =
   | { readonly kind: 'boot'; readonly started: number; readonly skippable: boolean }
   | { readonly kind: 'consent' }
   | { readonly kind: 'title' }
+  | { readonly kind: 'districts'; readonly highlighted: AreaId }
   | { readonly kind: 'settings'; readonly from: SettingsReturn; readonly row: number }
   | { readonly kind: 'playing' }
   | { readonly kind: 'paused' }
@@ -46,6 +48,8 @@ export interface GlossAppOptions {
   readonly onQuit: () => void;
   /** Show the measured frame rate in the HUD. */
   readonly showFps?: boolean;
+  /** Skip the boot and menus and start free roam in this area (`--area`). */
+  readonly startArea?: AreaId;
   /** Skip menus, run a new game with scripted input, then report. */
   readonly bench?: BenchOptions;
 }
