@@ -57,6 +57,15 @@ const REPAINT_RINGS = [250, 500, 750] as const;
 /** Inset of the optional edge ring: close enough to the flat region's edge to paint it, clear of the irrigation tower. */
 const REPAINT_EDGE_INSET = 150;
 const REPAINT = { x0: 700, x1: 2500, z0: -1200, z1: 800, chamfer: 250 } as const;
+/**
+ * The edge ring's way out and way back to HUB. The way back runs south, then west into HUB, and never
+ * retraces the way out: the leg starts and ends at HUB, and a shared segment makes the pilot's first
+ * projection a float tie between the leg's start and its end, which differs across CPUs.
+ */
+const REPAINT_EDGE_OUT: Vec3Tuple = [600, F, -1600];
+const REPAINT_EDGE_BACK: Vec3Tuple = [800, F, HUB[2]];
+/** Just past HUB on the line in, so the end gate (128u) is reached well inside the next leg's start tolerance. */
+const REPAINT_EDGE_END: Vec3Tuple = [HUB[0] - 40, F, HUB[2]];
 
 /**
  * A leg's first point plus a point halfway to `next` that carries `actions`.
@@ -106,7 +115,11 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
 
   // Side content, HUB to HUB.
   // Hop the atrium's outer edge to finish the repaint (a fork run needs every area at 100%).
-  'wt-repaint-edges': buildLine([HUB, [600, F, -1600]], ring(REPAINT_EDGE_INSET), [[REPAINT.x0 + REPAINT_EDGE_INSET, F, REPAINT.z0 + REPAINT.chamfer], [600, F, -1600], HUB]),
+  'wt-repaint-edges': buildLine([HUB, REPAINT_EDGE_OUT], ring(REPAINT_EDGE_INSET), [
+    [REPAINT.x0 + REPAINT_EDGE_INSET, F, REPAINT.z0 + REPAINT.chamfer],
+    REPAINT_EDGE_BACK,
+    REPAINT_EDGE_END,
+  ]),
   'wt-pufferfish-mika': buildLine(start(HUB, MIKA_SPOT, 'release-jump'), [MIKA_SPOT]),
   'wt-pufferfish-shelf': buildLine(start(MIKA_SPOT, [1700, F, -900], 'release-jump'), [
     [1700, F, -900],
