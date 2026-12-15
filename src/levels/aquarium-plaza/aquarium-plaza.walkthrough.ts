@@ -84,6 +84,18 @@ export const walkthrough: WalkthroughInput = {
     { id: 'to-weather-tower', splineId: 'wt-to-weather', maxSeconds: T.medium, optional: true },
     { id: 'weather-gate', splineId: 'ap-gate-weather', hints: routeHints('ap-gate-weather'), maxSeconds: T.short, optional: true },
     { id: 'back-to-fountain', splineId: 'wt-back-to-fountain', maxSeconds: T.medium, optional: true },
+    // Paint the quarter's grey edges so a fork run reaches 100% restore.
+    {
+      id: 'repaint-edges',
+      splineId: 'wt-repaint-edges',
+      maxSeconds: T.long,
+      optional: true,
+      // Stop hopping into the hairpin at the south-west corner. The other turns are chamfered and taken at speed, clear of the Flatteners.
+      hints: [
+        { at: 6, action: 'release-jump' },
+        { at: 8, action: 'hold-jump' },
+      ],
+    },
     // Home to Lagoon Key is the driver's travel step, along the `exit-lagoon-key` spline to the ferry dock.
   ],
 };
