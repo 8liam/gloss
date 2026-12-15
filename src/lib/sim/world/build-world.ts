@@ -30,6 +30,8 @@ function intersect3(a: Plane, b: Plane, c: Plane): Vec3 | null {
   );
 }
 
+const nameOf = (id: string | undefined): string => (id === undefined ? 'planes brush' : `planes brush "${id}"`);
+
 const near = (a: Vec3, b: Vec3): boolean =>
   Math.abs(a.x - b.x) <= PLANE_VERTEX_EPSILON && Math.abs(a.y - b.y) <= PLANE_VERTEX_EPSILON && Math.abs(a.z - b.z) <= PLANE_VERTEX_EPSILON;
 
@@ -38,7 +40,7 @@ const near = (a: Vec3, b: Vec3): boolean =>
  * vertices. Throws when the planes bound nothing, or when a plane touches
  * fewer than PLANE_MIN_FACE_VERTICES vertices (a redundant or misplaced plane).
  */
-export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: number }[], id = 'unnamed'): Brush {
+export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: number }[], id?: string): Brush {
   const normalized: Plane[] = planes.map((p) => {
     const len = Math.hypot(p.normal[0], p.normal[1], p.normal[2]);
     if (len === 0) throw new Error('planes brush has a zero-length normal');
@@ -56,11 +58,11 @@ export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: numb
       }
     }
   }
-  if (vertices.length < 4) throw new Error(`planes brush "${id}" is empty or unbounded`);
+  if (vertices.length < 4) throw new Error(`${nameOf(id)} is empty or unbounded`);
   normalized.forEach((pl, i) => {
     const touching = vertices.filter((p) => Math.abs(dot(pl.normal, p) - pl.dist) <= PLANE_VERTEX_EPSILON).length;
     if (touching < PLANE_MIN_FACE_VERTICES)
-      throw new Error(`planes brush "${id}": plane ${i} touches ${touching} vertices, needs ${PLANE_MIN_FACE_VERTICES}`);
+      throw new Error(`${nameOf(id)}: plane ${i} touches ${touching} vertices, needs ${PLANE_MIN_FACE_VERTICES}`);
   });
   const min = vec3(Infinity, Infinity, Infinity);
   const max = vec3(-Infinity, -Infinity, -Infinity);
@@ -75,8 +77,8 @@ export function brushFromPlanes(planes: readonly { normal: Vec3Tuple; dist: numb
   return { planes: normalized, min, max };
 }
 
-/** One level brush to a library brush. */
-export function toLibraryBrush(brush: LevelBrush): Brush {
+/** One level brush to a library brush. `label` names it in errors; defaults to its id. */
+export function toLibraryBrush(brush: LevelBrush, label = brush.id): Brush {
   switch (brush.kind) {
     case 'aabb':
       return brushFromAABB(v(brush.min), v(brush.max));
@@ -85,7 +87,7 @@ export function toLibraryBrush(brush: LevelBrush): Brush {
       return brushFromOrientedBox(v(brush.center), v(brush.halfExtents), v(basis.x), v(basis.y), v(basis.z));
     }
     case 'planes':
-      return brushFromPlanes(brush.planes, brush.id);
+      return brushFromPlanes(brush.planes, label);
   }
 }
 
@@ -96,7 +98,7 @@ export function toLadderVolume(ladder: LevelLadder): LadderVolume {
 /** Collision world for a parsed level. Render-only brushes (`solid: false`) are skipped. */
 export function buildWorld(level: Pick<Level, 'brushes' | 'ladders'>): World {
   const world = new World();
-  world.solids = level.brushes.filter((b) => b.solid).map(toLibraryBrush);
+  world.solids = level.brushes.flatMap((b, i) => (b.solid ? [toLibraryBrush(b, b.id ?? `brushes[${i}]`)] : []));
   world.ladders = level.ladders.map(toLadderVolume);
   return world;
 }
