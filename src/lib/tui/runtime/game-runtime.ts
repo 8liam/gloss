@@ -1,12 +1,12 @@
-import { createEmptySave, HUB_AREA_ID, type CharacterId, type GameEvent, type SaveData, type SimSnapshot } from '../../contracts';
-import { GameSession, type DashGhostSource, type LevelSource } from '../../game';
+import { AREA_IDS, createEmptySave, HUB_AREA_ID, type AreaId, type CharacterId, type GameEvent, type SaveData, type SimSnapshot } from '../../contracts';
+import { GameSession, lockedExitHint, MemoryGhostStore, type DashGhostSource, type LevelSource } from '../../game';
 import { FixedStepLoop, type GameSim } from '../../sim';
 import { getStoryData, type PipSituation } from '../../story';
 import { formatTimer } from '../../../components/shared/ui-format';
 import { TerminalInputMapper, type HeldReader, type LookOptions } from '../input/input-mapper';
 import type { TerminalStores } from '../persistence/stores';
 import { RUNTIME_CONFIG as R, TOAST_TEXT as T } from './runtime.config';
-import type { DialogueView, Toast } from './runtime.types';
+import type { ActiveTask, DialogueView, RuntimeMode, TitleCard, Toast } from './runtime.types';
 
 const fill = (template: string, value: string): string => template.replace('{x}', value);
 
@@ -43,9 +43,17 @@ export class GameRuntime {
   private lastPip = -Infinity;
   private idleSeconds = 0;
   private unsubscribe: () => void = () => undefined;
+  private runMode: RuntimeMode = 'story';
+  private arrival: { area: AreaId; at: number } | null = null;
+  private lockedHints = new Map<AreaId, number>();
 
   constructor(private readonly options: GameRuntimeOptions) {
-    this.session = this.createSession(options.stores.save.get());
+    this.session = this.createSession(options.stores.save.get(), 'story');
+  }
+
+  /** Story plays the stored save; free roam plays a throwaway copy that is never written back. */
+  get mode(): RuntimeMode {
+    return this.runMode;
   }
 
   /** Whether the stored save has anything to continue. */
@@ -64,22 +72,41 @@ export class GameRuntime {
     const save = createEmptySave();
     save.bootSeen = bootSeen;
     this.options.stores.save.update(() => save);
-    this.replaceSession(save);
+    this.replaceSession(save, 'story');
     this.session.enterArea(HUB_AREA_ID);
     this.afterEnter();
   }
 
   /** Continue the stored save at its last checkpoint. */
   continueGame(): boolean {
-    this.replaceSession(structuredClone(this.options.stores.save.get()));
+    this.replaceSession(structuredClone(this.options.stores.save.get()), 'story');
     const ok = this.session.resume() || this.session.enterArea(HUB_AREA_ID);
     this.afterEnter();
     return ok;
   }
 
-  /** Write the live save now: on pause, quit to title and exit, so playtime since the last autosave is kept. */
+  /**
+   * Free roam: play `area` from a copy of the stored save with every area
+   * unlocked for this session only. The copy has no save sink and its own
+   * in-memory ghost store, and `persist` skips it, so the story save and
+   * ghosts.json are never written. Quitting to title discards it.
+   */
+  freeRoam(area: AreaId): boolean {
+    const save = structuredClone(this.options.stores.save.get());
+    for (const id of AREA_IDS) {
+      const progress = save.areas[id];
+      if (progress) progress.unlocked = true;
+      else save.areas[id] = { unlocked: true, restoredPercent: 0, bestTimes: {}, bestDeliveries: {} };
+    }
+    this.replaceSession(save, 'free-roam');
+    const ok = this.session.enterArea(area);
+    this.afterEnter();
+    return ok;
+  }
+
+  /** Write the live save now: on pause, quit to title and exit, so playtime since the last autosave is kept. Free roam never writes. */
   persist(): void {
-    if (!this.session.sim) return;
+    if (!this.session.sim || this.runMode === 'free-roam') return;
     const save = structuredClone(this.session.save);
     this.options.stores.save.update(() => save);
   }
@@ -170,11 +197,26 @@ export class GameRuntime {
     this.toast('pip', this.session.story.pipLine(situation));
   }
 
-  /** The first active task's title, for the HUD. */
+  /** The task the HUD and compass follow: the active main quest's objective, else the first active one. */
+  task(): ActiveTask | null {
+    const quests = getStoryData().quests;
+    const tasks = this.session.story.activeObjectives().flatMap((active) => {
+      const quest = quests.find((q) => q.id === active.questId);
+      return quest ? [{ quest, objective: active.objective }] : [];
+    });
+    return tasks.find((t) => t.quest.kind === 'main') ?? tasks[0] ?? null;
+  }
+
+  /** The active task's title, for the HUD. */
   objective(): string | null {
-    const active = this.session.story.activeObjectives()[0];
-    if (!active) return null;
-    return getStoryData().quests.find((q) => q.id === active.questId)?.title ?? null;
+    return this.task()?.quest.title ?? null;
+  }
+
+  /** The area title card while it is up, else null. */
+  titleCard(): TitleCard | null {
+    if (!this.arrival) return null;
+    const progress = (this.clock - this.arrival.at) / R.titleCardSeconds;
+    return progress < 1 ? { area: this.arrival.area, progress: Math.max(0, progress) } : null;
   }
 
   dispose(): void {
@@ -182,22 +224,26 @@ export class GameRuntime {
     this.session.dispose();
   }
 
-  private createSession(save: SaveData): GameSession {
+  private createSession(save: SaveData, mode: RuntimeMode): GameSession {
     const stores = this.options.stores;
+    const story = mode === 'story';
     const session = new GameSession({
       levels: this.options.levels,
       save,
-      sink: { save: (data) => void stores.save.update(() => data) },
-      ghostStore: stores.ghosts,
+      ...(story ? { sink: { save: (data: SaveData) => void stores.save.update(() => data) } } : {}),
+      ghostStore: story ? stores.ghosts : new MemoryGhostStore(),
       ...(this.options.dashGhosts ? { dashGhosts: this.options.dashGhosts } : {}),
     });
     this.unsubscribe = session.bus.onAny((event) => this.onEvent(event));
     return session;
   }
 
-  private replaceSession(save: SaveData): void {
+  private replaceSession(save: SaveData, mode: RuntimeMode): void {
     this.dispose();
-    this.session = this.createSession(save);
+    this.runMode = mode;
+    this.session = this.createSession(save, mode);
+    this.arrival = null;
+    this.lockedHints.clear();
     this.lastSim = null;
     this.dialogueId = null;
     this.toasts = [];
@@ -216,6 +262,7 @@ export class GameRuntime {
     if (sim !== this.lastSim) {
       this.lastSim = sim;
       this.resyncView = true;
+      this.arrival = sim ? { area: sim.level.id, at: this.clock } : null;
     }
     if (this.resyncView && sim) {
       this.input.sync(sim.player.yaw, sim.player.pitch);
@@ -288,6 +335,9 @@ export class GameRuntime {
       case 'area/restored':
         this.toast('system', fill(T.restored, `${Math.round(event.percent)}%`));
         break;
+      case 'area/exited':
+        if (!this.session.isUnlocked(event.target)) this.lockedExit(event.target);
+        break;
       case 'ending/reached':
         this.endingReached = true;
         this.ring();
@@ -295,6 +345,14 @@ export class GameRuntime {
       default:
         break;
     }
+  }
+
+  /** Pip explains a locked gate, at most once per cooldown for the same gate. */
+  private lockedExit(area: AreaId): void {
+    const last = this.lockedHints.get(area);
+    if (last !== undefined && this.clock - last < R.lockedHintCooldownSeconds) return;
+    this.lockedHints.set(area, this.clock);
+    this.toast('pip', lockedExitHint(area));
   }
 
   private questTitle(questId: string): string {

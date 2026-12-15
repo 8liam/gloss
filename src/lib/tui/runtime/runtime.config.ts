@@ -14,7 +14,14 @@ export const RUNTIME_CONFIG = {
     idleSeconds: 25,
     cooldownSeconds: 30,
   },
+  /** The area title card shows this long after entering an area. */
+  titleCardSeconds: 2,
+  /** Pip repeats a locked-exit hint for the same gate at most this often. */
+  lockedHintCooldownSeconds: 3,
 } as const;
+
+/** Story plays the stored save. Free roam plays a throwaway copy with every area open. */
+export const RUNTIME_MODES = ['story', 'free-roam'] as const;
 
 /** Pip situations the terminal raises itself. The story raises 'strike'. */
 export const TERMINAL_PIP_SITUATIONS = ['high-speed', 'falling', 'idle', 'minimize-clicked'] as const satisfies readonly PipSituation[];
