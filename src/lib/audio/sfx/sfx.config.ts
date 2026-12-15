@@ -51,6 +51,16 @@ export const AREA_AMBIENCE = {
 } as const satisfies Record<AreaId, AreaAmbience>;
 
 export const AMBIENCE = {
+  seed: 515,
+  /** Wind level follows speed^1.5; the hiss follows speed^2, so it only shows up when fast. */
+  windGainExponent: 1.5,
+  hissExponent: 2,
+  /** Area crossfades are this many times slower than wind smoothing. */
+  areaSmoothingScale: 4,
+  /** First distant maglev arrives after this fraction of a normal gap. */
+  firstMaglevFraction: 0.5,
+  /** Seconds ahead of now that random bubbles and maglevs are booked. */
+  eventLead: 0.01,
   wind: { baseHz: 260, speedHz: 1900, q: 0.9, gain: 0.42, hissGain: 0.12, hissHz: 5200, gustHz: 0.17, gustDepth: 160 },
   water: { cutoff: 480, gain: 0.32, swellHz: 0.11, swellDepth: 0.4, shimmerHz: 2400, shimmerGain: 0.04 },
   hum: { hz: 49, gain: 0.08, airHz: 900, airGain: 0.05 },
@@ -78,6 +88,9 @@ export const FLATTENER_HUM = {
   huntingWobbleHz: 6.5,
   wobbleDepth: 0.35,
   smoothing: 0.2,
+  /** On dispose: fade out over smoothing * fadeScale, stop after smoothing * stopScale. */
+  fadeScale: 0.5,
+  stopScale: 3,
 } as const;
 
 /** Maps `sound/play` soundIds from level data onto synth sounds. */

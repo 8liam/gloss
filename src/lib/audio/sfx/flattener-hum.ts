@@ -50,8 +50,8 @@ export function createFlattenerHum(ctx: BaseAudioContext, dest: AudioNode, posit
     },
     dispose() {
       const now = ctx.currentTime;
-      glideParam(level.gain, 0, now, c.smoothing / 2);
-      const stopAt = now + c.smoothing * 3;
+      glideParam(level.gain, 0, now, c.smoothing * c.fadeScale);
+      const stopAt = now + c.smoothing * c.stopScale;
       for (const osc of [...oscillators, lfo]) osc.stop(stopAt);
       lfo.onended = () => {
         for (const node of [...oscillators, lfo, lfoDepth, filter, wobble, level, panner]) node.disconnect();

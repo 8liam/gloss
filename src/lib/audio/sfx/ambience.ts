@@ -13,15 +13,13 @@ export interface Ambience {
   dispose(): void;
 }
 
-const AMBIENCE_SEED = 515;
-
 /**
  * Looping beds: wind (sfx bus, scales with speed), water swell and server
  * hum (ambience bus, per area), with random bubble pops and distant maglevs.
  */
 export function createAmbience(ctx: BaseAudioContext, ambienceBus: AudioNode, sfxBus: AudioNode, initialArea: AreaId): Ambience {
   const a = AMBIENCE;
-  const rng = createRng(AMBIENCE_SEED);
+  const rng = createRng(a.seed);
   const sources: AudioScheduledSourceNode[] = [];
   const nodes: AudioNode[] = [];
   const track = <T extends AudioNode>(node: T): T => {
@@ -96,14 +94,14 @@ export function createAmbience(ctx: BaseAudioContext, ambienceBus: AudioNode, sf
 
   let area = initialArea;
   let paused = false;
-  let maglevIn = rng.range(a.maglevEvery[0], a.maglevEvery[1]) / 2;
+  let maglevIn = rng.range(a.maglevEvery[0], a.maglevEvery[1]) * a.firstMaglevFraction;
 
   const applyArea = (): void => {
     const level = AREA_AMBIENCE[area];
     const now = ctx.currentTime;
     const mute = paused ? 0 : 1;
-    glideParam(waterGain.gain, level.water * a.water.gain * mute, now, a.smoothing * 4);
-    glideParam(humGain.gain, level.hum * a.hum.gain * mute, now, a.smoothing * 4);
+    glideParam(waterGain.gain, level.water * a.water.gain * mute, now, a.smoothing * a.areaSmoothingScale);
+    glideParam(humGain.gain, level.hum * a.hum.gain * mute, now, a.smoothing * a.areaSmoothingScale);
   };
   applyArea();
 
@@ -116,17 +114,17 @@ export function createAmbience(ctx: BaseAudioContext, ambienceBus: AudioNode, sf
       const s = paused ? 0 : normaliseSpeed(speed);
       const now = ctx.currentTime;
       glideParam(windFilter.frequency, a.wind.baseHz + a.wind.speedHz * s, now, a.smoothing);
-      glideParam(windGain.gain, a.wind.gain * s ** 1.5, now, a.smoothing);
-      glideParam(hissGain.gain, a.wind.hissGain * s * s, now, a.smoothing);
+      glideParam(windGain.gain, a.wind.gain * s ** a.windGainExponent, now, a.smoothing);
+      glideParam(hissGain.gain, a.wind.hissGain * s ** a.hissExponent, now, a.smoothing);
       if (paused) return;
       const level = AREA_AMBIENCE[area];
       if (level.bubbles > 0 && rng.chance(level.bubbles * a.bubbleRate * dt)) {
-        SFX['bubble-pop'](ctx, ambienceBus, now + 0.01, rng.next());
+        SFX['bubble-pop'](ctx, ambienceBus, now + a.eventLead, rng.next());
       }
       if (level.maglev > 0) {
         maglevIn -= dt;
         if (maglevIn <= 0) {
-          SFX['maglev-pass'](ctx, ambienceBus, now + 0.01, level.maglev);
+          SFX['maglev-pass'](ctx, ambienceBus, now + a.eventLead, level.maglev);
           maglevIn = rng.range(a.maglevEvery[0], a.maglevEvery[1]) / level.maglev;
         }
       }

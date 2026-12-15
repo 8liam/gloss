@@ -31,7 +31,7 @@ export function playPad(note: NoteEvent, p: PlayContext): void {
       gain: c.gain * note.velocity,
       env: ENVELOPES.pad,
       detune,
-      filter: { type: 'lowpass', freq: cutoff, q: 0.8 },
+      filter: { type: 'lowpass', freq: cutoff, q: c.q },
     });
   }
 }
@@ -58,7 +58,7 @@ export function playBass(note: NoteEvent, p: PlayContext): void {
     hold,
     gain: c.gain * note.velocity,
     env: ENVELOPES.bass,
-    filter: { type: 'lowpass', freq: c.cutoff, q: 2, envAmount: c.envAmount },
+    filter: { type: 'lowpass', freq: c.cutoff, q: c.q, envAmount: c.envAmount },
   });
   playTone(p.ctx, p.dest, {
     freq: freq / 2,
@@ -81,15 +81,15 @@ function playLeadKind(kind: LeadKind, note: NoteEvent, p: PlayContext): void {
       playTone(p.ctx, p.dest, { freq, waveform: 'triangle', time: p.time, hold, gain, env: ENVELOPES.lead, vibrato });
       playNoise(p.ctx, p.dest, {
         time: p.time,
-        hold: hold * 0.5,
-        gain: gain * 0.15,
+        hold: hold * c.flute.noiseHoldScale,
+        gain: gain * c.flute.noiseGain,
         env: ENVELOPES.lead,
-        filter: { type: 'bandpass', freq: freq * 2, q: 3 },
+        filter: { type: 'bandpass', freq: freq * c.flute.noiseFreqScale, q: c.flute.noiseQ },
       });
       return;
     case 'glass':
       playFmBell(p.ctx, p.dest, { freq, time: p.time, gain, decay: c.glassDecay, ratio: c.glassRatio, index: c.glassIndex });
-      playTone(p.ctx, p.dest, { freq, waveform: 'sine', time: p.time, hold, gain: gain * 0.6, env: ENVELOPES.lead });
+      playTone(p.ctx, p.dest, { freq, waveform: 'sine', time: p.time, hold, gain: gain * c.glassSineGain, env: ENVELOPES.lead });
       return;
     case 'supersaw':
       for (const detune of c.supersawDetune) {
@@ -98,16 +98,23 @@ function playLeadKind(kind: LeadKind, note: NoteEvent, p: PlayContext): void {
           waveform: 'sawtooth',
           time: p.time,
           hold,
-          gain: gain * 0.45,
+          gain: gain * c.supersaw.gainScale,
           env: ENVELOPES.lead,
           detune,
-          filter: { type: 'lowpass', freq: c.cutoff, q: 1, envAmount: 1 },
+          filter: { type: 'lowpass', freq: c.cutoff, q: c.supersaw.q, envAmount: c.supersaw.envAmount },
         });
       }
       return;
     case 'kalimba':
-      playFmBell(p.ctx, p.dest, { freq, time: p.time, gain, decay: c.kalimbaDecay, ratio: 1, index: 0.8 });
-      playTone(p.ctx, p.dest, { freq: freq * 2, waveform: 'sine', time: p.time, hold: 0.02, gain: gain * 0.3, env: ENVELOPES.pluck });
+      playFmBell(p.ctx, p.dest, { freq, time: p.time, gain, decay: c.kalimbaDecay, ratio: c.kalimba.ratio, index: c.kalimba.index });
+      playTone(p.ctx, p.dest, {
+        freq: freq * c.kalimba.overtoneScale,
+        waveform: 'sine',
+        time: p.time,
+        hold: c.kalimba.overtoneHold,
+        gain: gain * c.kalimba.overtoneGain,
+        env: ENVELOPES.pluck,
+      });
       return;
     case 'square':
       playTone(p.ctx, p.dest, {
@@ -115,10 +122,10 @@ function playLeadKind(kind: LeadKind, note: NoteEvent, p: PlayContext): void {
         waveform: 'square',
         time: p.time,
         hold,
-        gain: gain * 0.6,
+        gain: gain * c.square.gainScale,
         env: ENVELOPES.lead,
         vibrato,
-        filter: { type: 'lowpass', freq: c.cutoff, q: 1.5, envAmount: 1.5 },
+        filter: { type: 'lowpass', freq: c.cutoff, q: c.square.q, envAmount: c.square.envAmount },
       });
       return;
     case 'choir':
@@ -128,7 +135,7 @@ function playLeadKind(kind: LeadKind, note: NoteEvent, p: PlayContext): void {
           waveform: 'sawtooth',
           time: p.time,
           hold,
-          gain: gain * 0.9,
+          gain: gain * c.choirGain,
           env: ENVELOPES.pad,
           vibrato,
           filter: { type: 'bandpass', freq: formant.freq, q: formant.q },
@@ -154,7 +161,7 @@ export function playDrum(drum: DrumKind, velocity: number, p: PlayContext): void
         freq: c.endHz,
         waveform: 'sine',
         time: p.time,
-        hold: 0.05,
+        hold: c.hold,
         gain: c.gain * velocity,
         env: ENVELOPES.pluck,
         glide: { from: c.startHz / c.endHz, time: c.glide },
@@ -165,18 +172,18 @@ export function playDrum(drum: DrumKind, velocity: number, p: PlayContext): void
       const c = INSTRUMENT.snare;
       playNoise(p.ctx, p.dest, {
         time: p.time,
-        hold: 0.02,
+        hold: c.noiseHold,
         gain: c.gain * velocity,
-        env: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.06 },
-        filter: { type: 'bandpass', freq: c.noiseHz, q: 0.9, sweepTo: c.softCutoff },
+        env: c.noiseEnv,
+        filter: { type: 'bandpass', freq: c.noiseHz, q: c.noiseQ, sweepTo: c.softCutoff },
       });
       playTone(p.ctx, p.dest, {
         freq: c.bodyHz,
         waveform: 'triangle',
         time: p.time,
-        hold: 0.01,
+        hold: c.bodyHold,
         gain: c.bodyGain * velocity,
-        env: { attack: 0.002, decay: 0.06, sustain: 0, release: 0.04 },
+        env: c.bodyEnv,
       });
       return;
     }
@@ -184,10 +191,10 @@ export function playDrum(drum: DrumKind, velocity: number, p: PlayContext): void
       const c = INSTRUMENT.hat;
       playNoise(p.ctx, p.dest, {
         time: p.time,
-        hold: 0.005,
+        hold: c.hold,
         gain: c.gain * velocity,
-        env: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.03 },
-        filter: { type: 'highpass', freq: c.highpass, q: 0.7 },
+        env: c.env,
+        filter: { type: 'highpass', freq: c.highpass, q: c.q },
       });
       return;
     }
@@ -215,7 +222,7 @@ export function playFlatKick(velocity: number, p: PlayContext): void {
     freq: INSTRUMENT.flat.kickHz,
     waveform: 'sine',
     time: p.time,
-    hold: 0.04,
+    hold: INSTRUMENT.flat.kickHold,
     gain: INSTRUMENT.flat.kickGain * velocity,
     env: ENVELOPES.pluck,
   });
