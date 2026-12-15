@@ -66,3 +66,6 @@ export const MD_LEG_SECONDS = {
 
 /** Seconds the walkthrough stands still after talking to someone. */
 export const MD_TALK_WAIT = 2;
+
+/** Seconds a walkthrough leg stands still after landing, to shed hop speed before a drop. */
+export const MD_SETTLE_WAIT = 1;

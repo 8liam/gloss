@@ -27,8 +27,12 @@ export const level: LevelInput = {
     boundsMin: [-800, -1800],
     boundsMax: [8800, 3400],
     initial: 'mixed',
-    // The flattened quarter.
-    flatRegions: [{ min: [-800, 600], max: [2400, 3400] }],
+    // The flattened quarter, up to the south tank wall and around the south-east flat tank.
+    // Those tank tops stand 340-600u up: nobody can paint them, so they keep their shine.
+    flatRegions: [
+      { min: [-800, 600], max: [2000, 3200] },
+      { min: [2000, 600], max: [2400, 2800] },
+    ],
   },
   killPlaneY: AP_KILL_PLANE_Y,
 };
