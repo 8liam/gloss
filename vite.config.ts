@@ -1,0 +1,14 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  base: './',
+  server: { allowedHosts: ['.ts.net'] },
+  preview: { allowedHosts: ['.ts.net'] },
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    // Keep @license headers (Apache-2.0 requirement for @unsurf/cs-movement).
+    rollupOptions: { output: { manualChunks: undefined } },
+  },
+  esbuild: { legalComments: 'inline' },
+});
