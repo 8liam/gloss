@@ -46,6 +46,16 @@ Tuning lives in `autopilot.config.ts`.
 | `duck` | Holds duck for `duckTicks` ticks. | Sliding under a low ceiling. |
 | `crouch-jump` | Jumps on the next grounded tick, then ducks in the air for `crouchJumpTicks` ticks (feet rise 18u). | Ledges 58u to 75u high. |
 
+### Route timing
+
+Speedrun, time-trial and fast-line routes are timed from gates. Each route runs its own timer, so routes may share a start gate and several can run at once. A run finishes only after the player got 384u (`ROUTE_RESTART_DISTANCE`) from the start, so a loop route (last point on the first) works, and a route shorter than 384u never finishes.
+
+Delivery routes are not gate-timed. They hold the par for an orb delivery: the route's `id` must equal the orb's `deliveryId`. `GameSim` throws at construction when an orb pickup has no matching delivery route. Its spline is not driven, so any spline will do.
+
+```ts
+{ id: 'parcel', kind: 'delivery', splineId: 'fast-line', parSeconds: 18 },
+```
+
 ### Crouch-jump recipe
 
 The fixture course (`tests/fixtures/fixture-course.ts`) has a 64u ledge:

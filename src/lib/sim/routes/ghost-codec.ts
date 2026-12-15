@@ -1,6 +1,12 @@
 import { ID_PATTERN } from '../../contracts';
-import { GHOST_FRAME_STRIDE, type Ghost } from './ghost';
-import { GHOST_FIELD_SEPARATOR as SEP, GHOST_FORMAT_PREFIX, GHOST_POSITION_SCALE, GHOST_YAW_SCALE } from './routes.config';
+import type { Ghost } from './ghost';
+import {
+  GHOST_FIELD_SEPARATOR as SEP,
+  GHOST_FORMAT_PREFIX,
+  GHOST_FRAME_STRIDE,
+  GHOST_POSITION_SCALE,
+  GHOST_YAW_SCALE,
+} from './routes.config';
 
 /**
  * Compact ghost string: `g1:<routeId>:<tickRate>:<seconds>:<base64>`. The

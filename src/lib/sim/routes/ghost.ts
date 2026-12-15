@@ -1,5 +1,5 @@
 import type { GhostSnapshot, Vec3Tuple } from '../../contracts';
-import { GHOST_MAX_TICKS } from './routes.config';
+import { GHOST_FRAME_STRIDE, GHOST_MAX_TICKS } from './routes.config';
 
 /** A recorded route run: one frame per tick, flat [x, y, z, yaw, x, y, z, yaw, ...]. */
 export interface Ghost {
@@ -8,8 +8,6 @@ export interface Ghost {
   readonly seconds: number;
   readonly frames: Float32Array;
 }
-
-export const GHOST_FRAME_STRIDE = 4;
 
 export function ghostFrameCount(ghost: Ghost): number {
   return ghost.frames.length / GHOST_FRAME_STRIDE;

@@ -1,4 +1,4 @@
-import { EMPTY_INPUT_FRAME, EventBus, type GameEvent, type InputFrame } from '../../../src/lib/contracts';
+import { EMPTY_INPUT_FRAME, EventBus, type GameEvent, type InputFrame, type Level } from '../../../src/lib/contracts';
 import { GameSim, type GameSimOptions } from '../../../src/lib/sim';
 import { loadFixtureCourse } from '../../fixtures/fixture-course';
 
@@ -7,14 +7,16 @@ export interface FixtureRun {
   readonly events: GameEvent[];
 }
 
-/** A fixture-course sim that records every event it emits. */
-export function fixtureSim(options: GameSimOptions = {}): FixtureRun {
+/** A fixture-course sim that records every event it emits. `edit` may change the parsed level first. */
+export function fixtureSim(options: GameSimOptions = {}, edit?: (level: Level) => void): FixtureRun {
   const bus = new EventBus((error) => {
     throw error;
   });
   const events: GameEvent[] = [];
   bus.onAny((e) => events.push(e));
-  return { sim: new GameSim(loadFixtureCourse(), bus, options), events };
+  const level = loadFixtureCourse();
+  edit?.(level);
+  return { sim: new GameSim(level, bus, options), events };
 }
 
 export function frame(overrides: Partial<InputFrame> = {}): InputFrame {

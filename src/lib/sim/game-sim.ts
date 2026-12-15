@@ -20,7 +20,7 @@ import { MovementTracker } from './player/movement-tracker';
 import { SURF_PROBE_DISTANCE } from './player/player.config';
 import type { Ghost } from './routes/ghost';
 import { RouteTracker } from './routes/route-tracker';
-import { DELIVERY_DEFAULT_PAR_SECONDS, SIM_TICK_HZ } from './sim.config';
+import { SIM_TICK_HZ } from './sim.config';
 import type { GameSimOptions } from './sim.types';
 import { TriggerTracker } from './triggers/trigger-tracker';
 import { buildWorld } from './world/build-world';
@@ -51,6 +51,8 @@ export class GameSim {
   private readonly respawnPoints = new Map<string, RespawnPoint>();
   private readonly interactables: EntityOf<'interact'>[];
   private readonly restoredMilestones = new Set<number>();
+  /** Delivery id to par seconds, from the delivery route with the same id. */
+  private readonly deliveryPars: ReadonlyMap<string, number>;
   private checkpoint: RespawnPoint;
   private tickCount = 0;
   private interactHeld = false;
@@ -76,6 +78,7 @@ export class GameSim {
     this.pickups = new Pickups(level.entities, new Set(options.foundItemIds ?? []), SIM_TICK_HZ);
     this.routes = new RouteTracker(level.routes, level.splines, SIM_TICK_HZ);
     this.interactables = level.entities.filter((e): e is EntityOf<'interact'> => e.type === 'interact');
+    this.deliveryPars = deliveryPars(level);
   }
 
   /** The live controller. Read-only use: the sim owns its input. */
@@ -154,15 +157,20 @@ export class GameSim {
     this.controller.tick(PHYSICS_DT);
     this.updateMovementAndGloss();
     this.updateCheckpoints();
-    if (this.updateTriggers()) return;
-    if (this.controller.origin.y < this.level.killPlaneY) {
-      this.respawn();
-      return;
+    const respawned = this.updateTriggers() || this.updateKillPlane() || this.updateFlatteners();
+    if (!respawned) {
+      for (const e of this.pickups.update(this.hullCentre())) this.bus.emit(e);
+      this.updateInteract(input.interact);
     }
-    if (this.updateFlatteners()) return;
-    for (const e of this.pickups.update(this.hullCentre())) this.bus.emit(e);
+    // Every tick, respawn ticks included, so route time and ghost frames stay in step.
     for (const e of this.routes.update(tuple(this.controller.origin), this.controller.yaw)) this.bus.emit(e);
-    this.updateInteract(input.interact);
+  }
+
+  /** Returns true when the player fell below the kill plane and respawned. */
+  private updateKillPlane(): boolean {
+    if (this.controller.origin.y >= this.level.killPlaneY) return false;
+    this.respawn();
+    return true;
   }
 
   private applyInput(input: InputFrame): void {
@@ -299,9 +307,6 @@ export class GameSim {
     const c = this.controller;
     const carrying = this.pickups.carrying;
     const routeTimer = this.routes.timer;
-    const deliveryPar = carrying
-      ? (this.level.routes.find((r) => r.id === carrying.deliveryId)?.parSeconds ?? DELIVERY_DEFAULT_PAR_SECONDS)
-      : DELIVERY_DEFAULT_PAR_SECONDS;
     return {
       tick: this.tickCount,
       area: this.level.id,
@@ -329,11 +334,25 @@ export class GameSim {
       restoredPercent: this.glossField.restoredPercent,
       carryingOrb: carrying?.deliveryId ?? null,
       timer: carrying
-        ? { id: carrying.deliveryId, kind: 'delivery', seconds: this.pickups.deliverySeconds, parSeconds: deliveryPar }
+        ? { id: carrying.deliveryId, kind: 'delivery', seconds: this.pickups.deliverySeconds, parSeconds: this.deliveryPars.get(carrying.deliveryId) ?? 0 }
         : routeTimer
           ? { ...routeTimer, kind: 'route' }
           : null,
       collected: new Set(this.pickups.collected),
     };
   }
+}
+
+/**
+ * Delivery timers take their par from the 'delivery' route whose id equals
+ * the orb's deliveryId. Throws when a delivery has no such route.
+ */
+function deliveryPars(level: Level): Map<string, number> {
+  const pars = new Map<string, number>();
+  for (const r of level.routes) if (r.kind === 'delivery') pars.set(r.id, r.parSeconds);
+  for (const e of level.entities) {
+    if (e.type === 'orb-pickup' && !pars.has(e.deliveryId))
+      throw new Error(`level "${level.id}": delivery "${e.deliveryId}" needs a 'delivery' route with id "${e.deliveryId}" for its par`);
+  }
+  return pars;
 }

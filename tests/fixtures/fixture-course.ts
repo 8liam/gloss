@@ -105,6 +105,8 @@ export const FIXTURE_COURSE: LevelInput = {
         { at: 10, action: 'hold-jump' },
       ],
     },
+    // Par for the 'parcel' orb delivery. Delivery routes are not gate-timed.
+    { id: 'parcel', kind: 'delivery', splineId: 'fast-line', parSeconds: 18 },
   ],
   glossField: {
     resolution: 128,
