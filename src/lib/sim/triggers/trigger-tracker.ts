@@ -8,19 +8,20 @@ export class TriggerTracker {
   constructor(private readonly triggers: readonly LevelTrigger[]) {}
 
   update(hullMin: Tuple3, hullMax: Tuple3): LevelTrigger[] {
-    const now = new Set<string>();
-    const entered: LevelTrigger[] = [];
-    for (const t of this.triggers) {
-      if (!boxesOverlap(hullMin, hullMax, t.min, t.max)) continue;
-      now.add(t.id);
-      if (!this.inside.has(t.id)) entered.push(t);
-    }
+    const now = this.overlaps(hullMin, hullMax);
+    const entered = this.triggers.filter((t) => now.has(t.id) && !this.inside.has(t.id));
     this.inside = now;
     return entered;
   }
 
-  /** Forget overlaps, e.g. after a respawn teleport. */
-  reset(): void {
-    this.inside.clear();
+  /** Take the hull's current overlaps as already entered, e.g. after a respawn teleport, so they don't fire. */
+  seed(hullMin: Tuple3, hullMax: Tuple3): void {
+    this.inside = this.overlaps(hullMin, hullMax);
+  }
+
+  private overlaps(hullMin: Tuple3, hullMax: Tuple3): Set<string> {
+    const ids = new Set<string>();
+    for (const t of this.triggers) if (boxesOverlap(hullMin, hullMax, t.min, t.max)) ids.add(t.id);
+    return ids;
   }
 }

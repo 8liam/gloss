@@ -50,11 +50,14 @@ export const FIXTURE_COURSE: LevelInput = {
     { type: 'checkpoint', id: 'cp-floor-2', position: [1500, 8, 0], yaw: -90, radius: 96 },
     { type: 'checkpoint', id: 'cp-ledge', position: [4450, -440, 0], yaw: -90, radius: 128 },
     { type: 'checkpoint', id: 'cp-yard', position: [800, 8, 900], yaw: -90, radius: 48 },
+    // Off the line, inside the deck-sign trigger, for trigger and interact tests.
+    { type: 'checkpoint', id: 'cp-deck', position: [5032, -184, 200], yaw: -90, radius: 16 },
     { type: 'orb-pickup', id: 'orb-start', position: [600, 40, 0], deliveryId: 'parcel', radius: 96 },
     { type: 'orb-dropoff', id: 'orb-end', position: [5150, -150, 0], deliveryId: 'parcel', radius: 96 },
     { type: 'fish', id: 'fish-deck', position: [5100, -130, 0], fishId: 'glass-guppy' },
     { type: 'flattener', id: 'flat-yard', position: [600, 48, 1000], splineId: 'yard-patrol', speed: 160, aggroRadius: 240 },
     { type: 'water', id: 'pit-water', position: [2900, -800, 0], size: [1000, 600] },
+    { type: 'interact', id: 'deck-kiosk', position: [5032, -156, 200], radius: 64, event: 'kiosk-used' },
   ],
   triggers: [
     { id: 'gap-kill', kind: 'kill', min: [1200, -400, -512], max: [1360, -200, 512] },

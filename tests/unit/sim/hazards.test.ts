@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLATTENER } from '../../../src/lib/sim/flatteners/flatteners.config';
+import { createAutopilot } from '../../../src/lib/sim';
 import { fixtureSim, frame, ofType, stepFor } from './helpers';
 
 describe('flatteners', () => {
@@ -18,6 +19,8 @@ describe('flatteners', () => {
     stepFor(sim, FLATTENER.touchCooldown + 0.1, idle);
     expect(ofType(events, 'flattener/touched').map((e) => e.strike)).toEqual([1, 2]);
     expect(ofType(events, 'player/respawned')).toEqual([{ type: 'player/respawned', checkpointId: 'cp-yard' }]);
+    expect(sim.snapshot().strikes).toBe(2);
+    stepFor(sim, FLATTENER.sentBackDisplay + 0.1, idle);
     expect(sim.snapshot().strikes).toBe(0);
   });
 
@@ -47,6 +50,42 @@ describe('respawns', () => {
     // Run off the end of floor 2 into the pit, without surfing.
     stepFor(sim, 8, frame({ forward: true, yaw: -90 }));
     expect(ofType(events, 'player/respawned')[0]).toEqual({ type: 'player/respawned', checkpointId: 'cp-floor-2' });
+  });
+
+  it('drops a carried orb on respawn: timer stops, pickup shows again', () => {
+    const { sim, events } = fixtureSim();
+    const pilot = createAutopilot(sim, 'fixture-fast-line');
+    let ticks = 0;
+    while (ofType(events, 'orb/picked-up').length === 0 && ticks++ < 10 * 64)
+      sim.step(pilot.next({ snapshot: sim.snapshot(), surfNormal: null, ladderFacing: null }));
+    expect(sim.snapshot().carryingOrb).toBe('parcel');
+    expect(sim.snapshot().timer).toMatchObject({ kind: 'delivery', parSeconds: 18 });
+    expect(sim.snapshot().collected.has('orb-start')).toBe(true);
+    sim.respawn();
+    const after = sim.snapshot();
+    expect(after.carryingOrb).toBeNull();
+    expect(after.timer?.kind).not.toBe('delivery');
+    expect(after.collected.has('orb-start')).toBe(false);
+  });
+
+  it('does not refire a trigger the player respawns inside', () => {
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-deck' });
+    stepFor(sim, 0.2, frame({ yaw: -90 }));
+    expect(ofType(events, 'trigger/entered')).toHaveLength(1);
+    sim.respawn();
+    stepFor(sim, 0.5, frame({ yaw: -90 }));
+    expect(ofType(events, 'trigger/entered')).toHaveLength(1);
+  });
+
+  it('only moves the checkpoint forward in entity order', () => {
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-yard' }, (level) => {
+      level.entities.splice(1, 0, { type: 'checkpoint', id: 'cp-early', position: [800, 8, 600], yaw: 0, radius: 64 });
+    });
+    // Yaw 0 runs toward -Z, across cp-early.
+    stepFor(sim, 1.5, frame({ forward: true, yaw: 0 }));
+    expect(sim.snapshot().player.position[2]).toBeLessThan(600);
+    expect(ofType(events, 'checkpoint/reached')).toHaveLength(0);
+    expect(sim.checkpointId).toBe('cp-yard');
   });
 
   it('respawns on request at the current checkpoint', () => {

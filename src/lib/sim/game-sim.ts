@@ -55,6 +55,10 @@ export class GameSim {
   /** Delivery id to par seconds, from the delivery route with the same id. */
   private readonly deliveryPars: ReadonlyMap<string, number>;
   private checkpoint: RespawnPoint;
+  /** Checkpoint id to its place in entity order. Checkpoints only advance forward. The spawn is -1. */
+  private readonly checkpointOrder = new Map<string, number>();
+  private collectedVersion = -1;
+  private collectedCopy: ReadonlySet<string> = new Set();
   private tickCount = 0;
   private interactHeld = false;
   paused = false;
@@ -67,7 +71,11 @@ export class GameSim {
     this.world = buildWorld(level);
     const spawn = level.entities.find((e): e is EntityOf<'spawn'> => e.type === 'spawn');
     if (!spawn) throw new Error(`level "${level.id}" has no spawn`);
-    for (const e of level.entities) if (e.type === 'spawn' || e.type === 'checkpoint') this.respawnPoints.set(e.id, e);
+    for (const e of level.entities) {
+      if (e.type !== 'spawn' && e.type !== 'checkpoint') continue;
+      this.respawnPoints.set(e.id, e);
+      this.checkpointOrder.set(e.id, e.type === 'spawn' ? -1 : this.checkpointOrder.size);
+    }
     this.checkpoint = (options.checkpointId && this.respawnPoints.get(options.checkpointId)) || spawn;
     this.controller = this.spawnController(this.checkpoint);
 
@@ -124,7 +132,7 @@ export class GameSim {
   /** Normal of the surf plane under the hull, or null when not surfing. */
   surfNormal(): Vec3Tuple | null {
     const c = this.controller;
-    if (!this.movement.isSurfing) return null;
+    if (!c.surfing) return null;
     const end = vec3(c.origin.x, c.origin.y - SURF_PROBE_DISTANCE, c.origin.z);
     const tr = this.world.trace(c.origin, end, c.mins, c.maxs);
     return tr.normal && tr.fraction < 1 ? tuple(tr.normal) : null;
@@ -142,8 +150,9 @@ export class GameSim {
     this.checkpoint = point;
     this.controller = this.spawnController(point);
     this.movement.reset();
-    this.triggers.reset();
+    this.triggers.seed(...this.hullBounds());
     this.strikes.reset();
+    this.pickups.dropCarried();
     for (const f of this.flatteners) f.reset();
     this.meter.onRespawn();
     this.bus.emit({ type: 'player/respawned', checkpointId: point.id });
@@ -242,21 +251,31 @@ export class GameSim {
   }
 
   private updateCheckpoints(): void {
-    const origin = tuple(this.controller.origin);
+    const centre = this.hullCentre();
     for (const point of this.respawnPoints.values()) {
-      if (point.type !== 'checkpoint' || point === this.checkpoint) continue;
-      if (distance3(origin, point.position) > point.radius) continue;
+      if (point.type !== 'checkpoint' || this.orderOf(point.id) <= this.orderOf(this.checkpoint.id)) continue;
+      if (distance3(centre, point.position) > point.radius) continue;
       this.checkpoint = point;
       this.bus.emit({ type: 'checkpoint/reached', checkpointId: point.id });
     }
   }
 
+  private orderOf(id: string): number {
+    return this.checkpointOrder.get(id) ?? -1;
+  }
+
+  /** World-space hull box [min, max]. */
+  private hullBounds(): [Vec3Tuple, Vec3Tuple] {
+    const c = this.controller;
+    return [
+      [c.origin.x + c.mins.x, c.origin.y + c.mins.y, c.origin.z + c.mins.z],
+      [c.origin.x + c.maxs.x, c.origin.y + c.maxs.y, c.origin.z + c.maxs.z],
+    ];
+  }
+
   /** Returns true when a trigger respawned the player. */
   private updateTriggers(): boolean {
-    const c = this.controller;
-    const min: Vec3Tuple = [c.origin.x + c.mins.x, c.origin.y + c.mins.y, c.origin.z + c.mins.z];
-    const max: Vec3Tuple = [c.origin.x + c.maxs.x, c.origin.y + c.maxs.y, c.origin.z + c.maxs.z];
-    for (const t of this.triggers.update(min, max)) {
+    for (const t of this.triggers.update(...this.hullBounds())) {
       switch (t.kind) {
         case 'kill':
         case 'water':
@@ -289,6 +308,7 @@ export class GameSim {
       this.bus.emit({ type: 'flattener/touched', flattenerId: f.id, strike: hit.strike });
       if (hit.strike === 2) {
         this.respawn();
+        this.strikes.showSentBack();
         return true;
       }
     }
@@ -302,6 +322,15 @@ export class GameSim {
     const centre = this.hullCentre();
     const target = this.interactables.find((e) => distance3(centre, e.position) <= e.radius);
     if (target) this.bus.emit({ type: 'interact', entityId: target.id, event: target.event });
+  }
+
+  /** A copy of the collected ids, rebuilt only when they change. Older snapshots keep their copy. */
+  private collectedSet(): ReadonlySet<string> {
+    if (this.collectedVersion !== this.pickups.version) {
+      this.collectedCopy = new Set(this.pickups.collected);
+      this.collectedVersion = this.pickups.version;
+    }
+    return this.collectedCopy;
   }
 
   snapshot(): SimSnapshot {
@@ -328,7 +357,7 @@ export class GameSim {
         landPunch: c.landPunch,
       },
       glossMeter: this.meter.value,
-      strikes: this.strikes.count,
+      strikes: this.strikes.display,
       flatteners: this.flatteners.map((f) => f.snapshot()),
       ghosts: this.routes.activeGhosts.map((g) => g.snapshot()),
       glossField: this.glossField,
@@ -339,7 +368,7 @@ export class GameSim {
         : routeTimer
           ? { ...routeTimer, kind: 'route' }
           : null,
-      collected: new Set(this.pickups.collected),
+      collected: this.collectedSet(),
     };
   }
 }

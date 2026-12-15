@@ -10,4 +10,6 @@ export const FLATTENER = {
   touchCooldown: 1,
   /** Strike 1 fades after this long; a touch inside it is strike 2. */
   strikeDecay: 6,
+  /** After a strike-2 respawn, snapshots show strikes: 2 this long, then 0. */
+  sentBackDisplay: 0.5,
 } as const;

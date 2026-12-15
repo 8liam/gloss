@@ -29,6 +29,8 @@ export class Pickups {
   private readonly orbPickups: EntityOf<'orb-pickup'>[];
   private readonly orbDropoffs: EntityOf<'orb-dropoff'>[];
   carrying: { deliveryId: string; pickupId: string; ticks: number } | null = null;
+  /** Bumps whenever `collected` changes, so readers can cache a copy. */
+  version = 0;
 
   constructor(entities: readonly LevelEntity[], alreadyFound: ReadonlySet<string>, private readonly tickRate: number) {
     this.collectibles = entities.flatMap((e) => {
@@ -44,11 +46,20 @@ export class Pickups {
     return this.carrying ? this.carrying.ticks / this.tickRate : 0;
   }
 
+  /** Drops a carried orb: its timer stops and its pickup shows again. */
+  dropCarried(): void {
+    if (!this.carrying) return;
+    this.collected.delete(this.carrying.pickupId);
+    this.carrying = null;
+    this.version++;
+  }
+
   update(centre: Vec3Tuple): PickupEvent[] {
     const events: PickupEvent[] = [];
     for (const c of this.collectibles) {
       if (this.collected.has(c.entityId) || distance3(centre, c.position) > COLLECTIBLE_RADIUS) continue;
       this.collected.add(c.entityId);
+      this.version++;
       events.push({ type: 'collectible/found', kind: c.kind, itemId: c.itemId });
     }
 
@@ -60,6 +71,7 @@ export class Pickups {
         events.push({ type: 'orb/delivered', deliveryId: carrying.deliveryId, seconds: carrying.ticks / this.tickRate });
         this.collected.delete(carrying.pickupId);
         this.carrying = null;
+        this.version++;
       }
       return events;
     }
@@ -67,6 +79,7 @@ export class Pickups {
     if (pickup) {
       this.carrying = { deliveryId: pickup.deliveryId, pickupId: pickup.id, ticks: 0 };
       this.collected.add(pickup.id);
+      this.version++;
       events.push({ type: 'orb/picked-up', deliveryId: pickup.deliveryId });
     }
     return events;
