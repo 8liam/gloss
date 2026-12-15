@@ -43,7 +43,8 @@ export const walkthrough: WalkthroughInput = {
     side('wt-sticky-note-line', 45),
     side('wt-seed-vault-tender', 20, talk('npc-mist-tender')),
     side('wt-seed-orb', 30),
-    side('wt-seed-vault-run', 75),
+    // The end gate is reached mid-drop down the shaft: stand still until Wren lands.
+    side('wt-seed-vault-run', 75, [{ kind: 'wait', seconds: GA_WALKTHROUGH_WAIT.land }]),
     side('wt-vault-climb', 40, talk('npc-gardener')),
     side('wt-dew-leaf', 30),
     side('wt-dew-leaf-return', 60),

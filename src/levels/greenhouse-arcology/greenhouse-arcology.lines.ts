@@ -20,9 +20,11 @@ export const SPAWN: Vec3Tuple = [700, FOOT, 0];
 export const HUB: Vec3Tuple = [100, FOOT, -2300];
 
 /** Seed catalogue orb in the far north-east corner of the fern garden, the furthest floor from the vault. */
-export const SEED_ORB: Vec3Tuple = [4400, 36, 3380];
+export const SEED_ORB: Vec3Tuple = [3900, 36, 3380];
 /** The orb's spot on the garden floor, for lines that run through it. */
 const SEED_ORB_FLOOR: Vec3Tuple = [SEED_ORB[0], FOOT, SEED_ORB[2]];
+/** West of the orb on the carry lane, far enough past it that any end gate (128u) is reached only with the orb in hand. */
+const CARRY_START: Vec3Tuple = [SEED_ORB[0] - 200, FOOT, SEED_ORB[2]];
 /** X of the north-south lane into the vault shaft: its east side, so a drop from the north falls clear of the ladder on the west wall. */
 const VAULT_X = shaft.xMax - 56;
 /** Vault floor at the bottom of the shaft, by the south wall where a drop from the north lands. Inside the drop-off radius. */
@@ -137,15 +139,17 @@ export const SEED_ORB_APPROACH = buildLine([
   CHECKPOINTS.topTerrace,
   [2000, at(TIER3_TOP), 2100],
   [2000, FOOT, 2500],
-  [3600, FOOT, 2960],
-  [4460, FOOT, 2960],
-  // Hook round the corner so Wren takes the orb already heading west.
-  [4540, FOOT, 3200],
+  // Run, not hop, into the corner: the approach is not timed, and at hop speed the hook overshoots the orb.
+  hint([3300, FOOT, 2960], 'release-jump'),
+  [3960, FOOT, 2960],
+  // Hook round east of the orb so Wren takes it already heading west.
+  [4100, FOOT, 3200],
   SEED_ORB_FLOOR,
+  CARRY_START,
 ]);
 
 /**
- * Seed vault delivery, from the catalogue orb in the far north-east corner
+ * Seed vault delivery, from just past the catalogue orb in the far north-east corner
  * of the fern garden to the vault at the foot of a shaft in the canopy. The
  * deck and the plant-room glass wall the garden off from the atrium, so the
  * carry goes all the way round: west along the garden, south down the lawn
@@ -154,7 +158,7 @@ export const SEED_ORB_APPROACH = buildLine([
  */
 export const SEED_VAULT_LINE = buildLine(
   // The lawn corner is wide: the carry arrives at hop speed (1000+ u/s) and would clip the pufferfish shelf on a tight turn.
-  [SEED_ORB_FLOOR, [-200, FOOT, 3380], [-200, FOOT, -2000], [400, FOOT, -2450], [1150, FOOT, -2300], [1150, FOOT, -1550]],
+  [CARRY_START, [-200, FOOT, 3380], [-200, FOOT, -2000], [400, FOOT, -2450], [1150, FOOT, -2300], [1150, FOOT, -1550]],
   LAWN_TO_TERRACES.slice(1),
   TERRACES_A,
   TRELLIS_1,

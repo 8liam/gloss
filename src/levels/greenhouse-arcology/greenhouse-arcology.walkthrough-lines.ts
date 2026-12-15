@@ -33,17 +33,19 @@ const CANOPY = canopy.top + F;
 /** Where each leg ends, for the next leg's first point. */
 const DASH_SPOT: Vec3Tuple = [1380, F, -380];
 const ZIGZAG_END: Vec3Tuple = [900, F, 650];
-const RADIO_SPOT: Vec3Tuple = [1000, canopy.top + F, 1640];
+/** Just inside the radio band, where the call first stops a player, with a run-up left to the roof lip. */
+const RADIO_SPOT: Vec3Tuple = [860, canopy.top + F, 1580];
 const MIKA_SPOT: Vec3Tuple = [1350, F, -1220];
 const SHELF_EXIT: Vec3Tuple = [1500, F, -1950];
 const TOWER_MIKA_SPOT: Vec3Tuple = [1980, F, -900];
-const TOWER_FOOT: Vec3Tuple = [2300, F, -1520];
+/** South of the tower, far enough out that Wren has landed from the 448u drop before any end gate (128u) is reached. */
+const TOWER_FOOT: Vec3Tuple = [2300, F, -1760];
 const STICKY_END: Vec3Tuple = [1680, TOP, 1800];
-const TENDER_SPOT: Vec3Tuple = [1700, TOP, 1990];
+const TENDER_SPOT: Vec3Tuple = [2120, TOP, 1450];
 const GARDENER_SPOT: Vec3Tuple = [3500, DECK, 2060];
 const LEAF_SPOT: Vec3Tuple = [4200, 200, 2660];
-/** Past the wallpaper on the line in from the balcony, still on the leaf, so the leg cannot end while Wren is in the air above it. */
-const LEAF_END: Vec3Tuple = [4300, 200, 2667];
+/** Past the wallpaper on the line in from the balcony, still on the leaf, so an end gate (128u) is only reached after the wallpaper. */
+const LEAF_END: Vec3Tuple = [4340, 200, 2670];
 /** First point of the canopy run, the heading off the vine-climb finish. */
 const CANOPY_HEADING: Vec3Tuple = [1050, CANOPY, 1700];
 /** Foot of the vault ladder on the shaft's west wall. */
@@ -55,14 +57,14 @@ const REPAINT_RINGS = [250, 500, 750] as const;
 const REPAINT = { x0: 700, x1: 2500, z0: -1200, z1: 800, chamfer: 250 } as const;
 
 /**
- * A leg's first point plus a point START_LEAD along the way to `next` that
- * carries `actions`. A hint on point 0 is unreliable: the pilot resyncs to
- * wherever the last leg stopped, and hints behind that are treated as fired.
+ * A leg's first point plus a point halfway to `next` that carries `actions`.
+ * A hint on point 0 is unreliable: the pilot resyncs to wherever the last leg
+ * stopped (the playthrough walks up to the NPC first), and hints behind that
+ * are treated as fired. Halfway is past any such walk.
  */
-const START_LEAD = 64;
+const START_LEAD_SHARE = 0.5;
 function start(from: Vec3Tuple, next: Vec3Tuple, ...actions: HintAction[]): LineStep[] {
-  const d = Math.hypot(next[0] - from[0], next[1] - from[1], next[2] - from[2]) || 1;
-  const t = Math.min(1, START_LEAD / d);
+  const t = START_LEAD_SHARE;
   const lead: Vec3Tuple = [from[0] + (next[0] - from[0]) * t, from[1] + (next[1] - from[1]) * t, from[2] + (next[2] - from[2]) * t];
   return [from, hint(lead, ...actions)];
 }
@@ -96,7 +98,7 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
     TRELLIS_1,
     TERRACES_B,
     TRELLIS_2,
-    [hint([1200, canopy.top + F, 1830], 'release-jump'), RADIO_SPOT],
+    [hint([1100, canopy.top + F, 1750], 'release-jump'), RADIO_SPOT],
   ),
   'wt-roof-descent': buildLine([RADIO_SPOT], CANOPY_RUN.slice(1), ROOF_SURF.slice(0, -2), [hint(SURF_EXIT, 'release-jump'), HUB]),
 
@@ -122,8 +124,11 @@ export const WALKTHROUGH_LINES: Record<string, Line> = {
   'wt-vine-climb-dash': buildLine([TOWER_FOOT, hint([2000, F, -1500], 'release-jump'), DASH_SPOT]),
   'wt-vine-climb-run': buildLine(start(DASH_SPOT, [1900, F, 0], 'release-jump'), [[1900, F, 0]], stepsOf(VINE_CLIMB)),
   // Off the canopy and down the solar roof to the lawn, where the sticky-note line starts.
+  // The surf ends at hop speed, so swing out past the hub and walk back in: the leg must end on the ground, not mid-hop.
   'wt-sticky-note-approach': buildLine(start(VINE_END, CANOPY_HEADING, 'hold-jump'), CANOPY_RUN, ROOF_SURF.slice(0, -2), [
     hint(SURF_EXIT, 'release-jump'),
+    [-350, F, -1900],
+    HUB,
     CHECKPOINTS.lawn,
   ]),
   'wt-sticky-note-line': STICKY_NOTE_LINE,

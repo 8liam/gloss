@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_INPUT_FRAME, EventBus, LevelSchema, PHYSICS_TICK_HZ, type GameEvent, type Level, type LevelRoute, type Vec3Tuple } from '../../../src/lib/contracts';
 import { Autopilot, createAutopilot, GameSim, runAutopilot, type AutopilotResult } from '../../../src/lib/sim';
 import { FLATTENER } from '../../../src/lib/sim/flatteners/flatteners.config';
-import { GA_FLATTENER, GA_PARS, GA_TERRACE } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.config';
+import { GA_FLATTENER, GA_PARS, GA_STALL_SECONDS, GA_TERRACE } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.config';
 import { LAYOUT, terraceFaces } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.geometry';
 import { level as levelInput } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.level';
-import { CHECKPOINTS, SEED_ORB_APPROACH } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.lines';
+import { SEED_ORB_APPROACH } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.lines';
 import { PATROLS } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.splines';
 import { yawFacing } from '../../../src/utils/math/angles';
 
@@ -241,6 +241,7 @@ describe('greenhouse-arcology skill gates reject the wrong skill', () => {
 
 describe('greenhouse-arcology Flatteners punish stopping, not moving', () => {
   type Zone = keyof typeof GA_FLATTENER;
+  const zones = Object.keys(GA_FLATTENER) as Zone[];
   const patrolLength = (zone: Zone): number =>
     PATROLS[zone].slice(1).reduce((sum, p, i) => {
       const q = PATROLS[zone][i] ?? p;
@@ -248,53 +249,57 @@ describe('greenhouse-arcology Flatteners punish stopping, not moving', () => {
     }, 0);
   /** Seconds for one full ping-pong of a zone's patrol. */
   const cycle = (zone: Zone): number => (2 * patrolLength(zone)) / (FLATTENER.patrolSpeedFactor * GA_FLATTENER[zone].speed);
-  /** A player standing still is touched within one patrol cycle plus the hunt across the aggro radius, plus a second of slack. */
-  const stallLimit = (zone: Zone): number => cycle(zone) + GA_FLATTENER[zone].aggroRadius / GA_FLATTENER[zone].speed + 1;
+  /** Idle times before a run, every half second across `seconds`, so the patrols meet Wren in every phase. */
+  const PHASE_STEP = 0.5;
+  const phasesOver = (seconds: number): number[] => Array.from({ length: Math.ceil(seconds / PHASE_STEP) + 1 }, (_, i) => i * PHASE_STEP);
 
-  /** Drives a route until `stopAt` holds, then stands still. Returns seconds stood before the first touch, or Infinity. */
-  function stall(from: string | undefined, routeId: string, stopAt: (p: Vec3Tuple) => boolean, limit: number): number {
-    const { sim, events } = startSim(from);
-    drive(sim, createAutopilot(sim, routeId), RUN_LIMIT, () => stopAt(origin(sim)));
-    for (let tick = 0; tick < limit * PHYSICS_TICK_HZ; tick++) {
+  /**
+   * Idles at the spawn for `idle` seconds (far from every patrol), drives the fast line until `stopAt`
+   * holds, then stands still. Returns seconds stood before the first touch after stopping, or Infinity.
+   */
+  function stall(idle: number, stopAt: (p: Vec3Tuple) => boolean): number {
+    const { sim, events } = startSim();
+    for (let tick = 0; tick < idle * PHYSICS_TICK_HZ; tick++) sim.step(EMPTY_INPUT_FRAME);
+    drive(sim, createAutopilot(sim, 'ga-fast-line'), RUN_LIMIT, () => stopAt(origin(sim)));
+    const before = ofType(events, 'flattener/touched').length;
+    for (let tick = 0; tick < GA_STALL_SECONDS * PHYSICS_TICK_HZ; tick++) {
       sim.step(EMPTY_INPUT_FRAME);
-      if (ofType(events, 'flattener/touched').length > 0) return tick / PHYSICS_TICK_HZ;
+      if (ofType(events, 'flattener/touched').length > before) return tick / PHYSICS_TICK_HZ;
     }
     return Infinity;
   }
 
   const { tier2, canopy, terracesA } = LAYOUT;
   const faces = terraceFaces(terracesA.faceX, terracesA.steps, 1);
-  const sites: { name: string; zone: Zone; from?: string; routeId: string; stopAt: (p: Vec3Tuple) => boolean }[] = [
+  const sites: { name: string; zone: Zone; stopAt: (p: Vec3Tuple) => boolean }[] = [
     ...faces.map((face, i) => ({
       name: `A-terrace step face ${i + 1}`,
-      zone: 'terrace' as const,
-      routeId: 'ga-fast-line',
+      zone: i < faces.length / 2 ? ('terraceWest' as const) : ('terraceEast' as const),
       stopAt: (p: Vec3Tuple) => p[0] >= face - GA_TERRACE.takeoffLead,
     })),
-    { name: 'trellis-1 foot', zone: 'tier1', routeId: 'ga-fast-line', stopAt: (p) => p[2] >= tier2.zMin - 40 && p[1] < tier2.top },
-    { name: 'canopy landing', zone: 'canopy', from: 'cp-terraces', routeId: 'ga-vine-climb', stopAt: (p) => p[1] >= canopy.top && p[0] <= CHECKPOINTS.canopy[0] },
+    { name: 'trellis-1 foot', zone: 'tier1', stopAt: (p) => p[2] >= tier2.zMin - 40 && p[1] < tier2.top },
+    // Just off the trellis-2 top, before the first hop carries Wren south-west.
+    { name: 'canopy landing', zone: 'canopy', stopAt: (p) => p[1] >= canopy.top && p[0] <= canopy.xMax - 60 },
   ];
 
   for (const site of sites) {
-    it(`standing still at the ${site.name} gets Wren touched within ${stallLimit(site.zone).toFixed(0)}s`, () => {
-      const seconds = stall(site.from, site.routeId, site.stopAt, stallLimit(site.zone));
-      console.info(`[greenhouse-arcology] stall at ${site.name}: touched after ${seconds.toFixed(1)}s`);
-      expect(seconds).toBeLessThan(stallLimit(site.zone));
+    it(`standing still at the ${site.name} gets Wren touched within ${GA_STALL_SECONDS}s in every patrol phase`, () => {
+      const waits = phasesOver(cycle(site.zone)).map((idle) => ({ idle, seconds: stall(idle, site.stopAt) }));
+      const worst = waits.reduce((a, b) => (b.seconds > a.seconds ? b : a));
+      console.info(`[greenhouse-arcology] stall at ${site.name}: worst ${worst.seconds.toFixed(1)}s (idle ${worst.idle}s), ${waits.length} phases`);
+      expect(worst.seconds).toBeLessThan(GA_STALL_SECONDS);
     });
   }
 
-  /** Patrol phases to try: every half second across the longest cycle. */
-  const PHASE_STEP = 0.5;
-  const phases = Array.from({ length: Math.ceil(Math.max(...(Object.keys(GA_FLATTENER) as Zone[]).map(cycle)) / PHASE_STEP) + 1 }, (_, i) => i * PHASE_STEP);
-
+  const longestCycle = Math.max(...zones.map(cycle));
   const lines = [
     { id: 'ga-fast-line', from: undefined },
     { id: 'ga-sticky-note-line', from: 'cp-lawn' },
   ] as const;
   for (const line of lines) {
-    it(`${line.id} gets no touch whatever phase the patrols are in (${phases.length} phases)`, () => {
+    it(`${line.id} gets no touch whatever phase the patrols are in`, () => {
       const touched: number[] = [];
-      for (const idle of phases) {
+      for (const idle of phasesOver(longestCycle)) {
         const { sim, events } = startSim(line.from);
         for (let tick = 0; tick < idle * PHYSICS_TICK_HZ; tick++) sim.step(EMPTY_INPUT_FRAME);
         const result = runAutopilot(sim, line.id, { maxSeconds: RUN_LIMIT });

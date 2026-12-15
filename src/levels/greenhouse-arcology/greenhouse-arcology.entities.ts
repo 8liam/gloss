@@ -2,7 +2,7 @@ import type { LevelInput } from '../../lib/contracts';
 import { GA_FLATTENER } from './greenhouse-arcology.config';
 import { LAYOUT, TIER3_TOP } from './greenhouse-arcology.geometry';
 import { CHECKPOINTS, SEED_ORB, SPAWN } from './greenhouse-arcology.lines';
-import { PATROLS } from './greenhouse-arcology.splines';
+import { PATROLS, patrolSplineId, type PatrolZone } from './greenhouse-arcology.splines';
 
 type EntityInput = LevelInput['entities'][number];
 
@@ -25,7 +25,7 @@ const npcs: EntityInput[] = [
     dialogueId: 'ga-gardener',
     ambientId: 'ga-citizens',
   },
-  { type: 'npc', id: 'npc-mist-tender', position: [1760, TIER3_TOP, 1990], yaw: EAST, characterId: 'citizen', ambientId: 'ga-citizens' },
+  { type: 'npc', id: 'npc-mist-tender', position: [2180, TIER3_TOP, 1450], yaw: EAST, characterId: 'citizen', ambientId: 'ga-citizens' },
 ];
 
 /** Checkpoints in line order: the sim only advances to a later one. */
@@ -42,15 +42,16 @@ const items: EntityInput[] = [
   { type: 'fish', id: 'fish-dropshadow-pufferfish', position: [1700, shelf.floor + 28, -1620], fishId: 'dropshadow-pufferfish' },
   { type: 'fish', id: 'fish-reflection-axolotl', position: [2300, tower.top + 36, -1240], fishId: 'reflection-axolotl' },
   { type: 'wallpaper', id: 'wallpaper-dew-leaf', position: [4200, leaf.top + 36, 2660], wallpaperId: 'dew-leaf' },
-  { type: 'gadget', id: 'gadget-sticky-note', position: [1680, TIER3_TOP + 36, 1800], gadgetId: 'sticky-note' },
+  // On the north lane, 320u before the line's end, so any end gate (128u) is reached only after passing it.
+  { type: 'gadget', id: 'gadget-sticky-note', position: [2000, TIER3_TOP + 36, 1800], gadgetId: 'sticky-note' },
   { type: 'orb-pickup', id: 'orb-seed-catalogue', position: SEED_ORB, deliveryId: 'ga-seed-vault', radius: 64 },
   { type: 'orb-dropoff', id: 'orb-seed-vault', position: [(shaft.xMin + shaft.xMax) / 2, 36, (shaft.zMin + shaft.zMax) / 2], deliveryId: 'ga-seed-vault', radius: 96 },
 ];
 
 /** Each Flattener starts on the first point of its patrol. Speeds and radii live in GA_FLATTENER. */
-const flatteners: EntityInput[] = (Object.keys(PATROLS) as (keyof typeof PATROLS)[]).map((zone) => {
+const flatteners: EntityInput[] = (Object.keys(PATROLS) as PatrolZone[]).map((zone) => {
   const { id, speed, aggroRadius } = GA_FLATTENER[zone];
-  return { type: 'flattener', id, position: [...PATROLS[zone][0]], splineId: `patrol-${zone}`, speed, aggroRadius };
+  return { type: 'flattener', id, position: [...PATROLS[zone][0]], splineId: patrolSplineId(zone), speed, aggroRadius };
 });
 
 /** One sound per landmark machine. */

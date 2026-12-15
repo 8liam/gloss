@@ -9,26 +9,21 @@ import {
   type Vec3Tuple,
 } from '../../../src/lib/contracts';
 import { PLAYTHROUGH } from '../../../src/lib/game/playthrough/playthrough.config';
-import { Autopilot, GameSim, SplinePath } from '../../../src/lib/sim';
+import { Autopilot, GameSim } from '../../../src/lib/sim';
+import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT, ROUTE_RESTART_DISTANCE } from '../../../src/lib/sim/routes/routes.config';
 import { level as levelInput } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.level';
 import { walkthrough as walkthroughInput } from '../../../src/levels/greenhouse-arcology/greenhouse-arcology.walkthrough';
+import { yawFacing } from '../../../src/utils/math/angles';
 
 /**
  * Plays every walkthrough leg, optional ones included, in one sim through
- * real physics. Each leg must start where the last one stopped, reach its
- * spline's end within maxSeconds, and never respawn.
+ * real physics. Each leg must start where the last one stopped and reach its
+ * spline's end within maxSeconds, both by the playthrough driver's own rules,
+ * and never respawn.
  */
 const level = LevelSchema.parse(levelInput);
 const walkthrough = WalkthroughSchema.parse(walkthroughInput);
 
-/** The end counts as reached inside this horizontal radius and height band (units)... */
-const END_RADIUS = 40;
-const END_HEIGHT = 64;
-/** ...once progress along the spline is this close to its length, so passing near the end early does not count. */
-const END_PROGRESS_SLACK = 96;
-/** Progress search window, in segments behind and ahead of the current one. */
-const SEARCH_BACK = 1;
-const SEARCH_AHEAD = 3;
 /** Restore percent the main quest needs before Ada's radio call. */
 const RESTORE_FOR_RADIO = 60;
 
@@ -65,22 +60,22 @@ beforeAll(() => {
     const end = spline.points[spline.points.length - 1] ?? first;
     const startGap = { xz: Math.hypot(origin()[0] - first[0], origin()[2] - first[2]), y: Math.abs(origin()[1] - first[1]) };
     const pilot = new Autopilot({ id: leg.id, kind: 'time-trial', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints }, spline);
-    const path = new SplinePath(spline.points);
-    let segment = path.project(origin()).segment;
-    let progress = 0;
     const respawnsBefore = events.filter((e) => e.type === 'player/respawned').length;
     pilot.resync(origin());
 
+    // The playthrough driver's end gate: the route finish cylinder, and a leg whose ends are close must first get away.
+    const xz = (a: Vec3Tuple, b: Vec3Tuple): number => Math.hypot(a[0] - b[0], a[2] - b[2]);
+    const mustLeave = xz(first, end) < ROUTE_RESTART_DISTANCE;
+    let left = false;
+    const arrived = (): boolean => {
+      const p = origin();
+      if (xz(p, first) >= ROUTE_RESTART_DISTANCE) left = true;
+      return (left || !mustLeave) && xz(p, end) <= ROUTE_FINISH_RADIUS && Math.abs(p[1] - end[1]) <= ROUTE_GATE_HALF_HEIGHT;
+    };
     let ticks = 0;
     let reached = false;
     while (ticks < leg.maxSeconds * PHYSICS_TICK_HZ) {
-      const p = origin();
-      const proj = path.project(p, segment - SEARCH_BACK, segment + SEARCH_AHEAD);
-      if (proj.s > progress) {
-        progress = proj.s;
-        segment = proj.segment;
-      }
-      if (progress >= path.length - END_PROGRESS_SLACK && Math.hypot(p[0] - end[0], p[2] - end[2]) < END_RADIUS && Math.abs(p[1] - end[1]) < END_HEIGHT) {
+      if (arrived()) {
         reached = true;
         break;
       }
@@ -99,6 +94,15 @@ beforeAll(() => {
     const respawns = events.filter((e) => e.type === 'player/respawned').length - respawnsBefore;
     legs.push({ id: leg.id, optional: leg.optional, startGap, reached, seconds: ticks / PHYSICS_TICK_HZ, respawns, maxSeconds: leg.maxSeconds });
   }
+  // Leave like the playthrough driver does: walk straight to the area-exit trigger's centre.
+  const exit = level.triggers.find((t) => t.kind === 'area-exit' && t.targetArea === 'lagoon-key');
+  if (!exit) throw new Error('no area-exit to lagoon-key');
+  const door: Vec3Tuple = [(exit.min[0] + exit.max[0]) / 2, exit.min[1], (exit.min[2] + exit.max[2]) / 2];
+  for (let tick = 0; tick < PLAYTHROUGH.travelSeconds * PHYSICS_TICK_HZ && !events.some((e) => e.type === 'area/exited'); tick++) {
+    const p = origin();
+    sim.step({ ...EMPTY_INPUT_FRAME, forward: true, yaw: yawFacing(door[0] - p[0], door[2] - p[2]) });
+  }
+
   for (const l of legs)
     console.info(`[greenhouse-arcology] ${l.optional ? 'side' : 'main'} ${l.id}: ${l.seconds.toFixed(1)}s / max ${l.maxSeconds}s${l.reached ? '' : ' NOT REACHED'}`);
 });
@@ -136,7 +140,11 @@ describe('greenhouse-arcology walkthrough', () => {
     expect(finished.has('ga-sticky-note-line')).toBe(true);
   });
 
-  it('ends on the pier back to Lagoon Key', () => {
+  it('never gets touched by a Flattener, the radio call and every NPC chat included', () => {
+    expect(events.filter((e) => e.type === 'flattener/touched')).toEqual([]);
+  });
+
+  it('walks out onto the pier back to Lagoon Key', () => {
     expect(events).toContainEqual(expect.objectContaining({ type: 'area/exited', target: 'lagoon-key' }));
   });
 });

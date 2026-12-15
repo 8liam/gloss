@@ -31,12 +31,18 @@ export const GA_ROOF_PITCH = 60;
  * aggro radius is caught; one who keeps moving is not.
  */
 export const GA_FLATTENER = {
-  terrace: { id: 'flattener-terraces', speed: 160, aggroRadius: 450 },
+  terraceWest: { id: 'flattener-terraces-west', speed: 160, aggroRadius: 450 },
+  terraceEast: { id: 'flattener-terraces-east', speed: 160, aggroRadius: 450 },
   tier1: { id: 'flattener-tier-1', speed: 100, aggroRadius: 480 },
   canopy: { id: 'flattener-canopy', speed: 150, aggroRadius: 470 },
 } as const;
 
-/** Walkthrough stand-still time after an NPC chat, seconds. */
+/** A player who stands still at a stall site (an A takeoff, the trellis-1 foot, the canopy landing) is touched within this many seconds, whatever phase the patrols are in. */
+export const GA_STALL_SECONDS = 10;
+
+/** Walkthrough stand-still times, seconds: an NPC chat, Ada's radio call on the canopy, and landing after the vault drop. */
 export const GA_WALKTHROUGH_WAIT = {
   talk: 2,
+  radio: 6,
+  land: 1,
 } as const;

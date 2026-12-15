@@ -195,7 +195,8 @@ export const ladders: LadderInput[] = [
   ladder('trellis-2', [canopy.xMax, canopy.xMax + LADDER_THICKNESS], [TIER3_TOP, canopy.top], [2068, 2132], [1, 0, 0]),
   // On the shaft's west wall: a drop from the north falls clear of it, and the climb out tops onto the canopy.
   ladder('vault-shaft', [shaft.xMin, shaft.xMin + LADDER_THICKNESS], [0, canopy.top], [VAULT_LADDER_Z[0], VAULT_LADDER_Z[1]], [1, 0, 0]),
-  ladder('irrigation', [2268, 2332], [0, irrigationTower.top], [irrigationTower.max[1], irrigationTower.max[1] + LADDER_THICKNESS], [0, 0, 1]),
+  // The tower's whole north face bar a 10u margin, so any touch on that face grabs it.
+  ladder('irrigation', [irrigationTower.min[0] + 10, irrigationTower.max[0] - 10], [0, irrigationTower.top], [irrigationTower.max[1], irrigationTower.max[1] + LADDER_THICKNESS], [0, 0, 1]),
 ];
 
 export { TIER3_TOP };
