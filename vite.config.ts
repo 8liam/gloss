@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -8,7 +9,13 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     // Keep @license headers (Apache-2.0 requirement for @unsurf/cs-movement).
-    rollupOptions: { output: { manualChunks: undefined } },
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        'audio-lab': fileURLToPath(new URL('./audio-lab.html', import.meta.url)),
+      },
+      output: { manualChunks: undefined },
+    },
   },
   esbuild: { legalComments: 'inline' },
 });

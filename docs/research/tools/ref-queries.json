@@ -1,0 +1,650 @@
+[
+ {
+  "id": 1,
+  "slug": "lagoon-turquoise-sand",
+  "site": "openverse",
+  "q": "turquoise lagoon white sand beach aerial",
+  "area": "lagoon-key",
+  "tags": [
+   "palette",
+   "water"
+  ],
+  "take": "Turquoise-to-sand shallow water gradient; lagoon water colour ramp"
+ },
+ {
+  "id": 2,
+  "slug": "cumulus-blue-sky",
+  "site": "openverse",
+  "q": "cumulus clouds blue sky",
+  "area": "lagoon-key",
+  "tags": [
+   "palette",
+   "sky"
+  ],
+  "take": "Saturated zenith blue over white cumulus; the default Aero sky"
+ },
+ {
+  "id": 3,
+  "slug": "dolphin-jump",
+  "site": "openverse",
+  "q": "bottlenose dolphin jumping out of water",
+  "area": "lagoon-key",
+  "tags": [
+   "nature",
+   "composition"
+  ],
+  "take": "Dolphin arc and splash silhouette for ambient lagoon life"
+ },
+ {
+  "id": 4,
+  "slug": "kites-beach-sky",
+  "site": "openverse",
+  "q": "kite festival beach colorful kites",
+  "area": "lagoon-key",
+  "tags": [
+   "composition",
+   "palette"
+  ],
+  "take": "Bright kites against sky: saturated accents on blue"
+ },
+ {
+  "id": 5,
+  "slug": "wind-turbines-hill",
+  "site": "openverse",
+  "q": "wind turbines hill blue sky",
+  "area": "lagoon-key",
+  "tags": [
+   "eco",
+   "composition"
+  ],
+  "take": "White turbines on green hill under blue sky; key eco silhouette"
+ },
+ {
+  "id": 6,
+  "slug": "lighthouse-white",
+  "site": "openverse",
+  "q": "white lighthouse",
+  "area": "lagoon-key",
+  "tags": [
+   "landmark",
+   "material"
+  ],
+  "take": "White painted tower with glass lantern room; landmark silhouette"
+ },
+ {
+  "id": 7,
+  "slug": "palm-beach-tropical",
+  "site": "openverse",
+  "q": "palm trees tropical beach clear water",
+  "area": "lagoon-key",
+  "tags": [
+   "palette",
+   "nature"
+  ],
+  "take": "Palm greens against cyan water; foliage colour reference"
+ },
+ {
+  "id": 8,
+  "slug": "clear-wave-shore",
+  "site": "openverse",
+  "q": "clear water wave breaking shore turquoise",
+  "area": "lagoon-key",
+  "tags": [
+   "water",
+   "material"
+  ],
+  "take": "Translucent wave lip with foam; water transmission and foam"
+ },
+ {
+  "id": 9,
+  "slug": "aquarium-tunnel",
+  "site": "openverse",
+  "q": "aquarium walk-through tunnel",
+  "area": "aquarium-plaza",
+  "tags": [
+   "glass",
+   "composition"
+  ],
+  "take": "Curved acrylic tunnel with blue-lit water overhead"
+ },
+ {
+  "id": 10,
+  "slug": "pool-caustics",
+  "site": "openverse",
+  "q": "swimming pool caustics sunlight",
+  "area": "aquarium-plaza",
+  "tags": [
+   "light",
+   "water"
+  ],
+  "take": "Caustic net pattern for projected light texture"
+ },
+ {
+  "id": 11,
+  "slug": "tropical-fish-reef",
+  "site": "openverse",
+  "q": "tropical fish coral reef clear water",
+  "area": "aquarium-plaza",
+  "tags": [
+   "nature",
+   "palette"
+  ],
+  "take": "Nurse shark over pale sand in aqua water; shallow tank water tint"
+ },
+ {
+  "id": 12,
+  "slug": "jellyfish-aquarium",
+  "site": "commons",
+  "q": "jellyfish aquarium blue backlit",
+  "area": "aquarium-plaza",
+  "tags": [
+   "light",
+   "material"
+  ],
+  "take": "Backlit translucent bodies; subsurface glow on dark blue"
+ },
+ {
+  "id": 13,
+  "slug": "water-droplet-splash",
+  "site": "openverse",
+  "q": "water drop splash",
+  "area": "aquarium-plaza",
+  "tags": [
+   "water",
+   "material"
+  ],
+  "take": "Crown splash highlights; specular on liquid"
+ },
+ {
+  "id": 14,
+  "slug": "underwater-bubbles",
+  "site": "openverse",
+  "q": "air bubbles underwater blue",
+  "area": "aquarium-plaza",
+  "tags": [
+   "bubbles",
+   "material"
+  ],
+  "take": "Rim-lit spherical bubbles; bubble shader reference"
+ },
+ {
+  "id": 15,
+  "slug": "glass-ceiling-atrium",
+  "site": "openverse",
+  "q": "glass ceiling skylight atrium",
+  "area": "aquarium-plaza",
+  "tags": [
+   "glass",
+   "architecture"
+  ],
+  "take": "Glazed dome mullion rhythm and daylight through glass"
+ },
+ {
+  "id": 16,
+  "slug": "maglev-train",
+  "site": "openverse",
+  "q": "Shanghai maglev train Transrapid",
+  "area": "skyrail-heights",
+  "tags": [
+   "transport",
+   "material"
+  ],
+  "take": "Smooth white-and-blue train body; maglev silhouette"
+ },
+ {
+  "id": 17,
+  "slug": "monorail-elevated",
+  "site": "openverse",
+  "q": "elevated monorail track city",
+  "area": "skyrail-heights",
+  "tags": [
+   "transport",
+   "composition"
+  ],
+  "take": "Slender elevated guideway threading between towers"
+ },
+ {
+  "id": 18,
+  "slug": "glass-tower-reflection",
+  "site": "commons",
+  "q": "glass skyscraper reflecting blue sky clouds",
+  "area": "skyrail-heights",
+  "tags": [
+   "glass",
+   "palette"
+  ],
+  "take": "Curtain wall reflecting sky; tinted glazing palette"
+ },
+ {
+  "id": 19,
+  "slug": "rooftop-garden",
+  "site": "openverse",
+  "q": "green roof garden on building rooftop",
+  "area": "skyrail-heights",
+  "tags": [
+   "eco",
+   "architecture"
+  ],
+  "take": "Lawn and planting on rooftops; traversal surfaces"
+ },
+ {
+  "id": 20,
+  "slug": "glass-walkway",
+  "site": "openverse",
+  "q": "glass enclosed walkway",
+  "area": "skyrail-heights",
+  "tags": [
+   "glass",
+   "architecture"
+  ],
+  "take": "Enclosed glass bridge; run-through tube geometry"
+ },
+ {
+  "id": 21,
+  "slug": "eden-biomes",
+  "site": "commons",
+  "q": "Eden Project biomes geodesic",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "eco",
+   "architecture"
+  ],
+  "take": "Hex-panel bubble domes; arcology envelope shape"
+ },
+ {
+  "id": 22,
+  "slug": "cloud-forest-dome",
+  "site": "openverse",
+  "q": "Gardens by the Bay Cloud Forest waterfall",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "eco",
+   "mist"
+  ],
+  "take": "Indoor waterfall, mist and planted vertical walls"
+ },
+ {
+  "id": 23,
+  "slug": "supertrees",
+  "site": "commons",
+  "q": "Gardens by the Bay Supertree Grove",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "eco",
+   "composition"
+  ],
+  "take": "Tree-like towers with skywalk; tech-nature hybrid"
+ },
+ {
+  "id": 24,
+  "slug": "bonsai",
+  "site": "openverse",
+  "q": "bonsai tree juniper",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "nature",
+   "composition"
+  ],
+  "take": "Bonsai silhouette for terrace set dressing"
+ },
+ {
+  "id": 25,
+  "slug": "rice-terraces",
+  "site": "openverse",
+  "q": "rice terraces green",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "nature",
+   "composition"
+  ],
+  "take": "Stepped green terraces; level layout of terrace tiers"
+ },
+ {
+  "id": 26,
+  "slug": "solar-panels-sky",
+  "site": "commons",
+  "q": "solar panels blue sky",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "eco",
+   "material"
+  ],
+  "take": "Blue cell grid with sky reflection; solar glass material"
+ },
+ {
+  "id": 27,
+  "slug": "blue-morpho",
+  "site": "openverse",
+  "q": "blue morpho butterfly wings",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "iridescence",
+   "nature"
+  ],
+  "take": "Structural blue iridescence; butterfly and iridescence colour"
+ },
+ {
+  "id": 28,
+  "slug": "dew-grass-macro",
+  "site": "commons",
+  "q": "dew drops on grass macro",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "wet-grass",
+   "material"
+  ],
+  "take": "Wet grass blades with droplet highlights; macro grass motif"
+ },
+ {
+  "id": 29,
+  "slug": "forest-mist-rays",
+  "site": "openverse",
+  "q": "sunbeams forest fog",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "mist",
+   "light"
+  ],
+  "take": "Volumetric shafts through mist; fog and god-ray setup"
+ },
+ {
+  "id": 30,
+  "slug": "fern-unfurling",
+  "site": "openverse",
+  "q": "fern frond green unfurling",
+  "area": "greenhouse-arcology",
+  "tags": [
+   "nature",
+   "palette"
+  ],
+  "take": "Lime-to-grass green gradient of new growth"
+ },
+ {
+  "id": 31,
+  "slug": "aurora-borealis",
+  "site": "commons",
+  "q": "aurora borealis green curtain",
+  "area": "media-district",
+  "tags": [
+   "aurora",
+   "palette"
+  ],
+  "take": "Green-cyan aurora curtains; wallpaper gradient source"
+ },
+ {
+  "id": 32,
+  "slug": "bokeh-blue",
+  "site": "openverse",
+  "q": "blue bokeh",
+  "area": "media-district",
+  "tags": [
+   "bokeh",
+   "light"
+  ],
+  "take": "Out-of-focus discs; bokeh particle layer"
+ },
+ {
+  "id": 33,
+  "slug": "lens-flare-sun",
+  "site": "openverse",
+  "q": "sun lens flare blue sky",
+  "area": "media-district",
+  "tags": [
+   "light",
+   "wet-grass"
+  ],
+  "take": "Backlit grass blades with sun flare and bokeh; the classic macro grass motif"
+ },
+ {
+  "id": 34,
+  "slug": "glossy-sphere",
+  "site": "commons",
+  "q": "glass sphere reflection",
+  "area": "media-district",
+  "tags": [
+   "orb",
+   "material"
+  ],
+  "take": "Glass ball refraction and rim highlight; orb shader"
+ },
+ {
+  "id": 35,
+  "slug": "shibuya-screens",
+  "site": "commons",
+  "q": "Shibuya crossing night screens",
+  "area": "media-district",
+  "tags": [
+   "billboard",
+   "light"
+  ],
+  "take": "Emissive screen walls; billboard brightness and bloom"
+ },
+ {
+  "id": 36,
+  "slug": "glass-marbles",
+  "site": "openverse",
+  "q": "glass marbles macro",
+  "area": "media-district",
+  "tags": [
+   "orb",
+   "material"
+  ],
+  "take": "Clear spheres with caustic highlights; glass orb and bubble refraction"
+ },
+ {
+  "id": 37,
+  "slug": "water-ripple-macro",
+  "site": "openverse",
+  "q": "water ripple surface blue",
+  "area": "aquarium-plaza",
+  "tags": [
+   "water",
+   "material"
+  ],
+  "take": "Ripple normals and specular streaks; water surface normal map reference"
+ },
+ {
+  "id": 38,
+  "slug": "clouds-from-above",
+  "site": "openverse",
+  "q": "sea of clouds from above airplane",
+  "area": "the-cloud",
+  "tags": [
+   "sky",
+   "composition"
+  ],
+  "take": "Cloud floor from above; The Cloud ground plane"
+ },
+ {
+  "id": 39,
+  "slug": "server-room",
+  "site": "openverse",
+  "q": "data center server racks blue light",
+  "area": "the-cloud",
+  "tags": [
+   "tech",
+   "light"
+  ],
+  "take": "Rack rows under cool light; server space inside the cloud"
+ },
+ {
+  "id": 40,
+  "slug": "fiber-optic-blue",
+  "site": "openverse",
+  "q": "blue fiber optic",
+  "area": "the-cloud",
+  "tags": [
+   "light",
+   "material"
+  ],
+  "take": "Glowing fibre ends; data-stream particles"
+ },
+ {
+  "id": 41,
+  "slug": "sky-gradient-clear",
+  "site": "openverse",
+  "q": "clear blue sky",
+  "area": "the-cloud",
+  "tags": [
+   "sky",
+   "palette"
+  ],
+  "take": "Clean zenith-to-horizon gradient for sky sampling"
+ },
+ {
+  "id": 42,
+  "slug": "ice-glacier-blue",
+  "site": "openverse",
+  "q": "blue glacier ice",
+  "area": "the-cloud",
+  "tags": [
+   "glass",
+   "palette"
+  ],
+  "take": "Translucent cyan ice; cold glass tint"
+ },
+ {
+  "id": 43,
+  "slug": "ui-aero-example",
+  "site": "enwiki-file",
+  "q": "File:Aero Example.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "glass"
+  ],
+  "take": "Glass title bar blur, tint and glow behind captions"
+ },
+ {
+  "id": 44,
+  "slug": "ui-vista-desktop",
+  "site": "enwiki-file",
+  "q": "File:Windows Vista.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "aurora"
+  ],
+  "take": "Aurora wallpaper with glass taskbar and orb start button"
+ },
+ {
+  "id": 45,
+  "slug": "ui-leopard-desktop",
+  "site": "enwiki-file",
+  "q": "File:Leopard Desktop.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "glass"
+  ],
+  "take": "Reflective glass dock shelf and translucent menu bar"
+ },
+ {
+  "id": 46,
+  "slug": "ui-snow-leopard",
+  "site": "enwiki-file",
+  "q": "File:Snow Leopard Desktop.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "aurora"
+  ],
+  "take": "Aurora-style wallpaper, gel buttons, dock reflections"
+ },
+ {
+  "id": 47,
+  "slug": "ui-panther",
+  "site": "enwiki-file",
+  "q": "File:AM MacOSX Panther.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "gloss"
+  ],
+  "take": "Gel pill buttons and brushed metal; early glossy controls"
+ },
+ {
+  "id": 48,
+  "slug": "ui-dsi-menu",
+  "site": "enwiki-file",
+  "q": "File:Nintendo DSi Home Menu.png",
+  "area": "the-cloud",
+  "tags": [
+   "ui",
+   "technozen"
+  ],
+  "take": "White rounded menu, soft blue; clean console-menu layout"
+ },
+ {
+  "id": 49,
+  "slug": "ui-win7-flip",
+  "site": "enwiki-file",
+  "q": "File:Windows7 flip.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "glass"
+  ],
+  "take": "Stacked glass windows in 3D; depth and glass layering"
+ },
+ {
+  "id": 50,
+  "slug": "ui-dashboard-ripple",
+  "site": "enwiki-file",
+  "q": "File:Dashboard Ripple.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "water"
+  ],
+  "take": "Water ripple effect on widget add; gadget transition"
+ },
+ {
+  "id": 51,
+  "slug": "ui-zune-hd",
+  "site": "enwiki-file",
+  "q": "File:Zune HD.jpg",
+  "area": "the-cloud",
+  "tags": [
+   "flat",
+   "ui"
+  ],
+  "take": "Big lowercase type and flat layout; Clarity flat counterpart"
+ },
+ {
+  "id": 52,
+  "slug": "ui-wp7",
+  "site": "enwiki-file",
+  "q": "File:WP7 screenshot.webp",
+  "area": "the-cloud",
+  "tags": [
+   "flat",
+   "ui"
+  ],
+  "take": "Flat tiles and typography; Clarity flat counterpart"
+ },
+ {
+  "id": 53,
+  "slug": "ui-vista-styles",
+  "site": "enwiki-file",
+  "q": "File:Vista-visual-styles-comparison.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "glass"
+  ],
+  "take": "Glass vs basic visual style side by side; gloss vs flat diff"
+ },
+ {
+  "id": 54,
+  "slug": "ui-mac-public-beta",
+  "site": "enwiki-file",
+  "q": "File:Macosxpb.png",
+  "area": "media-district",
+  "tags": [
+   "ui",
+   "gloss"
+  ],
+  "take": "Earliest Aqua: pinstripes and lickable gel controls"
+ }
+]

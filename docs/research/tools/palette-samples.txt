@@ -1,0 +1,26 @@
+sky zenith | ref-41-sky-gradient-clear.jpg [0, 0, 1, 0.25] sat>=0 val>=0 | #007CB8 21%  #0082C3 19%  #007FBE 18%  #0076B6 16%  #017DBD 14%  #007AB9 13%
+sky horizon | ref-41-sky-gradient-clear.jpg [0, 0.75, 1, 1] sat>=0 val>=0 | #409ACA 21%  #379CCE 21%  #1299D2 20%  #2B9DD4 15%  #289AD0 14%  #539EC9 8%
+cloud white | ref-41-sky-gradient-clear.jpg [0.4, 0.5, 0.75, 0.75] sat>=0 val>=0.85 | #B3CCDD 20%  #C0D3E0 19%  #C7D8E4 18%  #A3C5DC 18%  #B6D0E0 13%  #D0E0EC 12%
+cloud floor | ref-38-clouds-from-above.jpg None sat>=0 val>=0 | #778793 23%  #9DADB5 23%  #D7DAD9 14%  #B4C3CB 14%  #CACCCA 13%  #EAE8E4 12%
+palm sky | ref-07-palm-beach-tropical.jpg [0, 0, 1, 0.35] sat>=0.25 val>=0 | #648FCD 27%  #474732 26%  #4C7FC6 20%  #89A6D2 16%  #7C98BD 6%  #6283A8 5%
+lagoon water | ref-01-lagoon-turquoise-sand.jpg None sat>=0.25 val>=0.45 | #36C0BB 23%  #0A5176 21%  #238686 16%  #73DED7 14%  #528D78 14%  #5AB6AA 12%
+splash bright | ref-13-water-droplet-splash.jpg None sat>=0 val>=0.6 | #B2E1DE 22%  #8EB1BE 21%  #BBE8E5 20%  #EAFBFD 15%  #C6ECE9 13%  #D9F3F3 9%
+jelly tank | ref-12-jellyfish-aquarium.jpg None sat>=0.5 val>=0 | #018DDB 27%  #064E94 22%  #02549D 20%  #0089D8 17%  #6C4E57 13%  #4F96AE 0%
+aquarium tunnel | ref-09-aquarium-tunnel.jpg None sat>=0.2 val>=0.3 | #2F5464 23%  #69898F 19%  #597074 18%  #82A7AE 16%  #525B55 12%  #9FC3C8 12%
+rice blades | ref-25-rice-terraces.jpg None sat>=0.5 val>=0.45 | #48860A 24%  #739110 20%  #A6B61D 17%  #7CA810 17%  #BBCA2E 12%  #83B716 9%
+fern mint | ref-30-fern-unfurling.jpg None sat>=0.25 val>=0.5 | #71B99B 26%  #78926F 18%  #72C3AA 18%  #92D5B7 13%  #A2E5C2 13%  #86C8AB 12%
+dew grass | ref-28-dew-grass-macro.jpg None sat>=0.5 val>=0.3 | #435705 21%  #384F04 19%  #495D06 17%  #3B5105 17%  #3F5206 16%  #596C05 10%
+flare grass | ref-33-lens-flare-sun.jpg None sat>=0.3 val>=0.3 | #606927 26%  #4E4F37 18%  #73821F 17%  #8D9147 14%  #C6C477 14%  #A3A94B 12%
+marble glass | ref-36-glass-marbles.jpg None sat>=0.3 val>=0.3 | #16631D 23%  #3E9A3A 19%  #477C1F 17%  #779C3F 16%  #39681D 14%  #9FCD61 11%
+aurora band | ref-31-aurora-borealis.jpg None sat>=0.3 val>=0.35 | #8C4646 24%  #4A5D2D 22%  #4F8435 18%  #9DCB7E 12%  #66BC4E 12%  #7C9052 12%
+vista aurora wallpaper | ref-44-ui-vista-desktop.png None sat>=0.3 val>=0.3 | #086669 24%  #306B61 19%  #15858E 18%  #478876 15%  #B2E48E 12%  #57B49C 11%
+aurora wallpaper 2 | ref-46-ui-snow-leopard.png None sat>=0.3 val>=0.3 | #3C1F5F 22%  #62266D 20%  #B05DAE 17%  #9C449B 16%  #8C2E80 13%  #BD7CBC 12%
+aero glass ui | ref-43-ui-aero-example.png None sat>=0 val>=0 | #054999 21%  #045AB4 20%  #9EBAD6 20%  #E2EBF6 15%  #F4F8FC 14%  #246EB8 10%
+gel ui | ref-47-ui-panther.png None sat>=0 val>=0 | #32659B 28%  #FFFFFF 28%  #0C2B5F 24%  #B4BEC5 14%  #FFEBD4 3%  #FFFFFE 3%
+chrome spheres | ref-34-glossy-sphere.jpg None sat>=0 val>=0 | #7C7974 20%  #2B2B29 18%  #4D4F4B 18%  #615E5A 17%  #A3A19C 16%  #D9DAD8 11%
+morpho wing | ref-27-blue-morpho.jpg [0.2, 0.2, 0.8, 0.7] sat>=0.35 val>=0.35 | #4E75A6 27%  #3D8DE9 25%  #585375 22%  #3D578E 14%  #52668E 7%  #628C8E 4%
+glacier ice | ref-42-ice-glacier-blue.jpg None sat>=0 val>=0.5 | #67818E 21%  #9AB3C3 20%  #ABC6D8 18%  #909DA8 15%  #7998A8 15%  #BDD7EB 12%
+server glow | ref-39-server-room.jpg None sat>=0.4 val>=0.35 | #021A61 25%  #092C7D 20%  #041F68 18%  #042473 16%  #011F6F 11%  #294F92 10%
+flat tiles | ref-52-ui-wp7.png None sat>=0 val>=0 | #1C201F 41%  #E51401 27%  #A9A4A2 13%  #56403F 10%  #261F1F 5%  #40120E 4%
+flat hardware | ref-51-ui-zune-hd.jpg None sat>=0 val>=0 | #151E21 28%  #FFFFFF 25%  #F6F7F7 18%  #E0E2E4 14%  #FEFEFE 8%  #70726F 8%
+cloud forest mist | ref-22-cloud-forest-dome.jpg None sat>=0 val>=0.55 | #8EB8A0 22%  #689768 19%  #87A685 18%  #ADC1B9 16%  #82977A 12%  #C0D3D1 12%
