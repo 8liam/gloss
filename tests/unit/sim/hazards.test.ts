@@ -112,3 +112,28 @@ describe('respawns', () => {
     expect(ofType(events, 'player/respawned')).toEqual([{ type: 'player/respawned', checkpointId: 'cp-floor-2' }]);
   });
 });
+
+describe('deck events', () => {
+  it('emits area/exited when the player walks into the area-exit trigger', () => {
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-deck' });
+    let ticks = 0;
+    while (ofType(events, 'area/exited').length === 0 && ticks++ < 8 * 64) sim.step(frame({ forward: true, yaw: -90 }));
+    expect(ofType(events, 'area/exited')).toEqual([{ type: 'area/exited', area: 'lagoon-key', target: 'aquarium-plaza' }]);
+  });
+
+  it('emits interact once per press inside the radius', () => {
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-deck' });
+    stepFor(sim, 0.2, frame({ yaw: -90 }));
+    stepFor(sim, 0.5, frame({ yaw: -90, interact: true }));
+    expect(ofType(events, 'interact')).toEqual([{ type: 'interact', entityId: 'deck-kiosk', event: 'kiosk-used' }]);
+    sim.step(frame({ yaw: -90 }));
+    sim.step(frame({ yaw: -90, interact: true }));
+    expect(ofType(events, 'interact')).toHaveLength(2);
+  });
+
+  it('ignores interact out of range', () => {
+    const { sim, events } = fixtureSim({ checkpointId: 'cp-ledge' });
+    stepFor(sim, 0.2, frame({ yaw: -90, interact: true }));
+    expect(ofType(events, 'interact')).toHaveLength(0);
+  });
+});
