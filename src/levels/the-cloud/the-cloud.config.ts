@@ -65,8 +65,13 @@ export const TC_PACKETS = {
   drop: 32,
   count: 8,
   halfWidth: 192,
-  /** The gate gap to the island, and how far the island sits below the last packet. */
-  gateGap: 560,
+  /**
+   * The gate gap to the island, and how far the island sits below the last
+   * packet. The fall takes about 1.57 s, so a 400 u/s hop from the very edge
+   * lands about 630u out (short), and a 700 u/s bhop clears it from anywhere
+   * on the last packet (about 1100u).
+   */
+  gateGap: 720,
   gateDrop: 512,
 } as const;
 

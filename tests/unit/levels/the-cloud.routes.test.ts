@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_INPUT_FRAME, EventBus, LevelSchema, type GameEvent, type Level } from '../../../src/lib/contracts';
-import { GameSim, runAutopilot, type AutopilotResult } from '../../../src/lib/sim';
+import { createAutopilot, GameSim, runAutopilot, type AutopilotResult } from '../../../src/lib/sim';
 import { level } from '../../../src/levels/the-cloud/the-cloud.level';
-import { TC_PARS, TC_ROUTES } from '../../../src/levels/the-cloud/the-cloud.config';
+import { TC_PACKETS, TC_PARS, TC_ROUTES } from '../../../src/levels/the-cloud/the-cloud.config';
 import { PACKETS_START } from '../../../src/levels/the-cloud/the-cloud.lines';
+import { PACKET_EDGE_X, PACKET_EDGE_Y } from '../../../src/levels/the-cloud/the-cloud.packets';
 
 /** Every timed route of the Cloud, driven by the autopilot through real physics. */
 
@@ -33,6 +34,40 @@ function sim(levelData: Level, checkpointId?: string): { sim: GameSim; events: G
 function run(routeId: string, checkpointId?: string, levelData: Level = parsed()): Run {
   const s = sim(levelData, checkpointId);
   return { ...s, result: runAutopilot(s.sim, routeId, { maxSeconds: MAX_SECONDS }) };
+}
+
+const TICK_HZ = 64;
+/** A mid-speed player: hops and strafes like the autopilot, but never above this horizontal speed. */
+const MID_SPEED = 400;
+
+/**
+ * The autopilot on a route, with horizontal speed clamped to `cap` after every
+ * tick: a player who keeps moving but never builds real speed.
+ */
+function runCapped(routeId: string, cap: number, seconds: number, checkpointId?: string): Run {
+  const s = sim(parsed(), checkpointId);
+  const pilot = createAutopilot(s.sim, routeId);
+  const feet = (): [number, number, number] => [s.sim.player.origin.x, s.sim.player.origin.y, s.sim.player.origin.z];
+  pilot.resync(feet());
+  let finished: number | null = null;
+  let maxSpeed = 0;
+  const off = s.sim.bus.onAny((e) => {
+    if (e.type === 'route/finished' && e.routeId === routeId) finished = e.seconds;
+    if (e.type === 'player/respawned') pilot.resync(feet());
+  });
+  for (let t = 0; t < seconds * TICK_HZ && finished === null; t++) {
+    s.sim.step(pilot.next({ snapshot: s.sim.snapshot(), surfNormal: s.sim.surfNormal(), ladderFacing: s.sim.ladderFacing(), ladderTop: s.sim.ladderTop() }));
+    const v = s.sim.player.velocity;
+    const h = Math.hypot(v.x, v.z);
+    if (h > cap) {
+      v.x *= cap / h;
+      v.z *= cap / h;
+    }
+    maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.z));
+  }
+  off();
+  const result: AutopilotResult = { finished: finished !== null, seconds: finished ?? seconds, maxSpeed, log: [] };
+  return { ...s, result };
 }
 
 function ofType<T extends GameEvent['type']>(events: readonly GameEvent[], type: T): Extract<GameEvent, { type: T }>[] {
@@ -104,6 +139,33 @@ describe('the-cloud: tc-cloud-interior-packets (bhop gate)', () => {
     expect(result.finished).toBe(false);
     expect(ofType(events, 'player/respawned')[0]?.checkpointId).toBe('cp-packets');
     expect(result.maxSpeed).toBeLessThan(450);
+  });
+
+  it('cannot be finished at mid speed: a 400 u/s hop off the last packet falls short of the island', () => {
+    const { result, events } = runCapped(TC_ROUTES.packets, MID_SPEED, TC_PARS.packets, 'cp-packets');
+    expect(result.finished).toBe(false);
+    expect(result.maxSpeed).toBeLessThanOrEqual(MID_SPEED + 1);
+    expect(ofType(events, 'player/respawned')[0]?.checkpointId).toBe('cp-packets');
+  });
+
+  it('a bhop off the last packet clears the gap from anywhere on that packet', () => {
+    const lvl = parsed();
+    const s = sim(lvl, 'cp-packets');
+    let takeoffX: number | null = null;
+    let landingX: number | null = null;
+    s.sim.bus.onAny((e) => {
+      const { x, y } = s.sim.player.origin;
+      if (e.type === 'player/jumped' && landingX === null && x <= PACKET_EDGE_X + TC_PACKETS.length && y >= PACKET_EDGE_Y - 1) takeoffX = x;
+      if (e.type === 'player/landed' && landingX === null && takeoffX !== null && x < PACKET_EDGE_X) landingX = x;
+    });
+    const result = runAutopilot(s.sim, TC_ROUTES.packets, { maxSeconds: MAX_SECONDS });
+    expect(result.finished, result.log.join('\n')).toBe(true);
+    if (takeoffX === null || landingX === null) throw new Error('no takeoff from the last packet, or no landing past it');
+    const fromEdge = PACKET_EDGE_X - landingX;
+    const jump = takeoffX - landingX;
+    // Lands past the gate gap, and the jump is long enough to clear it from the packet's back edge too.
+    expect(fromEdge).toBeGreaterThan(TC_PACKETS.gateGap);
+    expect(jump).toBeGreaterThan(TC_PACKETS.gateGap + TC_PACKETS.length);
   });
 });
 

@@ -7,11 +7,11 @@ import type { BrushInput, Section } from './the-cloud.types';
  * The packet stream (`tc-wallpaper-cloud-interior`, bhop gate). From the
  * lobby's south edge a line of floating data packets steps down to the west,
  * 32u per packet with hairline seams, so a hop never falls through a seam.
- * The last packet ends at a 560u gap with a 512u drop to the holiday-photo
+ * The last packet ends at a 720u gap with a 512u drop to the holiday-photo
  * island. A running jump from the very edge, air-strafing all the way down,
- * lands about 495u out: short. A bhop chain leaves the stream near 700 u/s
- * and clears the gap from anywhere on the last packet. The wallpaper floats
- * past the finish gate.
+ * lands about 495u out, and a 400 u/s hop about 630u: both short. A bhop
+ * chain leaves the stream near 700 u/s and clears the gap from anywhere on
+ * the last packet. The wallpaper floats past the finish gate.
  * The island sits 128u above the spawn shelf: you drop back down, never up.
  */
 const LOBBY_EDGE_X = TC_LAYOUT.lobbyEdgeX;
@@ -36,6 +36,10 @@ function packetBrushes(): { brushes: BrushInput[]; lastMinX: number; lastTopY: n
 }
 
 const stream = packetBrushes();
+/** West edge of the last packet: the lip of the bhop gate. */
+export const PACKET_EDGE_X = stream.lastMinX;
+/** Top of the last packet. */
+export const PACKET_EDGE_Y = stream.lastTopY;
 const ISLAND_MAX_X = stream.lastMinX - TC_PACKETS.gateGap;
 const ISLAND_Y = stream.lastTopY - TC_PACKETS.gateDrop;
 
