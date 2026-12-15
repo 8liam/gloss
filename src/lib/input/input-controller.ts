@@ -17,6 +17,12 @@ export interface InputController {
   setView(yaw: number, pitch: number): void;
   requestPointerLock(): void;
   readonly locked: boolean;
+  /**
+   * While on, bound movement keys count without pointer lock, so the game
+   * plays from the keyboard when the browser refuses or drops the lock.
+   * Mouse look still needs the lock.
+   */
+  setKeyboardCapture(on: boolean): void;
   /** Fires on keydown of any bound action (pause, respawn, photo-mode...). Returns an unsubscribe. */
   onAction(listener: (action: ActionId) => void): () => void;
   dispose(): void;
@@ -41,6 +47,7 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   let discardNext = true;
   let lastDx = 0;
   let lastDy = 0;
+  let keyboardCapture = false;
   /** Reused so per-frame view reads do not allocate. */
   const viewOut = { yaw: 0, pitch: 0 };
 
@@ -50,14 +57,15 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   rebuildBinds();
 
   const locked = (): boolean => document.pointerLockElement === target;
+  const capturing = (): boolean => locked() || keyboardCapture;
 
   const onKeyDown = (e: KeyboardEvent): void => {
     const action = codeToAction.get(e.code);
     if (!action) return;
-    // Movement only counts while the mouse is captured; bound actions (pause...) still fire.
-    if (isFrameAction(action) && locked()) held.add(action);
+    // Movement only counts while the mouse or keyboard is captured; bound actions (pause...) still fire.
+    if (isFrameAction(action) && capturing()) held.add(action);
     if (!e.repeat) listeners.forEach((l) => l(action));
-    if (locked()) e.preventDefault();
+    if (capturing()) e.preventDefault();
   };
   const onKeyUp = (e: KeyboardEvent): void => {
     const action = codeToAction.get(e.code);
@@ -91,7 +99,7 @@ export function createInputController(target: HTMLElement, initial: InputSetting
   };
   const onLockChange = (): void => {
     discardNext = true;
-    if (!locked()) held.clear();
+    if (!capturing()) held.clear();
   };
   const onLockError = (): void => {
     discardNext = true;
@@ -153,6 +161,10 @@ export function createInputController(target: HTMLElement, initial: InputSetting
     },
     get locked() {
       return locked();
+    },
+    setKeyboardCapture(on) {
+      keyboardCapture = on;
+      if (!capturing()) held.clear();
     },
     onAction(listener) {
       listeners.add(listener);
