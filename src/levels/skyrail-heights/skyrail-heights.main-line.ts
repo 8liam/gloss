@@ -1,5 +1,5 @@
 import { box, building, bubbleTrail, decor, foot, ladder, slab, streakX, type BrushInput, type LadderInput } from './skyrail-heights.builders';
-import { ROOF as R, SPAN as S } from './skyrail-heights.layout';
+import { PLAZA_FOUNTAIN as FOUNTAIN, PLAZA_WEAVE as WEAVE, ROOF as R, SPAN as S } from './skyrail-heights.layout';
 
 /**
  * The main line: station roof, two glass office roofs, the rooftop garden,
@@ -23,6 +23,15 @@ function mainRoofs(): BrushInput[] {
     slab('rail-deck', S.rail, [-128, 128], R.rail, 'concrete', ['route']),
     building('antenna-farm', S.antennaFarm, [-512, 512], R.antennaFarm, 'tile'),
     building('turbine-plaza', S.turbinePlaza, [-1024, 1024], R.turbinePlaza, 'tile'),
+  ];
+}
+
+/** The plaza fountain: a solid landmark on the old straight line, so the last stretch bends round it. */
+function plazaFountain(): BrushInput[] {
+  const top = R.turbinePlaza + FOUNTAIN.height;
+  return [
+    box('plaza-fountain', [FOUNTAIN.x[0], R.turbinePlaza, FOUNTAIN.z[0]], [FOUNTAIN.x[1], top, FOUNTAIN.z[1]], 'glossy-plastic', { tags: ['landmark'] }),
+    decor('plaza-fountain-spout', [FOUNTAIN.x[0] + 40, top, FOUNTAIN.z[0] + 80], [FOUNTAIN.x[1] - 40, top + 96, FOUNTAIN.z[1] - 80], 'glass', ['landmark']),
   ];
 }
 
@@ -71,6 +80,7 @@ function wayfinding(): BrushInput[] {
       foot(9000, R.rail, 0),
       foot(10000, R.antennaFarm, 0),
       foot(11300, R.turbinePlaza, 0),
+      foot(WEAVE.apex[0], R.turbinePlaza, WEAVE.apex[1]),
     ]),
     streakX('streak-station', [200, 760], 0, R.station),
     streakX('streak-office-1', [980, 2040], 0, R.glassOffice1),
@@ -81,7 +91,7 @@ function wayfinding(): BrushInput[] {
 }
 
 export function mainLineBrushes(): BrushInput[] {
-  return [...mainRoofs(), ...mainDressing(), ...wayfinding()];
+  return [...mainRoofs(), ...plazaFountain(), ...mainDressing(), ...wayfinding()];
 }
 
 export function mainLineLadders(): LadderInput[] {

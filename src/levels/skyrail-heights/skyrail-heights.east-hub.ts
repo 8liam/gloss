@@ -17,13 +17,20 @@ import { ROOF as R, SPAN as S } from './skyrail-heights.layout';
  * - Sprint platform: east end of the maglev deck, up the koi-return tower.
  */
 
+/**
+ * A ramp's high end stops this far short of the roof it meets, and this far
+ * below it: a high end flush with the roof's face leaves a seam that freezes
+ * a hull crossing it.
+ */
+const RAMP_SEAM = { gap: 4, drop: 1 } as const;
+
 /** Turbine line: plaza (1024) -> ramp -> landing roof (1280) -> ramp -> hub (1472). Lane x 11700..11900. */
 function turbine(): BrushInput[] {
   const lane: readonly [number, number] = [11700, 11900];
   return [
-    ramp('turbine-ramp-1', 'z', 900, 1500, R.turbinePlaza, R.turbineLanding, lane, 'glossy-plastic', ['route']),
+    ramp('turbine-ramp-1', 'z', 900, 1500 - RAMP_SEAM.gap, R.turbinePlaza, R.turbineLanding - RAMP_SEAM.drop, lane, 'glossy-plastic', ['route']),
     building('turbine-landing', [11600, 12000], [1500, 1900], R.turbineLanding, 'glass'),
-    ramp('turbine-ramp-2', 'z', 1900, 2300, R.turbineLanding, R.turbineHub, lane, 'glossy-plastic', ['route']),
+    ramp('turbine-ramp-2', 'z', 1900, 2300 - RAMP_SEAM.gap, R.turbineLanding, R.turbineHub - RAMP_SEAM.drop, lane, 'glossy-plastic', ['route']),
     building('turbine-hub', [11600, 12000], [2300, 2720], R.turbineHub, 'metal', ['landmark']),
     box('turbine-mast', [11768, R.turbineHub, 2680], [11832, R.turbineHub + 640, 2720], 'chrome', { tags: ['landmark'] }),
     decor('turbine-nacelle', [11720, R.turbineHub + 600, 2640], [11880, R.turbineHub + 700, 2760], 'glossy-plastic', ['landmark']),

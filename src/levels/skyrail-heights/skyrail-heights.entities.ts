@@ -1,7 +1,7 @@
 import type { LevelInput } from '../../lib/contracts';
 import { foot } from './skyrail-heights.builders';
 import { SKYRAIL_FLATTENERS as FL } from './skyrail-heights.config';
-import { ROOF as R, SPAN as S } from './skyrail-heights.layout';
+import { EXIT_EAST_Z, FINISH_X, PLAZA_FOUNTAIN, ROOF as R, SPAN as S } from './skyrail-heights.layout';
 import { ANTENNA_POINTS, FAST_LINE_POINTS, ITEM_SPOTS, RELAY_POINTS, SPRINT_POINTS, TURBINE_LINE_POINTS, VENTS_POINTS } from './skyrail-heights.splines';
 
 type EntityInput = LevelInput['entities'][number];
@@ -14,6 +14,10 @@ const F = R.antennaFarm;
 const EAST = -90;
 const WEST = 90;
 const NORTH = 180;
+/** sh-arrival ends this far west of the finish, outside the 128u finish gate. */
+const ARRIVAL_GATE_CLEARANCE = 144;
+/** Rail Flattener patrol line, beside the deck's south edge: its aggro reaches past z = 0. */
+const RAIL_PATROL_Z = -160;
 
 /**
  * Checkpoints only advance in entity order, so main-line checkpoints come
@@ -79,10 +83,13 @@ function collectibles(): EntityInput[] {
   ];
 }
 
-/** Flatteners patrol off the line: a runner who keeps moving passes them, one who stops gets found. */
+/**
+ * Flatteners patrol beside the line: a runner who keeps hopping passes them, one who stops gets found.
+ * The rail Flattener's aggro covers the deck's z = 0 line.
+ */
 function flatteners(): EntityInput[] {
   return [
-    { type: 'flattener', id: 'flattener-rail', position: [8600, R.rail + 76, -224], splineId: 'patrol-rail', speed: FL.railSpeed, aggroRadius: FL.railAggro },
+    { type: 'flattener', id: 'flattener-rail', position: [8600, R.rail + 76, RAIL_PATROL_Z], splineId: 'patrol-rail', speed: FL.railSpeed, aggroRadius: FL.railAggro },
     { type: 'flattener', id: 'flattener-farm', position: [10300, F + 48, 280], splineId: 'patrol-farm', speed: FL.roofSpeed, aggroRadius: FL.roofAggro },
     { type: 'flattener', id: 'flattener-vents', position: [10300, 1150, 960], splineId: 'patrol-vents', speed: FL.ventsSpeed, aggroRadius: FL.ventsAggro },
     { type: 'flattener', id: 'flattener-plaza', position: [11250, P + 48, 300], splineId: 'patrol-plaza', speed: FL.roofSpeed, aggroRadius: FL.roofAggro },
@@ -90,7 +97,7 @@ function flatteners(): EntityInput[] {
 }
 
 export const PATROL_SPLINES: readonly SplineInput[] = [
-  { id: 'patrol-rail', points: [[8600, R.rail + 76, -224], [9200, R.rail + 76, -224]] },
+  { id: 'patrol-rail', points: [[8600, R.rail + 76, RAIL_PATROL_Z], [9200, R.rail + 76, RAIL_PATROL_Z]] },
   {
     id: 'patrol-farm',
     closed: true,
@@ -141,15 +148,24 @@ export function levelEntities(): EntityInput[] {
 
 export function levelTriggers(): TriggerInput[] {
   return [
-    { id: 'sh-arrival', kind: 'event', event: 'sh-arrival', min: [96, R.station, -384], max: [224, R.station + 200, 384] },
+    // Arriving at Plain's plaza at the end of the run. It sits across the fountain bend, before the
+    // finish gate (ROUTE_FINISH_RADIUS round FINISH_X): main-skyrail-run needs the reach before the finish.
+    {
+      id: 'sh-arrival',
+      kind: 'event',
+      event: 'sh-arrival',
+      min: [PLAZA_FOUNTAIN.x[0], P, -512],
+      max: [FINISH_X - ARRIVAL_GATE_CLEARANCE, P + 200, 512],
+    },
     { id: 'sh-gradient-koi-ledge', kind: 'event', event: 'sh-gradient-koi-ledge', min: [10500, R.koiDeck, -1280], max: [10848, R.koiDeck + 128, -1000] },
     { id: 'sh-exit-west', kind: 'area-exit', targetArea: 'lagoon-key', min: [S.station[0], R.station, -384], max: [S.station[0] + 128, R.station + 200, 384] },
+    // North-east corner of the plaza, clear of the runout past the finish (a fast finish carries Wren east, then south).
     {
       id: 'sh-exit-east',
       kind: 'area-exit',
       targetArea: 'lagoon-key',
-      min: [S.turbinePlaza[1] - 128, P, -512],
-      max: [S.turbinePlaza[1], P + 200, 512],
+      min: [S.turbinePlaza[1] - 128, P, EXIT_EAST_Z[0]],
+      max: [S.turbinePlaza[1], P + 200, EXIT_EAST_Z[1]],
     },
   ];
 }

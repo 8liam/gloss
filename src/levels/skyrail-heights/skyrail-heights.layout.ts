@@ -42,3 +42,22 @@ export const SPAN = {
 
 /** The main line's finish, in front of Plain's broadcast screen. */
 export const FINISH_X = 11904;
+
+/**
+ * The plaza fountain stands on the old z = 0 line just before the finish, so
+ * the fast line weaves round its south side. Kept north of z = -40 so the
+ * side legs that cross the plaza at z = -100 pass it.
+ */
+export const PLAZA_FOUNTAIN = { x: [11620, 11740], z: [-40, 200], height: 160 } as const;
+
+/** Where the fast line rounds the fountain (south side), and where it joins the plaza. */
+export const PLAZA_WEAVE = { entry: [11480, 0], apex: [11680, -200] } as const;
+
+/** Where the player ends up after Plain's broadcast: the start of the exit to the hub. */
+export const PLAIN_SPOT = [11960, -380] as const;
+
+/**
+ * Z span of the east exit trigger: the north end of the plaza's east edge.
+ * The finish runout and the turn to Plain sweep the edge south of z = 0.
+ */
+export const EXIT_EAST_Z = [640, 960] as const;
