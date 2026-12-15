@@ -1,0 +1,172 @@
+.gloss-ui .boot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse 70% 55% at 50% 42%, #0a3b7a 0%, #04173f 55%, #010818 100%);
+  color: var(--white);
+}
+
+.gloss-ui .boot__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.gloss-ui .boot__orb-wrap {
+  position: relative;
+  width: 132px;
+  height: 160px;
+}
+
+.gloss-ui .boot__orb {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  animation: boot-glow 2.4s ease-in-out infinite;
+}
+
+.gloss-ui .boot__orb-reflect {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(115, 222, 215, 0.45), transparent 70%);
+}
+
+.gloss-ui .boot__os {
+  margin: 0;
+  font: 300 26px/1.2 var(--font-ui);
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 18px rgba(115, 222, 215, 0.55);
+}
+
+.gloss-ui .boot__bar {
+  display: flex;
+  gap: 3px;
+  width: 340px;
+  height: 16px;
+  padding: 3px;
+  border-radius: 4px;
+  border: 1px solid rgba(158, 186, 214, 0.6);
+  background: linear-gradient(to bottom, #02102c, #08214f);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.gloss-ui .boot__seg {
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.05);
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+.gloss-ui .boot__seg.is-lit {
+  background: linear-gradient(to bottom, #d6f5b4 0%, var(--glass-green-hi) 45%, var(--glass-green) 55%, #5fb84a 100%);
+  box-shadow: 0 0 6px rgba(159, 205, 97, 0.7);
+}
+
+.gloss-ui .boot__status {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 14px;
+  color: #d0e0ec;
+}
+
+.gloss-ui .boot__skip {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+}
+
+.gloss-ui .boot__hint {
+  position: absolute;
+  left: 24px;
+  bottom: 20px;
+  margin: 0;
+  font-size: 13px;
+  color: #a3c5dc;
+}
+
+.gloss-ui .boot__dim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(1, 8, 24, 0.62);
+  backdrop-filter: grayscale(0.7) brightness(0.7);
+  -webkit-backdrop-filter: grayscale(0.7) brightness(0.7);
+  animation: boot-fade 300ms ease;
+}
+
+.gloss-ui .boot__prompt {
+  width: min(520px, calc(100vw - 32px));
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(244, 248, 252, 0.95);
+  color: var(--ink);
+}
+
+.gloss-ui .boot__prompt-title {
+  padding: 12px 16px;
+  font: 600 15px/1 var(--font-ui);
+  color: var(--white);
+  background: linear-gradient(to bottom, #3f8a3a 0%, #2f7a2c 50%, #236b21 51%, #3a8f36 100%);
+  text-shadow: 0 1px 1px rgba(0, 40, 0, 0.6);
+}
+
+.gloss-ui .boot__prompt-body {
+  display: flex;
+  gap: 16px;
+  padding: 20px 20px 8px;
+}
+
+.gloss-ui .boot__prompt-icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.gloss-ui .boot__prompt-q {
+  margin: 0 0 8px;
+  font: 600 17px/1.35 var(--font-ui);
+  color: var(--ink);
+}
+
+.gloss-ui .boot__prompt-detail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.gloss-ui .boot__prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid rgba(158, 186, 214, 0.6);
+  background: linear-gradient(to bottom, #eef3f8, #dfe8f1);
+}
+
+.gloss-ui .boot__prompt-actions .pill {
+  min-width: 96px;
+}
+
+@keyframes boot-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 12px rgba(115, 222, 215, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 28px rgba(178, 228, 142, 0.85));
+  }
+}
+
+@keyframes boot-fade {
+  from {
+    opacity: 0;
+  }
+}
