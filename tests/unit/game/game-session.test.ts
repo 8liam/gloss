@@ -58,6 +58,17 @@ describe('NPC interaction', () => {
     expect(ofType(events, 'quest/started').map((e) => e.questId)).toContain('lk-orb-ferry');
   });
 
+  it('does not re-open a dialogue closed while interact is still held', () => {
+    const { session, events } = npcSession();
+    session.step(frame({ interact: true }));
+    expect(session.closeDialogue()).toBe(true);
+    stepFor(session, 0.2, frame({ interact: true }));
+    expect(ofType(events, 'interact')).toHaveLength(1);
+    session.step(frame());
+    session.step(frame({ interact: true }));
+    expect(ofType(events, 'interact')).toHaveLength(2);
+  });
+
   it('ignores ambient-only NPCs and NPCs out of range', () => {
     const { session, events } = createSession({ levels: fixtureLevels(withNpcs) });
     session.enterArea('lagoon-key');
@@ -237,7 +248,9 @@ describe('Dash ghosts', () => {
     () => {
       const store = new MemoryGhostStore();
       const levels = fixtureLevels();
-      const bus = createSession().session.bus;
+      const bus = new EventBus((error) => {
+        throw error;
+      });
       const session = new GameSession({ levels, bus, ghostStore: store, ghostRoutes: () => [ROUTE_ID] });
       const events: { type: string; ghost?: boolean; beatGhost?: boolean | null }[] = [];
       bus.on('route/started', (e) => events.push(e));
