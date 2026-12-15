@@ -1,0 +1,363 @@
+.gloss-ui .title {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.gloss-ui .title__wallpaper,
+.gloss-ui .title__wallpaper-css {
+  position: absolute;
+  inset: 0;
+}
+
+.gloss-ui .title__desk {
+  position: absolute;
+  inset: 0 260px 0 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.gloss-ui .title__main-window {
+  width: 360px;
+}
+
+.gloss-ui .title__wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 4px 0 18px;
+}
+
+.gloss-ui .title__logo {
+  font: 800 54px/1 var(--font-ui);
+  letter-spacing: 0.04em;
+  color: transparent;
+  background: linear-gradient(to bottom, #4fb5e8 0%, var(--sky-zenith) 48%, var(--glass-blue) 52%, #2b9dd4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.9)) drop-shadow(0 3px 6px rgba(4, 73, 153, 0.35));
+}
+
+.gloss-ui .title__tagline {
+  margin-top: 6px;
+  font: 400 14px/1 var(--font-ui);
+  color: var(--ink-soft);
+}
+
+.gloss-ui .title__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gloss-ui .title__menu .pill {
+  width: 100%;
+}
+
+.gloss-ui .title__menu-main {
+  font-size: 17px;
+  padding: 12px 24px;
+}
+
+.gloss-ui .title__continue-meta {
+  margin: -4px 0 2px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.gloss-ui .title__continue-meta:empty {
+  display: none;
+}
+
+.gloss-ui .title__quit {
+  margin-top: 6px;
+  background: linear-gradient(to bottom, #f3f3f2 0%, #d9dad8 50%, #a3a19c 51%, #cfd0ce 100%);
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Sidebar gadgets. */
+.gloss-ui .title__sidebar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: linear-gradient(to left, rgba(2, 26, 97, 0.35), rgba(2, 26, 97, 0.1));
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.gloss-ui .gadget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 10px;
+  border-radius: 14px;
+  text-align: center;
+  background: linear-gradient(to bottom, rgba(244, 248, 252, 0.86), rgba(226, 235, 246, 0.76));
+}
+
+.gloss-ui .gadget__title {
+  align-self: stretch;
+  margin: 0;
+  font: 700 11px/1 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--glass-blue);
+}
+
+.gloss-ui .gadget__big {
+  display: block;
+  font: 600 22px/1.1 var(--font-ui);
+  color: var(--ink);
+}
+
+.gloss-ui .gadget__caption {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* Clock. */
+.gloss-ui .clock__face {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 3px solid #d9dad8;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 18%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(circle at 50% 60%, #ffffff 0%, #e2ebf6 70%, #9ebad6 100%);
+  box-shadow:
+    0 3px 8px rgba(2, 26, 97, 0.35),
+    inset 0 0 0 1px rgba(124, 121, 116, 0.6);
+}
+
+.gloss-ui .clock__tick {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  background: var(--ink);
+  transform-origin: 1px 38px;
+}
+
+.gloss-ui .clock__hand {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  border-radius: 2px;
+  transform-origin: 50% 100%;
+  background: var(--ink);
+}
+
+.gloss-ui .clock__hand.is-hour {
+  width: 4px;
+  height: 21px;
+  margin-left: -2px;
+}
+
+.gloss-ui .clock__hand.is-minute {
+  width: 2px;
+  height: 31px;
+  margin-left: -1px;
+  background: var(--glass-blue);
+}
+
+.gloss-ui .clock__pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--sky-zenith);
+}
+
+/* Weather. */
+.gloss-ui .weather__now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gloss-ui .weather__icon {
+  width: 64px;
+  height: 48px;
+}
+
+.gloss-ui .weather__days {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  align-self: stretch;
+}
+
+.gloss-ui .weather__day {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 2px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(158, 186, 214, 0.3);
+}
+
+.gloss-ui .weather__day strong {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+/* Gloss usage dial. */
+.gloss-ui .meter-gadget__dial {
+  position: relative;
+  width: 96px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 48px 48px 0 0;
+  background: conic-gradient(from 270deg at 50% 100%, var(--aqua-shallow) 0deg, var(--lime) 120deg, #e07a1f 180deg, transparent 180deg);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.gloss-ui .meter-gadget__dial::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -32px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--glass-white);
+}
+
+.gloss-ui .meter-gadget__needle {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 0;
+  width: 3px;
+  height: 42px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: 50% 100%;
+  transform: rotate(98deg);
+  animation: meter-wobble 1.6s ease-in-out infinite alternate;
+}
+
+/* Fish tank. */
+.gloss-ui .fish__tank {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid rgba(158, 186, 214, 0.9);
+  background:
+    radial-gradient(ellipse 60% 30% at 50% 0%, rgba(255, 255, 255, 0.6), transparent 70%),
+    linear-gradient(to bottom, #73ded7, #018ddb 70%, #064e94);
+}
+
+.gloss-ui .fish__fish {
+  position: absolute;
+  width: 32px;
+  height: 20px;
+  animation: fish-swim 9s linear infinite;
+}
+
+.gloss-ui .fish__fish.is-a {
+  top: 10px;
+}
+
+.gloss-ui .fish__fish.is-b {
+  top: 22px;
+  animation-duration: 13s;
+  animation-delay: -6s;
+}
+
+/* Wallpaper picker. */
+.gloss-ui .wallpaper__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  align-self: stretch;
+}
+
+.gloss-ui .wallpaper__thumb {
+  position: relative;
+  height: 38px;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(2, 26, 97, 0.3);
+}
+
+.gloss-ui .wallpaper__thumb > * {
+  position: absolute;
+  inset: 0;
+}
+
+.gloss-ui .wallpaper__thumb .aurora::after {
+  display: none;
+}
+
+.gloss-ui .wallpaper__thumb[aria-checked='true'] {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 2px var(--grass), 0 1px 3px rgba(2, 26, 97, 0.3);
+}
+
+/* Quit joke. */
+.gloss-ui .title__modal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 26, 97, 0.3);
+}
+
+.gloss-ui .title__quit-window {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.gloss-ui .title__quit-body {
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.gloss-ui .title__quit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@keyframes meter-wobble {
+  to {
+    transform: rotate(84deg);
+  }
+}
+
+@keyframes fish-swim {
+  from {
+    left: 110%;
+  }
+  to {
+    left: -30%;
+  }
+}
