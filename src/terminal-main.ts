@@ -59,6 +59,7 @@ async function main(args: readonly string[]): Promise<number> {
   const app = runApp(gloss.options);
   stop = () => app.stop();
   const code = await app.done();
+  if (benchSeconds === null) gloss.runtime.persist();
   gloss.runtime.dispose();
   if (benchResult) process.stderr.write(`${JSON.stringify(benchResult, null, 2)}\n`);
   return code;

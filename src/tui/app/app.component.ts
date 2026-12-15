@@ -94,12 +94,14 @@ export function createGlossApp(options: GlossAppOptions): GlossApp {
     else if (action === 'minimize') runtime.pip('minimize-clicked');
     else {
       runtime.setPaused(false);
+      runtime.persist();
       go({ kind: 'title' });
     }
   };
 
   const pause = (): void => {
     runtime.setPaused(true);
+    runtime.persist();
     go({ kind: 'paused' });
   };
 

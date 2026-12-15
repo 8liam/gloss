@@ -77,6 +77,13 @@ export class GameRuntime {
     return ok;
   }
 
+  /** Write the live save now: on pause, quit to title and exit, so playtime since the last autosave is kept. */
+  persist(): void {
+    if (!this.session.sim) return;
+    const save = structuredClone(this.session.save);
+    this.options.stores.save.update(() => save);
+  }
+
   markBootSeen(): void {
     this.session.markBootSeen();
   }
