@@ -75,7 +75,7 @@ export const ANTENNA_POINTS: readonly Vec3Tuple[] = [
 export const ITEM_SPOTS = {
   wallpaper: [11800, R.turbineHub + 40, 2620],
   gadget: [11420, P + 40, 768],
-  fish: [10640, R.koiDeck + 40, -1520],
+  fish: [10660, R.koiDeck + 40, -1060],
 } as const satisfies Record<string, Vec3Tuple>;
 
 const itemFoot = (spot: Vec3Tuple): Vec3Tuple => [spot[0], spot[1] - 32, spot[2]];
@@ -123,17 +123,16 @@ export const WALKTHROUGH_SPLINES = {
     foot(11480, P, -700),
     foot(11330, P, -1000),
     foot(11160, P, -1120),
-    foot(11070, R.turbinePlaza - 160, -1330),
-    foot(11000, R.turbinePlaza - 260, -1380),
-    foot(10860, R.koiDeck + 160, -1390),
-    foot(10700, R.koiDeck, -1450),
+    foot(11060, 820, -1360),
+    foot(10900, 660, -1380),
+    foot(10700, 560, -1220),
     itemFoot(ITEM_SPOTS.fish),
   ],
   koiReturn: [
     itemFoot(ITEM_SPOTS.fish),
-    foot(10460, R.koiDeck, -1560),
-    foot(10300, R.koiReturn, -1560),
-    foot(9720, R.koiReturn, -1560),
+    foot(10660, R.koiDeck, -1250),
+    foot(10660, R.koiReturn, -1420),
+    foot(9720, R.koiReturn, -1420),
     foot(9696, R.koiReturn, -1324),
     foot(9696, R.rail, -1324),
     foot(9696, R.rail, -1100),

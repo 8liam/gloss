@@ -20,8 +20,8 @@ export const ROOF = {
   turbineHub: 1472,
   relay2: 864,
   relay3: 704,
-  koiDeck: 512,
-  koiReturn: 384,
+  koiDeck: 384,
+  koiReturn: 256,
   antennaTop: 1920,
   koiTowers: 2048,
 } as const;

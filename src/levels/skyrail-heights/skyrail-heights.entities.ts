@@ -121,7 +121,7 @@ function sounds(): EntityInput[] {
 /** Visual water: the koi pond, and the rooftop garden's reflecting pool (over solid roof). */
 function water(): EntityInput[] {
   return [
-    { type: 'water', id: 'water-koi-pond', position: [10660, R.koiDeck + 2, -1380], size: [200, 140] },
+    { type: 'water', id: 'water-koi-pond', position: [10670, R.koiDeck + 2, -1110], size: [180, 140] },
     { type: 'water', id: 'water-garden-pool', position: [4400, R.garden + 1, 300], size: [360, 160] },
   ];
 }
@@ -142,7 +142,7 @@ export function levelEntities(): EntityInput[] {
 export function levelTriggers(): TriggerInput[] {
   return [
     { id: 'sh-arrival', kind: 'event', event: 'sh-arrival', min: [96, R.station, -384], max: [224, R.station + 200, 384] },
-    { id: 'sh-gradient-koi-ledge', kind: 'event', event: 'sh-gradient-koi-ledge', min: [10400, R.koiDeck, -1700], max: [10848, R.koiDeck + 128, -1300] },
+    { id: 'sh-gradient-koi-ledge', kind: 'event', event: 'sh-gradient-koi-ledge', min: [10500, R.koiDeck, -1280], max: [10848, R.koiDeck + 128, -1000] },
     { id: 'sh-exit-west', kind: 'area-exit', targetArea: 'lagoon-key', min: [S.station[0], R.station, -384], max: [S.station[0] + 128, R.station + 200, 384] },
     {
       id: 'sh-exit-east',

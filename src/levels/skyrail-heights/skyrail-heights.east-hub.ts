@@ -12,8 +12,8 @@ import { ROOF as R, SPAN as S } from './skyrail-heights.layout';
  *   Flattener that outruns a walker. Bhop.
  * - Farm ramp: back up from the plaza to the farm.
  * - Antenna boost: maintenance ladder up the tallest mast. Ladder.
- * - Koi pond: a deck behind a slot between two towers. Only a jump that
- *   bends mid-air threads the slot. Air-strafe.
+ * - Koi pond: a deck in a notch between two towers, reached only by a
+ *   jump that hooks round a tower corner in mid-air. Air-strafe.
  * - Sprint platform: east end of the maglev deck, up the koi-return tower.
  */
 
@@ -81,23 +81,25 @@ function antenna(): BrushInput[] {
 }
 
 /**
- * Koi pond. Tower K stands along the farm's south edge, tower K2 south of
- * it, both 2048 tall. The slot between them (z -1460..-1300, x 10848..11040)
- * is 160u wide and 192u long. A straight line from the plaza needs a slope
- * of at least 2.8 (z per x) to get under K, and at most 0.57 to stay in the
- * slot, so only a jump that bends mid-air threads it. Wall W keeps the deck
- * out of reach from the koi-return roof and the sprint tower.
+ * Koi pond. The deck sits in a notch cut into the south side of a row of
+ * glass towers (the pond between two towers), open only to the south. From
+ * the plaza lobe, north-east of the notch, a jump has to pass south of the
+ * east tower's corner and then turn back north into the notch: more than a
+ * right angle of bend. A straight jump hits the tower; sliding along its
+ * south face carries Wren west, never north. Relay roof 2 is screened by
+ * the lift shaft, and the koi-return roof below is 128u too low to climb.
  */
 function koi(): BrushInput[] {
   return [
-    building('koi-tower-k', [S.antennaFarm[0], 11040], [-1300, -512], R.koiTowers, 'glass', ['landmark']),
-    building('koi-tower-k2', [10848, 11040], [-1900, -1460], R.koiTowers, 'glass', ['landmark']),
+    building('koi-tower-west', [S.antennaFarm[0], 10500], [-1300, -512], R.koiTowers, 'glass', ['landmark']),
+    building('koi-tower-east', [10848, 11040], [-1300, -512], R.koiTowers, 'glass', ['landmark']),
+    building('koi-tower-back', [10500, 10848], [-1000, -512], R.koiTowers, 'glass'),
     building('turbine-plaza-lobe', [S.turbinePlaza[0], 11400], [-1150, -1024], R.turbinePlaza, 'tile'),
-    building('koi-deck', [10400, 10848], [-1700, -1300], R.koiDeck, 'wood'),
-    building('koi-return', [9600, 10400], [-1800, -1300], R.koiReturn, 'concrete'),
-    building('koi-wall', [9792, 10400], [-1460, -1316], R.koiTowers, 'glass'),
-    box('koi-pond-rim', [10560, R.koiDeck, -1460], [10760, R.koiDeck + 8, -1452], 'chrome'),
-    decor('koi-lily-pads', [10580, R.koiDeck + 1, -1440], [10740, R.koiDeck + 2, -1320], 'foliage'),
+    building('koi-deck', [10500, 10848], [-1280, -1000], R.koiDeck, 'wood'),
+    building('koi-return', [9600, 10848], [-1800, -1280], R.koiReturn, 'concrete'),
+    building('relay-lift-shaft', [11200, 11260], [-1800, -1200], R.koiTowers, 'glass'),
+    box('koi-pond-rim', [10560, R.koiDeck, -1200], [10790, R.koiDeck + 8, -1192], 'chrome'),
+    decor('koi-lily-pads', [10580, R.koiDeck + 1, -1180], [10760, R.koiDeck + 2, -1040], 'foliage'),
   ];
 }
 
