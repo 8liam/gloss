@@ -7,5 +7,5 @@ export { AUTOSAVE_PRIORITY, AUTOSAVE_REASONS, DIALOGUE_BLOCKS_MOVEMENT, MAX_REST
 export type * from './game.types';
 export { districtName, listDistricts, lockedExitHint, parseAreaArg, unlockQuestTitle, type AreaArg, type District } from './districts';
 export { AREA_FLAG, DISTRICT_BLURBS, DISTRICT_ORDER, DISTRICT_TEXT } from './districts.config';
-export { areaExits, bearingTo, exitWaypoint, nearestExit, objectiveWaypoint, pickWaypoint, type AreaExit, type Bearing, type MutableBearing, type Waypoint } from './waypoint';
+export { areaExits, bearingTo, exitWaypoint, nearestExit, objectiveWaypoint, type AreaExit, type Bearing, type MutableBearing, type Waypoint } from './waypoint';
 export { COMPASS_ARROWS, UNITS_PER_METRE, WAYPOINT_TEXT } from './waypoint.config';

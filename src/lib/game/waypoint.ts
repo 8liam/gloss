@@ -106,22 +106,6 @@ export function objectiveWaypoint(
 }
 
 /**
- * Where the compass points: the objective waypoint, else the nearest exit.
- */
-export function pickWaypoint(
-  level: Level,
-  player: readonly [number, number, number],
-  active: { readonly quest: Quest; readonly objective: Objective } | null,
-  carryingOrb: boolean,
-): Waypoint | null {
-  const exits = areaExits(level);
-  const target = objectiveWaypoint(level, active, carryingOrb, exits);
-  if (target) return target;
-  const nearest = nearestExit(exits, player);
-  return nearest ? exitWaypoint(level, nearest.target, exits) : null;
-}
-
-/**
  * Arrow and distance from the player to a waypoint. `yaw` uses the library
  * convention: 0 faces -Z, positive turns toward -X.
  */
