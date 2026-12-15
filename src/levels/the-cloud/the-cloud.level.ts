@@ -45,7 +45,7 @@ export const level: LevelInput = {
     { id: 'wt-ascent', points: LINES.wtAscent.points },
     { id: 'wt-packets', points: LINES.wtPackets.points },
     { id: 'wt-gauntlet', points: LINES.wtGauntlet.points },
-    { id: 'wt-exit', points: LINES.wtExit.points },
+    { id: 'exit-lagoon-key', points: LINES.exitLagoonKey.points },
   ],
   routes: [
     { id: TC_ROUTES.gauntlet, kind: 'fast-line', splineId: 'tc-gauntlet-line', parSeconds: TC_PARS.gauntlet, hints: LINES.gauntletRoute.hints },

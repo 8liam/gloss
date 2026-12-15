@@ -14,6 +14,7 @@ import {
 } from '../../../src/lib/contracts';
 import { Autopilot, GameSim } from '../../../src/lib/sim';
 import { FINAL_CHOICE_ID, getStoryData, StoryRuntime } from '../../../src/lib/story';
+import { PLAYTHROUGH } from '../../../src/lib/game/playthrough/playthrough.config';
 import { ROUTE_FINISH_RADIUS, ROUTE_GATE_HALF_HEIGHT, ROUTE_RESTART_DISTANCE } from '../../../src/lib/sim/routes/routes.config';
 import { yawFacing } from '../../../src/utils/math/angles';
 import { distanceXZ } from '../../../src/utils/math/tuple';
@@ -32,8 +33,6 @@ import { walkthrough } from '../../../src/levels/the-cloud/the-cloud.walkthrough
  */
 
 const TICK_HZ = 64;
-/** A leg must start within this of the player (XZ), as in the playthrough driver. */
-const LEG_START_TOLERANCE = 256;
 /** An interact step walks straight at the entity until this close (XZ). */
 const INTERACT_DISTANCE = 40;
 const INTERACT_WALK_SECONDS = 8;
@@ -87,7 +86,9 @@ function play(includeOptional: boolean): Playthrough {
     const start = spline.points[0];
     const end = spline.points[spline.points.length - 1];
     if (!start || !end) throw new Error(`leg ${leg.id}: empty spline`);
-    expect(distanceXZ(feet(), start), `leg ${leg.id} starts near the player`).toBeLessThanOrEqual(LEG_START_TOLERANCE);
+    // Same tolerances as the playthrough driver.
+    expect(distanceXZ(feet(), start), `leg ${leg.id} starts near the player`).toBeLessThanOrEqual(PLAYTHROUGH.legStartTolerance);
+    expect(Math.abs(feet()[1] - start[1]), `leg ${leg.id} starts level with the player`).toBeLessThanOrEqual(PLAYTHROUGH.legStartHeightTolerance);
 
     const route: LevelRoute = { id: leg.id, kind: 'fast-line', splineId: spline.id, parSeconds: leg.maxSeconds, hints: leg.hints };
     const pilot = new Autopilot(route, spline);
@@ -147,8 +148,8 @@ function play(includeOptional: boolean): Playthrough {
   };
 
   for (const leg of wt.legs) if (includeOptional || !leg.optional) runLeg(leg);
-  // After the ending: walk from the council to the lift home. Not a walkthrough leg, because the choice ends the game.
-  runLeg({ id: 'tc-lift-home', splineId: 'wt-exit', hints: [], maxSeconds: TC_LEG_SECONDS.exit, optional: false, then: [] });
+  // After the ending: walk from the council to the lift home on the driver's exit spline. Not a walkthrough leg, because the choice ends the game.
+  runLeg({ id: 'tc-lift-home', splineId: `${PLAYTHROUGH.exitSplinePrefix}lagoon-key`, hints: [], maxSeconds: TC_LEG_SECONDS.exit, optional: false, then: [] });
   story.dispose();
   return { events, restoredAtTrigger, legSeconds, save };
 }
@@ -193,6 +194,15 @@ describe('the-cloud walkthrough', () => {
         const order = storyOrder(result.events);
         for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
+      });
+
+      it('plays Pip\'s confession from the tc-server-hall trigger itself, never a hand-sent talk event', () => {
+        const entered = indexOf(result.events, (e) => e.type === 'trigger/entered' && e.triggerId === 'tc-server-hall');
+        expect(result.events[entered]).toMatchObject({ event: 'talk:pip-confession' });
+        const ended = indexOf(result.events, (e) => e.type === 'dialogue/ended' && e.dialogueId === 'pip-confession');
+        expect(ended).toBeGreaterThan(entered);
+        expect(result.events.slice(entered + 1, ended).some((e) => e.type === 'dialogue/line' && e.speaker === 'pip')).toBe(true);
+        expect(result.events.some((e) => e.type === 'interact' && e.event === 'talk:pip-confession')).toBe(false);
       });
 
       it('has repainted half the flattened floors before Pip confesses', () => {

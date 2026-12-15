@@ -1,5 +1,5 @@
 import { box, slab } from './the-cloud.builders';
-import { TC_CHECKPOINT_RADIUS, TC_PACKETS, TC_SOUND_RADIUS } from './the-cloud.config';
+import { TC_CHECKPOINT_RADIUS, TC_LAYOUT, TC_PACKETS, TC_SOUND_RADIUS } from './the-cloud.config';
 import { PACKETS_START } from './the-cloud.lines';
 import type { BrushInput, Section } from './the-cloud.types';
 
@@ -14,9 +14,9 @@ import type { BrushInput, Section } from './the-cloud.types';
  * past the finish gate.
  * The island sits 128u above the spawn shelf: you drop back down, never up.
  */
-const LOBBY_EDGE_X = 2364;
-const LANE_Z = -1100;
-const LOBBY_Y = 896;
+const LOBBY_EDGE_X = TC_LAYOUT.lobbyEdgeX;
+const LANE_Z = TC_LAYOUT.packetLaneZ;
+const LOBBY_Y = TC_LAYOUT.lobbyY;
 
 function packetBrushes(): { brushes: BrushInput[]; lastMinX: number; lastTopY: number } {
   const { length, seam, drop, count, halfWidth } = TC_PACKETS;
@@ -57,6 +57,6 @@ export const packets: Section = {
   ],
   triggers: [
     // Anything that drops out of the stream or misses the island goes back to the stream's start.
-    { id: 'packets-fall', kind: 'kill', min: [-2200, -600, -1600], max: [2364, -400, -840], checkpointId: 'cp-packets' },
+    { id: 'packets-fall', kind: 'kill', min: [-2200, -600, -1600], max: [LOBBY_EDGE_X, -400, -840], checkpointId: 'cp-packets' },
   ],
 };

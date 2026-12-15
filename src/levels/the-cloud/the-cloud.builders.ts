@@ -1,5 +1,5 @@
 import type { MaterialId, Vec3Tuple } from '../../lib/contracts';
-import { TC_SLAB, TC_SURF } from './the-cloud.config';
+import { TC_RACK, TC_SLAB, TC_SURF } from './the-cloud.config';
 import type { BrushInput, BrushOptions, LinePiece, SurfRampSpec } from './the-cloud.types';
 
 /** Procedural builders for the Cloud's repeated structures. The run goes +X, Y is up. */
@@ -74,8 +74,7 @@ export function puff(id: string, x: readonly [number, number], z: readonly [numb
  * render-only screen strips on the face toward the aisle.
  */
 export function rackRow(idPrefix: string, x: readonly [number, number], z: readonly [number, number], floorY: number, height: number): BrushInput[] {
-  const rackLength = 160;
-  const gap = 16;
+  const { length: rackLength, gap } = TC_RACK;
   const facesPlusZ = z[0] < 0;
   const faceZ = facesPlusZ ? z[1] : z[0];
   const out: BrushInput[] = [];

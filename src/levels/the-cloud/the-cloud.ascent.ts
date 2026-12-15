@@ -1,6 +1,5 @@
 import { box, dataPillar, puff, rackRow, slab } from './the-cloud.builders';
-// LOBBY_Y must match LOBBY_POINT[1] - 8 in the-cloud.lines.ts.
-import { TC_CHECKPOINT_RADIUS, TC_FLATTENERS, TC_SOUND_RADIUS } from './the-cloud.config';
+import { TC_CHECKPOINT_RADIUS, TC_FLATTENERS, TC_LAYOUT, TC_SOUND_RADIUS } from './the-cloud.config';
 import { LOBBY_POINT, SPAWN_POINT } from './the-cloud.lines';
 import type { Section } from './the-cloud.types';
 
@@ -15,7 +14,8 @@ import type { Section } from './the-cloud.types';
  *   tower  y ..896 x 2300..2364   (ladder on its -X face)
  *   lobby  y 896   x 2364..4400, z -1300..600
  */
-const LOBBY_Y = 896;
+const LOBBY_Y = TC_LAYOUT.lobbyY;
+const LOBBY_EDGE_X = TC_LAYOUT.lobbyEdgeX;
 
 export const ascent: Section = {
   brushes: [
@@ -28,17 +28,17 @@ export const ascent: Section = {
     ...puff('puff-2', [1900, 2300], [-256, 256], 128, 160),
 
     // Rack tower: the first server rack you meet, tall enough to climb into the Cloud.
-    box([2300, -200, -160], [2364, LOBBY_Y, 160], 'metal', { id: 'rack-tower', tags: ['landmark'] }),
+    box([2300, -200, -160], [LOBBY_EDGE_X, LOBBY_Y, 160], 'metal', { id: 'rack-tower', tags: ['landmark'] }),
     box([2296, 200, -150], [2298, LOBBY_Y - 40, -40], 'screen', { solid: false }),
     box([2296, 200, 40], [2298, LOBBY_Y - 40, 150], 'screen', { solid: false }),
     box([2280, LOBBY_Y + 120, -200], [2380, LOBBY_Y + 136, 200], 'chrome', { solid: false, tags: ['landmark'] }),
 
     // Lobby deck: a glass floor laid over the cloud, server racks along the north wall.
-    slab([2364, 4400], [-1300, 600], LOBBY_Y, 'glass', { id: 'lobby-deck', tags: ['route'] }),
+    slab([LOBBY_EDGE_X, 4400], [-1300, 600], LOBBY_Y, 'glass', { id: 'lobby-deck', tags: ['route'] }),
     ...rackRow('lobby-rack', [2700, 4300], [480, 560], LOBBY_Y, 192),
     ...dataPillar([2450, -700], LOBBY_Y, 420, 96),
     ...dataPillar([4300, 520], LOBBY_Y, 520, 128),
-    box([2364, LOBBY_Y - 400, -1300], [4400, LOBBY_Y - 32, 600], 'cloud', { solid: false }),
+    box([LOBBY_EDGE_X, LOBBY_Y - 400, -1300], [4400, LOBBY_Y - 32, 600], 'cloud', { solid: false }),
   ],
   ladders: [{ id: 'rack-ladder', min: [2296, 128, -32], max: [2300, LOBBY_Y + 16, 32], facing: [-1, 0, 0] }],
   entities: [

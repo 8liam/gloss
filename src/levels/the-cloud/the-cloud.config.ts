@@ -28,6 +28,25 @@ export const TC_SURF = {
   landingOffset: [900, -512],
 } as const;
 
+/** Fixed heights and edges the section modules share. Source units. */
+export const TC_LAYOUT = {
+  /** Top of the lobby deck, where the climb ends and the gauntlet and packet stream start. */
+  lobbyY: 896,
+  /** West edge of the lobby deck: the rack tower's east face, and where the packet stream hangs off. */
+  lobbyEdgeX: 2364,
+  /** Z of the packet stream's centre line, south of the lobby. */
+  packetLaneZ: -1100,
+} as const;
+
+/** The original servers' hall: where it starts along the run, and its floor. */
+export const TC_HALL = {
+  x0: 11400,
+  floorY: -640,
+} as const;
+
+/** Server rack bodies in a rack row: length along the row, and the gap between racks. */
+export const TC_RACK = { length: 160, gap: 16 } as const;
+
 /** Floor slab thickness for decks, bridges and packets. */
 export const TC_SLAB = 32;
 

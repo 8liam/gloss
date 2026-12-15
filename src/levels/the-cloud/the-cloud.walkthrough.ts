@@ -9,8 +9,9 @@ import { LINES } from './the-cloud.lines';
  * original servers (finish
  * tc-gauntlet, repaint the flat floors, Pip's confession at the door), the
  * final council and choice. The choice ends the game, so no leg follows it;
- * the lift home (`tc-lift-home`, spline `wt-exit`) is driven by the
- * walkthrough test after the choice instead.
+ * the lift home (`tc-lift-home`, spline `exit-lagoon-key`, which the
+ * playthrough driver walks to leave the area) is driven by the walkthrough
+ * test after the choice instead.
  */
 export const walkthrough: WalkthroughInput = {
   area: 'the-cloud',
