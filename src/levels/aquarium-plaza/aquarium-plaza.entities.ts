@@ -35,7 +35,7 @@ const collectibles: EntityInput[] = [
   { type: 'fish', id: 'fish-chrome-clownfish', position: [1040, 260, 2512], fishId: 'chrome-clownfish' },
   { type: 'fish', id: 'fish-bevel-tetra', position: [4000, 118, 2690], fishId: 'bevel-tetra' },
   { type: 'gadget', id: 'gadget-weather', position: [8000, 356, 2540], gadgetId: 'weather-gadget' },
-  { type: 'wallpaper', id: 'wallpaper-bubble-dawn', position: [4110, 210, 1565], wallpaperId: 'bubble-dawn' },
+  { type: 'wallpaper', id: 'wallpaper-bubble-dawn', position: [4130, 320, 1515], wallpaperId: 'bubble-dawn' },
 ];
 
 const deliveries: EntityInput[] = [
@@ -43,7 +43,7 @@ const deliveries: EntityInput[] = [
   { type: 'orb-dropoff', id: 'orb-kiosk', position: [4000, 40, 1000], deliveryId: 'ap-kiosk-refill', radius: 96 },
 ];
 
-/** Flatteners patrol the flattened quarter, where a stop is most tempting. */
+/** Flatteners patrol the flattened quarter, where a stop is most tempting, and the long plaza run of the fast line. */
 const flatteners: EntityInput[] = [
   { type: 'flattener', id: 'flattener-clownfish-tank', position: [1300, F.hover, 2300], splineId: 'patrol-clownfish-tank', speed: F.speed, aggroRadius: F.aggroRadius },
   { type: 'flattener', id: 'flattener-quarter-west', position: [60, F.hover, 900], splineId: 'patrol-quarter-west', speed: F.speed, aggroRadius: F.aggroRadius },

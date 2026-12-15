@@ -61,10 +61,10 @@ const fountain: BrushInput[] = [
   box({ id: 'basin-rim-s', min: [3600, 0, 1868], max: [4400, 64, 1900], material: 'chrome', tags: ['landmark'] }),
   box({ id: 'basin-rim-w', min: [3600, 0, 1132], max: [3632, 64, 1868], material: 'chrome', tags: ['landmark'] }),
   box({ id: 'basin-rim-e', min: [4368, 0, 1132], max: [4400, 64, 1868], material: 'chrome', tags: ['landmark'] }),
-  box({ id: 'fountain-pillar', min: [3940, 0, 1440], max: [4060, 640, 1560], material: 'glass', tags: ['landmark'] }),
+  box({ id: 'fountain-pillar', min: [3940, 0, 1440], max: [4060, 760, 1560], material: 'glass', tags: ['landmark'] }),
   decor({ id: 'bubble-column', min: [4070, 40, 1440], max: [4230, 900, 1600], material: 'water', tags: ['bubbles'] }),
-  box({ id: 'diving-board', min: [3400, 0, 1460], max: [3800, 448, 1540], material: 'glossy-plastic' }),
-  wedgeX('diving-board-ramp', [2800, 3400], [1460, 1540], [0, 448], 'glossy-plastic'),
+  box({ id: 'diving-board', min: [3400, 0, 1460], max: [3800, 576, 1540], material: 'glossy-plastic' }),
+  wedgeX('diving-board-ramp', [2700, 3400], [1460, 1540], [0, 576], 'glossy-plastic'),
   box({ id: 'lily-pad', min: [4150, 0, 1380], max: [4400, 32, 1620], material: 'glossy-plastic' }),
   box({ id: 'water-kiosk', min: [3960, 0, 880], max: [4040, 140, 940], material: 'glossy-plastic', tags: ['landmark'] }),
 ];

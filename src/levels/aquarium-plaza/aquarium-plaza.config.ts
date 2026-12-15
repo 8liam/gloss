@@ -40,7 +40,7 @@ export const AP_PARS = {
   /** Skill-gate time trials: about 1.3x a clean run, so only the named skill finishes them under par. */
   clownfishGate: 11,
   weatherGate: 13,
-  bubbleGate: 8,
+  bubbleGate: 9,
   tetraGate: 3,
 } as const;
 

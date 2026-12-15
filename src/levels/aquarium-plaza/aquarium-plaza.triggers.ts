@@ -12,8 +12,9 @@ export const triggers: TriggerInput[] = [
   { id: 'ap-chrome-clownfish-ledge', kind: 'event', min: [850, 224, 2400], max: [1150, 420, 2700], event: 'ap-chrome-clownfish-ledge' },
   // Crouch-jump gate: inside the duct, whose floor is 82u up (66u above the bench). Standing jumps top out at 57u.
   { id: 'ap-bevel-tetra-duct', kind: 'event', min: [3940, 120, 2640], max: [4060, 178, 2720], event: 'ap-bevel-tetra-duct' },
-  // Air-strafe gate: the bubble column behind the pillar, above the diving board's fall line. A straight jump hits the pillar.
-  { id: 'ap-bubble-dawn-ledge', kind: 'event', min: [4070, 170, 1440], max: [4230, 600, 1570], event: 'ap-bubble-dawn-ledge' },
+  // Air-strafe gate: the bubble column in the pillar's shadow, seen from the diving board. A straight jump hits the pillar or flies
+  // wide of the shadow, so only an S-curve gets in. The floor (208) is above any crouch-jump from the basin rim or the lily pad.
+  { id: 'ap-bubble-dawn-ledge', kind: 'event', min: [4096, 208, 1448], max: [4240, 600, 1552], event: 'ap-bubble-dawn-ledge' },
   // Surf gate: shark-tank roof, 800u from the weather tower deck. Only the roof curve gets there.
   { id: 'ap-weather-gadget-ledge', kind: 'event', min: [7800, 320, 2350], max: [8300, 500, 2600], event: 'ap-weather-gadget-ledge' },
 

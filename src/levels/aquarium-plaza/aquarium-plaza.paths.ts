@@ -99,12 +99,12 @@ const GATE_BUBBLE: SplineInput = {
   id: 'ap-gate-bubble',
   points: [
     [2200, 8, 1500],
-    [2800, 8, 1500],
-    [3400, 456, 1500],
-    [3740, 456, 1500],
-    [3980, 380, 1640],
-    [4100, 260, 1620],
-    [4160, 200, 1520],
+    [2700, 8, 1500],
+    [3400, 584, 1500],
+    [3780, 584, 1500],
+    [3960, 560, 1650],
+    [4110, 480, 1650],
+    [4170, 400, 1470],
     [4380, 40, 1500],
   ],
 };
@@ -134,7 +134,7 @@ const PATROLS: SplineInput[] = [
     ],
   },
   {
-    // Across the west half of the quarter.
+    // Beside the fast line's cut through the west half of the quarter.
     id: 'patrol-quarter-west',
     points: [
       [60, H, 900],
@@ -280,7 +280,16 @@ export const routes: RouteInput[] = [
       { at: 3, action: 'hold-jump' },
     ],
   },
-  { id: 'ap-gate-bubble', kind: 'time-trial', splineId: GATE_BUBBLE.id, parSeconds: AP_PARS.bubbleGate },
+  {
+    id: 'ap-gate-bubble',
+    kind: 'time-trial',
+    splineId: GATE_BUBBLE.id,
+    parSeconds: AP_PARS.bubbleGate,
+    hints: [
+      { at: 2, action: 'release-jump' },
+      { at: 3, action: 'jump' },
+    ],
+  },
   {
     id: 'ap-gate-tetra',
     kind: 'time-trial',

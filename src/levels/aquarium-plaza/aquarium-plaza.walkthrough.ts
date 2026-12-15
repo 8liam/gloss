@@ -70,8 +70,16 @@ export const walkthrough: WalkthroughInput = {
     { id: 'tank-ring', splineId: 'ap-tank-ring', maxSeconds: T.medium, optional: true },
     // ap-wallpaper-bubble-dawn: air-strafe round the fountain pillar.
     // Stop at the foot of the stairs: the gate is timed from a standing start.
-    { id: 'to-diving-board', splineId: 'wt-to-board', maxSeconds: T.medium, optional: true, then: settle },
-    { id: 'bubble-gate', splineId: 'ap-gate-bubble', maxSeconds: T.short, optional: true },
+    {
+      id: 'to-diving-board',
+      splineId: 'wt-to-board',
+      maxSeconds: T.medium,
+      optional: true,
+      // Stop hopping for the last stretch, so the settle doesn't slide past the gate start.
+      hints: [{ at: 5, action: 'release-jump' }],
+      then: settle,
+    },
+    { id: 'bubble-gate', splineId: 'ap-gate-bubble', hints: routeHints('ap-gate-bubble'), maxSeconds: T.short, optional: true },
     // ap-gadget-weather: surf the roof curve onto the shark tank.
     { id: 'to-weather-tower', splineId: 'wt-to-weather', maxSeconds: T.medium, optional: true },
     { id: 'weather-gate', splineId: 'ap-gate-weather', hints: routeHints('ap-gate-weather'), maxSeconds: T.short, optional: true },
