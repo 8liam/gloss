@@ -9,7 +9,7 @@ export const POST_CONFIG = {
   chromaticAberration: { maxStrength: 1.6, scale: 1.05 },
   vignette: { strength: 0.18, radius: 0.9, softness: 0.6 },
   /** Display-space grade after AgX: AgX's base look is muted; Frutiger Aero is not. */
-  grade: { saturation: 1.45, contrast: 1.12 },
+  grade: { saturation: 1.5, contrast: 1.18 },
   gtao: { radius: 0.6, thickness: 1, scale: 1, samples: 12, resolutionScale: 0.5 },
   /** AO blend: 1 = full occlusion. Keeps the world bright. */
   aoIntensity: 0.65,

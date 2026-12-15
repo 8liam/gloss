@@ -1,7 +1,7 @@
 import type { MaterialId } from '../../contracts';
 
 /** Procedural surface detail applied on top of the base colour. */
-export const SURFACE_PATTERNS = ['none', 'tile', 'grass', 'sand', 'concrete', 'wood', 'screen', 'foliage', 'brushed', 'water'] as const;
+export const SURFACE_PATTERNS = ['none', 'tile', 'grass', 'sand', 'concrete', 'wood', 'screen', 'foliage', 'brushed', 'water', 'glass'] as const;
 export type SurfacePattern = (typeof SURFACE_PATTERNS)[number];
 
 /**
@@ -75,6 +75,10 @@ export const MATERIAL_PARAMS = {
     iridescenceIOR: 1.35,
     envIntensity: 1.4,
     fallbackOpacity: 0.38,
+    pattern: 'glass',
+    patternScale: 1,
+    /** Scales the glass sweep (pattern emissive); glass has no base emission. */
+    emissiveIntensity: 1,
   },
   'glossy-plastic': {
     ...BASE,
@@ -88,8 +92,8 @@ export const MATERIAL_PARAMS = {
   chrome: { ...BASE, color: 0xf4fbff, roughness: 0.05, metalness: 1, clearcoat: 0.6, envIntensity: 1.5, pattern: 'brushed', patternScale: 6 },
   water: {
     ...BASE,
-    color: 0x19d3e6,
-    accent: 0xe9ffff,
+    color: 0x36c0bb,
+    accent: 0x73ded7,
     roughness: 0.04,
     transmission: 0.85,
     ior: 1.333,
@@ -155,7 +159,7 @@ export const MATERIAL_PARAMS = {
     emissive: 0x3fb8ff,
     emissiveIntensity: 1.6,
     pattern: 'screen',
-    patternScale: 40,
+    patternScale: 1.5,
   },
   rubber: { ...BASE, color: 0x2c3e50, roughness: 0.85, receivesCaustics: true },
   wood: {
@@ -166,7 +170,7 @@ export const MATERIAL_PARAMS = {
     clearcoat: 0.6,
     clearcoatRoughness: 0.15,
     pattern: 'wood',
-    patternScale: 3,
+    patternScale: 1,
     receivesCaustics: true,
   },
 } as const satisfies Record<MaterialId, MaterialParams>;
