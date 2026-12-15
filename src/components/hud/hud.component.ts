@@ -43,8 +43,13 @@ export function createHud(): HudView {
   const flash = h('div', { class: 'hud-flash', attrs: { 'aria-hidden': 'true' } });
   const badge = h('div', { class: 'hud-checkpoint glass', text: L.checkpoint, attrs: { role: 'status' } });
   badge.hidden = true;
+  const prompt = h('div', { class: 'hud-prompt glass', attrs: { role: 'status', 'data-testid': 'hud-prompt' } });
+  prompt.hidden = true;
+  const objectiveText = h('span', { class: 'hud-objective__text' });
+  const objective = h('div', { class: 'hud-objective glass', attrs: { 'data-testid': 'hud-objective' } }, h('span', { class: 'hud-objective__label', text: L.objective }), objectiveText);
+  objective.hidden = true;
 
-  const root = h('div', { class: 'hud', attrs: { 'data-screen': 'hud' } }, strikeEdges, flash, area, timer, cluster, strikeLabel, badge);
+  const root = h('div', { class: 'hud', attrs: { 'data-screen': 'hud' } }, strikeEdges, flash, area, timer, cluster, strikeLabel, badge, prompt, objective);
   let badgeTimer: ReturnType<typeof setTimeout> | undefined;
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -88,6 +93,14 @@ export function createHud(): HudView {
       flash.classList.add('is-on');
       if (flashTimer) clearTimeout(flashTimer);
       flashTimer = setTimeout(() => flash.classList.remove('is-on'), CHECKPOINT_FLASH_MS);
+    },
+    setPrompt(text) {
+      prompt.hidden = text === null;
+      if (text !== null && prompt.textContent !== text) prompt.textContent = text;
+    },
+    setObjective(text) {
+      objective.hidden = text === null;
+      if (text !== null && objectiveText.textContent !== text) objectiveText.textContent = text;
     },
     destroy() {
       if (badgeTimer) clearTimeout(badgeTimer);

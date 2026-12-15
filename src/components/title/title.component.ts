@@ -54,6 +54,7 @@ export function createTitle(props: TitleProps): TitleView {
       sound('open')();
       props.onCredits();
     }),
+    ...(props.districts ? [button(S.districts, 'pill menu-item title__districts', () => openDistricts())] : []),
     button(S.quit, 'pill menu-item title__quit', () => openQuit()),
   );
   enableArrowNav(menu, '.menu-item');
@@ -151,6 +152,38 @@ export function createTitle(props: TitleProps): TitleView {
     quitLayer = h('div', { class: 'title__modal' }, win.root);
     root.append(quitLayer);
     focusFirst(win.root);
+  }
+
+  function openDistricts(): void {
+    const districts = props.districts;
+    if (!districts) return;
+    props.onUiSound('open');
+    const close = (): void => {
+      quitLayer?.remove();
+      quitLayer = null;
+      props.onUiSound('click');
+      focusFirst(menu);
+    };
+    const win = createGlassWindow({ title: S.districtsTitle, className: 'title__districts-window', onClose: close, modal: true });
+    const list = h(
+      'div',
+      { class: 'title__district-list', attrs: { role: 'group', 'aria-label': S.districtsTitle } },
+      ...districts.areas.map((area) => {
+        const b = button(AREA_NAMES[area], 'pill menu-item title__district', () => {
+          quitLayer?.remove();
+          quitLayer = null;
+          props.onUiSound('click');
+          districts.onPick(area);
+        });
+        b.dataset['area'] = area;
+        return b;
+      }),
+    );
+    enableArrowNav(list, '.title__district');
+    win.body.append(h('p', { class: 'title__quit-body', text: S.districtsBody }), list, h('div', { class: 'title__quit-actions' }, button(S.districtsClose, 'pill', close)));
+    quitLayer = h('div', { class: 'title__modal' }, win.root);
+    root.append(quitLayer);
+    focusFirst(list);
   }
 
   queueMicrotask(() => focusFirst(menu));

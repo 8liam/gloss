@@ -361,3 +361,9 @@
     left: -30%;
   }
 }
+
+.gloss-ui .title__district-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}

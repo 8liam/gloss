@@ -1,4 +1,4 @@
-import type { SaveData } from '../../lib/contracts';
+import type { AreaId, SaveData } from '../../lib/contracts';
 import type { UiPrefsStore } from '../../lib/persistence';
 
 export interface TitleProps {
@@ -8,9 +8,16 @@ export interface TitleProps {
   onNewGame: () => void;
   onSettings: () => void;
   onCredits: () => void;
+  /** Free roam: pick any area outside the story. The menu item shows only when given. */
+  districts?: TitleDistricts;
   onUiSound: (sound: 'click' | 'open') => void;
   /** Clock source, injectable for tests and the lab. */
   now?: () => Date;
+}
+
+export interface TitleDistricts {
+  readonly areas: readonly AreaId[];
+  onPick(area: AreaId): void;
 }
 
 export interface TitleView {
