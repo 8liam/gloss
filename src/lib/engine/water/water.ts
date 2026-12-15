@@ -125,7 +125,8 @@ function surfaceMaterial(
   refl.uvNode = refl.uvNode?.add(distortion.mul(W.reflectionDistortion)) ?? null;
   waterMesh.add(refl.target);
   refl.target.rotateX(-Math.PI / 2);
-  const reflection: Vec3Node = refl.rgb;
+  // Tint the reflection toward the shallows so the lagoon stays turquoise under a blue sky.
+  const reflection: Vec3Node = refl.rgb.mul(mix(vec3(1, 1, 1), rgb(W.foamTint), W.reflectionTint));
 
   const f = W.foam;
   const foamNoise = mx_noise_float(vec3(positionWorld.x, positionWorld.z, time.mul(f.speed)).mul(W.foamNoiseScale)).mul(0.5).add(0.5);

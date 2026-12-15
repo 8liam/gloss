@@ -1,7 +1,7 @@
 export const WATER_CONFIG = {
   /** Linear-space colours as sRGB hex. */
-  shallowColor: 0x3ff0e6,
-  deepColor: 0x0a8fc8,
+  shallowColor: 0x36c0bb,
+  deepColor: 0x0082c3,
   foamColor: 0xffffff,
   /** Metres of water before the deep colour takes over. */
   absorptionDepth: 3.5,
@@ -24,6 +24,10 @@ export const WATER_CONFIG = {
   /** How opaque the water gets once deeper than absorptionDepth (0..1). */
   absorptionOpacity: 0.85,
   reflectionDistortion: 0.03,
+  /** 0..1: how far the planar reflection is tinted toward foamTint. */
+  reflectionTint: 0.65,
+  /** Shallow highlight colour (style guide aqua-foam). */
+  foamTint: 0x73ded7,
   fresnelBase: 0.04,
   sunSpecularPower: 520,
   sunSpecularIntensity: 6,
