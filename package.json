@@ -5,9 +5,21 @@
   "type": "module",
   "license": "MIT",
   "private": true,
-  "bin": { "gloss": "./bin/gloss.mjs" },
-  "files": ["dist", "bin", "LICENSE", "NOTICE", "ASSETS.md", "README.md"],
-  "engines": { "node": ">=20" },
+  "bin": {
+    "gloss": "./bin/gloss.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "licenses",
+    "LICENSE",
+    "NOTICE",
+    "ASSETS.md",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/check-license-headers.mjs",
