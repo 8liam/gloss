@@ -1,5 +1,5 @@
 import type { WalkthroughInput } from '../../lib/contracts';
-import { MD_LEG_SECONDS as S, MD_TALK_WAIT } from './media-district.config';
+import { MD_LEG_SECONDS as S, MD_SETTLE_WAIT, MD_TALK_WAIT } from './media-district.config';
 
 type LegInput = WalkthroughInput['legs'][number];
 type HintInput = NonNullable<LegInput['hints']>[number];
@@ -59,7 +59,8 @@ export const walkthrough: WalkthroughInput = {
     // Side tour.
     { id: 'slideshow', splineId: 'wt-slideshow', maxSeconds: S.medium, optional: true, hints: [{ at: 1, action: 'release-jump' }] },
     { id: 'newsroom-drop', splineId: 'wt-newsroom-drop', maxSeconds: S.medium, optional: true, hints: [arrive(4)], then: talk('npc-mika-media') },
-    { id: 'captain-gap', splineId: 'wt-captain-gap', maxSeconds: S.medium, optional: true },
+    // Stop hopping once on the island, so Wren runs over Captain instead of hopping over him.
+    { id: 'captain-gap', splineId: 'wt-captain-gap', maxSeconds: S.medium, optional: true, hints: [{ at: 3, action: 'release-jump' }] },
     {
       id: 'captain-return',
       splineId: 'wt-captain-return',
@@ -68,7 +69,7 @@ export const walkthrough: WalkthroughInput = {
       hints: [
         { at: 2, action: 'release-jump' },
         { at: 5, action: 'hold-jump' },
-        arrive(8),
+        arrive(7),
       ],
       then: talk('npc-mika-media'),
     },
@@ -82,19 +83,27 @@ export const walkthrough: WalkthroughInput = {
         { at: 1, action: 'release-jump' },
         { at: 3, action: 'hold-jump' },
       ],
+      // Land and stop on the ledge, so the drop to the Low Feed starts from rest and doesn't carry past the street's north edge.
+      then: [{ kind: 'wait', seconds: MD_SETTLE_WAIT }],
     },
-    { id: 'to-mika-billboard', splineId: 'wt-to-mika-billboard', maxSeconds: S.long, optional: true, hints: [...clockClimb(2), arrive(10)], then: talk('npc-mika-billboard') },
+    { id: 'to-mika-billboard', splineId: 'wt-to-mika-billboard', maxSeconds: S.long, optional: true, hints: [...clockClimb(3), arrive(10)], then: talk('npc-mika-billboard') },
     { id: 'angelfish', splineId: 'wt-angelfish', maxSeconds: S.medium, optional: true },
-    { id: 'to-dash', splineId: 'wt-to-dash', maxSeconds: S.long, optional: true, hints: [...clockClimb(3), arrive(9)], then: talk('npc-dash-media') },
+    { id: 'to-dash', splineId: 'wt-to-dash', maxSeconds: S.long, optional: true, hints: [...clockClimb(3), arrive(8)], then: talk('npc-dash-media') },
     { id: 'headline-loop', splineId: 'wt-headline-loop', maxSeconds: S.medium, optional: true },
     { id: 'to-anchor', splineId: 'wt-to-anchor', maxSeconds: S.short, optional: true, hints: [arrive(2)], then: talk('npc-anchor') },
     { id: 'breaking-news', splineId: 'wt-breaking-news', maxSeconds: S.medium, optional: true },
     {
       id: 'studio-to-uplink',
       splineId: 'wt-studio-to-uplink',
-      maxSeconds: S.medium,
+      maxSeconds: S.long,
       optional: true,
-      hints: [arrive(1), { at: 3, action: 'hold-jump' }, ...uplinkClimb(4, 5)],
+      hints: [
+        { at: 1, action: 'release-jump' },
+        { at: 5, action: 'hold-jump' },
+        { at: 6, action: 'release-jump' },
+        { at: 7, action: 'hold-jump' },
+        ...uplinkClimb(9, 10),
+      ],
     },
 
   ],
