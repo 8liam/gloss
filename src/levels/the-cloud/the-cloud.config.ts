@@ -88,6 +88,15 @@ export const TC_FLATTENERS = {
   /** Chasers trailing up a side lane of each floor from behind the ramp: the stand-in for a moving flatten front. */
   front: { speed: 560, aggroRadius: 460, sideOffset: 400, height: 56, behind: 300, endInset: 400 },
   /**
+   * Crossers sweep across each landing floor just where a half-speed surf
+   * exit comes down (about 400 u/s lands this far past the floor's start).
+   * A full-speed exit is still well above them there and lands past their
+   * reach, so only a slow or bad landing gets hunted. Aggro stays under the
+   * full-speed flight height over them; hunt speed sits between a half-speed
+   * run and a full-speed one.
+   */
+  crosser: { speed: 360, aggroRadius: 200, sweepHalfWidth: 160, height: 40, landingInset: [650, 650, 650] },
+  /**
    * The last bridge leads into the council room, where you stand still on
    * purpose. Its flankers patrol only the bridge's first stretch with a short
    * aggro, so a chase is lost (1.5x aggro) long before the hall, and it has no

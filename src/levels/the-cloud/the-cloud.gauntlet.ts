@@ -98,8 +98,21 @@ function flankers(floor: Floor, index: number, endX: number): { entities: Entity
   return { entities, splines };
 }
 
-/** Each landing floor's flankers patrol on to the end of the step below it. */
-const patrols = LANDINGS.map((floor, i) => flankers(floor, i, STEPS[i]?.x[1] ?? floor.x[1]));
+/** A crosser sweeping across a landing floor where a half-speed surf exit lands. */
+function crosser(floor: Floor, index: number): { entities: EntityInput[]; splines: SplineInput[] } {
+  const c = TC_FLATTENERS.crosser;
+  const x = floor.x[0] + (c.landingInset[index] ?? c.landingInset[0]);
+  const id = `fl-${floor.id}-crosser`;
+  const a: Vec3Tuple = [x, floor.y + c.height, -c.sweepHalfWidth];
+  const b: Vec3Tuple = [x, floor.y + c.height, c.sweepHalfWidth];
+  return {
+    entities: [{ type: 'flattener', id, position: a, splineId: `${id}-sweep`, speed: c.speed, aggroRadius: c.aggroRadius }],
+    splines: [{ id: `${id}-sweep`, points: [a, b] }],
+  };
+}
+
+/** Each landing floor's flankers patrol on to the end of the step below it; its crosser sweeps the slow landing. */
+const patrols = LANDINGS.flatMap((floor, i) => [flankers(floor, i, STEPS[i]?.x[1] ?? floor.x[1]), crosser(floor, i)]);
 
 /** A server tower standing on the line: a solid rack body with screens on both long faces. */
 function weaveTower(id: string, x: number, floorY: number): BrushInput[] {

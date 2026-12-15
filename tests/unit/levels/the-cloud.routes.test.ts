@@ -44,8 +44,9 @@ const MID_SPEED = 400;
  * The autopilot on a route, with horizontal speed clamped to `cap` after every
  * tick: a player who keeps moving but never builds real speed.
  */
-function runCapped(routeId: string, cap: number, seconds: number, checkpointId?: string): Run {
+function runCapped(routeId: string, cap: number, seconds: number, checkpointId?: string, waitSeconds = 0): Run {
   const s = sim(parsed(), checkpointId);
+  standStill(s.sim, waitSeconds);
   const pilot = createAutopilot(s.sim, routeId);
   const feet = (): [number, number, number] => [s.sim.player.origin.x, s.sim.player.origin.y, s.sim.player.origin.z];
   pilot.resync(feet());
@@ -68,6 +69,14 @@ function runCapped(routeId: string, cap: number, seconds: number, checkpointId?:
   off();
   const result: AutopilotResult = { finished: finished !== null, seconds: finished ?? seconds, maxSpeed, log: [] };
   return { ...s, result };
+}
+
+/** Patrols run on a clock from level start, so the tests below start the run at several phases. */
+const START_DELAYS = [0, 0.5, 1, 1.5, 2, 2.5, 3];
+
+function standStill(game: GameSim, seconds: number): void {
+  const yaw = game.player.yaw;
+  for (let i = 0; i < seconds * TICK_HZ; i++) game.step({ ...EMPTY_INPUT_FRAME, yaw });
 }
 
 function ofType<T extends GameEvent['type']>(events: readonly GameEvent[], type: T): Extract<GameEvent, { type: T }>[] {
@@ -170,6 +179,26 @@ describe('the-cloud: tc-cloud-interior-packets (bhop gate)', () => {
 });
 
 describe('the-cloud: Flatteners punish stopping', () => {
+  it('never touch the fast line, whatever the patrol phase when it starts', () => {
+    for (const delay of START_DELAYS) {
+      const s = sim(parsed());
+      standStill(s.sim, delay);
+      const result = runAutopilot(s.sim, TC_ROUTES.gauntlet, { maxSeconds: MAX_SECONDS });
+      expect(result.finished, `start after ${delay}s`).toBe(true);
+      expect(ofType(s.events, 'flattener/touched'), `start after ${delay}s`).toHaveLength(0);
+    }
+  });
+
+  it('touch a half-speed run: a crosser sweeps where a 400 u/s surf exit lands, whatever the phase', () => {
+    for (const delay of START_DELAYS) {
+      const { result, events } = runCapped(TC_ROUTES.gauntlet, MID_SPEED, MAX_SECONDS, undefined, delay);
+      const touchedBy = ofType(events, 'flattener/touched').map((e) => e.flattenerId);
+      expect(touchedBy.some((id) => id.endsWith('-crosser')), `start after ${delay}s: touched by ${touchedBy.join(', ')}`).toBe(true);
+      // Hunting slower than the run, a crosser strikes once and is shaken off: the run still gets through.
+      expect(result.finished, `start after ${delay}s`).toBe(true);
+    }
+  });
+
   it('catches a syncer who stands still on a bridge after a surf', () => {
     const { sim: game, events } = sim(parsed(), 'cp-bridge-1');
     const yaw = game.player.yaw;
