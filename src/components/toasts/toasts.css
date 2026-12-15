@@ -1,0 +1,88 @@
+.gloss-ui .toasts {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  width: 320px;
+  pointer-events: none;
+}
+
+.gloss-ui .toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  animation: toast-in 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.gloss-ui .toast.is-aero {
+  border-radius: 12px;
+  background: linear-gradient(to bottom, rgba(244, 248, 252, 0.92), rgba(226, 235, 246, 0.86));
+}
+
+.gloss-ui .toast__icon.orb {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.gloss-ui .toast__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gloss-ui .toast__title {
+  font: 700 12px/1.2 var(--font-ui);
+  color: var(--glass-blue);
+  letter-spacing: 0.02em;
+}
+
+.gloss-ui .toast__text {
+  font: 400 14px/1.35 var(--font-ui);
+  color: var(--ink);
+}
+
+/* Clarity toast: one solid fill, hard outline, Inter lowercase, no motion flourish. */
+.gloss-ui .toast.is-flat {
+  border-radius: 0;
+  background: var(--flat-panel);
+  border: 2px solid var(--flat-outline);
+  animation: toast-flat-in 120ms linear;
+}
+
+.gloss-ui .toast.is-flat .toast__title,
+.gloss-ui .toast.is-flat .toast__text {
+  font-family: var(--font-flat);
+  font-weight: 400;
+  color: var(--flat-outline);
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+
+.gloss-ui .toast.is-flat .toast__title {
+  color: var(--flat-outline);
+}
+
+.gloss-ui .toast.is-leaving {
+  opacity: 0;
+  transform: translateX(16px);
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+}
+
+@keyframes toast-flat-in {
+  from {
+    opacity: 0;
+  }
+}

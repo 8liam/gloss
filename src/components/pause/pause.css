@@ -1,0 +1,30 @@
+.gloss-ui .pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 26, 97, 0.35);
+  backdrop-filter: blur(6px) saturate(120%);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+}
+
+.gloss-ui .pause {
+  width: 320px;
+}
+
+.gloss-ui .pause__subtitle {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.gloss-ui .pause__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gloss-ui .pause__menu .pill {
+  width: 100%;
+}
