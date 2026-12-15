@@ -1,7 +1,7 @@
 import type { AreaId } from '../contracts';
 import { getStoryData, type StoryData } from './story-data';
 import type { NpcPlacement } from './story-data.schema';
-import { TALK_EVENT_PREFIX } from './story.config';
+import { QUEST_EVENT_PREFIX, TALK_EVENT_PREFIX } from './story.config';
 
 export interface ContractTrigger {
   triggerId: string;
@@ -86,6 +86,7 @@ export function levelContract(area: AreaId, data: StoryData = getStoryData()): L
   const interactEvents = [
     ...new Set([
       ...npcs.flatMap((n) => (n.dialogueId ? [`${TALK_EVENT_PREFIX}${n.dialogueId}`] : [])),
+      ...npcs.flatMap((n) => (n.offersQuestId ? [`${QUEST_EVENT_PREFIX}${n.offersQuestId}`] : [])),
       ...triggers.flatMap((t) => (t.event ? [t.event] : [])),
     ]),
   ];

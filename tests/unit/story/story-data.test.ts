@@ -76,6 +76,36 @@ describe('story data', () => {
     });
   });
 
+  it('has a main quest in every chapter, and validation catches a missing one', () => {
+    const maxChapter = Math.max(...data.quests.map((q) => q.chapter));
+    for (let chapter = 0; chapter <= maxChapter; chapter++)
+      expect(data.quests.some((q) => q.kind === 'main' && q.chapter === chapter), `chapter ${chapter}`).toBe(true);
+    const gap = { ...data, quests: data.quests.filter((q) => !(q.kind === 'main' && q.chapter === 2)) };
+    expect(validateStoryData(gap)).toContain('chapter 2 has no main quest');
+  });
+
+  it('places exactly one offering NPC for every side quest not given by Pip', () => {
+    data.quests
+      .filter((q) => q.kind !== 'main' && q.giver !== 'pip')
+      .forEach((q) => {
+        const offering = data.npcs.filter((n) => n.offersQuestId === q.id);
+        expect(offering.length, q.id).toBe(1);
+        expect(offering[0]).toMatchObject({ area: q.area, characterId: q.giver });
+      });
+  });
+
+  it('gates every collectible quest behind a skill objective before the collect', () => {
+    const gated = new Set(['fish-rescue', 'gadget', 'wallpaper']);
+    data.quests
+      .filter((q) => gated.has(q.kind))
+      .forEach((q) => {
+        const collect = q.objectives.findIndex((o) => o.kind === 'collect');
+        const gate = q.objectives.findIndex((o) => o.kind === 'reach' || o.kind === 'finish-route');
+        expect(gate, q.id).toBeGreaterThan(-1);
+        expect(gate, q.id).toBeLessThan(collect);
+      });
+  });
+
   it('every fish is rescuable through a quest', () => {
     const collected = new Set(
       data.quests.flatMap((q) => q.objectives.flatMap((o) => (o.kind === 'collect' && o.itemKind === 'fish' ? [o.itemId] : []))),

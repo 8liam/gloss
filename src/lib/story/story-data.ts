@@ -141,7 +141,19 @@ export function validateStoryData(data: StoryData): string[] {
     });
   });
 
+  const maxChapter = Math.max(...data.quests.map((q) => q.chapter));
+  for (let chapter = 0; chapter <= maxChapter; chapter++) {
+    if (!data.quests.some((q) => q.kind === 'main' && q.chapter === chapter)) problems.push(`chapter ${chapter} has no main quest`);
+  }
+
   data.npcs.forEach((npc) => {
+    if (npc.offersQuestId) {
+      const offered = byId.get(npc.offersQuestId);
+      if (!offered) problems.push(`npc "${npc.entityId}" offers unknown quest "${npc.offersQuestId}"`);
+      else if (offered.kind === 'main') problems.push(`npc "${npc.entityId}" offers main quest "${offered.id}"`);
+      else if (offered.area !== npc.area || offered.giver !== npc.characterId)
+        problems.push(`npc "${npc.entityId}" offers "${offered.id}" but is not its giver in its area`);
+    }
     if (npc.dialogueId && !dialogueById.has(npc.dialogueId))
       problems.push(`npc "${npc.entityId}" uses unknown dialogue "${npc.dialogueId}"`);
     if (npc.ambientId && !ambientIds.has(npc.ambientId))

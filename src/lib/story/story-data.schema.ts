@@ -31,6 +31,11 @@ export const NpcPlacementSchema = z.object({
   characterId: z.enum(CHARACTER_IDS),
   dialogueId: IdSchema.optional(),
   ambientId: IdSchema.optional(),
+  /**
+   * Side quest this NPC hands out. While `availableQuests()` includes it, the
+   * sim emits `interact` with event `quest:<id>` instead of `talk:<dialogueId>`.
+   */
+  offersQuestId: IdSchema.optional(),
 });
 
 /** An 'event' trigger that starts a dialogue (radio calls, Pip asides). */

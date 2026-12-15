@@ -4,6 +4,11 @@ import type { QuestInput } from '../../contracts';
  * Every quest. Order matters only for display: the runtime walks this list
  * in order. Trigger, delivery and route ids carry an area prefix
  * (lk, ap, sh, ga, md, tc) so they are unique across levels.
+ *
+ * Collectible quests never stand on a bare collect: a gate objective comes
+ * first, a reach trigger placed where only the quest's skill gets you or a
+ * short finish-route for that skill. The collect then completes from save
+ * state if the item was already found.
  */
 export const QUEST_DATA = [
   // Chapter 0: Lagoon Key (hub, tutorial)
@@ -116,7 +121,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-first-sync'],
     chapter: 0,
-    objectives: [{ kind: 'collect', itemKind: 'gadget', itemId: 'confident-clock' }],
+    objectives: [
+      { kind: 'reach', area: 'lagoon-key', triggerId: 'lk-confident-clock-ledge' },
+      { kind: 'collect', itemKind: 'gadget', itemId: 'confident-clock' },
+    ],
   },
 
   // Chapter 1: Aquarium Plaza (teaches surf)
@@ -148,7 +156,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['main-plaza-reboot'],
     chapter: 1,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'chrome-clownfish' }],
+    objectives: [
+      { kind: 'reach', area: 'aquarium-plaza', triggerId: 'ap-chrome-clownfish-ledge' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'chrome-clownfish' },
+    ],
   },
   {
     id: 'fish-bevel-tetra',
@@ -160,7 +171,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['fish-chrome-clownfish'],
     chapter: 1,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'bevel-tetra' }],
+    objectives: [
+      { kind: 'reach', area: 'aquarium-plaza', triggerId: 'ap-bevel-tetra-duct' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'bevel-tetra' },
+    ],
   },
   {
     id: 'fish-glass-guppy',
@@ -172,7 +186,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['fish-chrome-clownfish'],
     chapter: 1,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'glass-guppy' }],
+    objectives: [
+      { kind: 'reach', area: 'lagoon-key', triggerId: 'lk-glass-guppy-sandbar' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'glass-guppy' },
+    ],
   },
   {
     id: 'ap-kiosk-refill',
@@ -211,7 +228,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-plaza-reboot'],
     chapter: 1,
-    objectives: [{ kind: 'collect', itemKind: 'wallpaper', itemId: 'bubble-dawn' }],
+    objectives: [
+      { kind: 'reach', area: 'aquarium-plaza', triggerId: 'ap-bubble-dawn-ledge' },
+      { kind: 'collect', itemKind: 'wallpaper', itemId: 'bubble-dawn' },
+    ],
   },
   {
     id: 'ap-gadget-weather',
@@ -223,7 +243,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-plaza-reboot'],
     chapter: 1,
-    objectives: [{ kind: 'collect', itemKind: 'gadget', itemId: 'weather-gadget' }],
+    objectives: [
+      { kind: 'reach', area: 'aquarium-plaza', triggerId: 'ap-weather-gadget-ledge' },
+      { kind: 'collect', itemKind: 'gadget', itemId: 'weather-gadget' },
+    ],
   },
 
   // Chapter 2: Skyrail Heights (long rooftop run)
@@ -279,7 +302,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['main-skyrail-run'],
     chapter: 2,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'gradient-koi' }],
+    objectives: [
+      { kind: 'reach', area: 'skyrail-heights', triggerId: 'sh-gradient-koi-ledge' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'gradient-koi' },
+    ],
   },
   {
     id: 'sh-trial-maglev-sprint',
@@ -303,7 +329,10 @@ export const QUEST_DATA = [
     giver: 'citizen',
     prerequisites: ['main-skyrail-run'],
     chapter: 2,
-    objectives: [{ kind: 'collect', itemKind: 'wallpaper', itemId: 'turbine-sunset' }],
+    objectives: [
+      { kind: 'finish-route', area: 'skyrail-heights', routeId: 'sh-turbine-sunset-line', parSeconds: 45 },
+      { kind: 'collect', itemKind: 'wallpaper', itemId: 'turbine-sunset' },
+    ],
   },
   {
     id: 'sh-gadget-mood-meter',
@@ -315,7 +344,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-skyrail-run'],
     chapter: 2,
-    objectives: [{ kind: 'collect', itemKind: 'gadget', itemId: 'mood-meter' }],
+    objectives: [
+      { kind: 'finish-route', area: 'skyrail-heights', routeId: 'sh-mood-meter-vents', parSeconds: 20 },
+      { kind: 'collect', itemKind: 'gadget', itemId: 'mood-meter' },
+    ],
   },
 
   // Chapter 3: Greenhouse Arcology (vertical, crouch-jump climbs)
@@ -348,7 +380,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['main-greenhouse-climb'],
     chapter: 3,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'dropshadow-pufferfish' }],
+    objectives: [
+      { kind: 'reach', area: 'greenhouse-arcology', triggerId: 'ga-dropshadow-pufferfish-shelf' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'dropshadow-pufferfish' },
+    ],
   },
   {
     id: 'fish-reflection-axolotl',
@@ -360,7 +395,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['main-greenhouse-climb'],
     chapter: 3,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'reflection-axolotl' }],
+    objectives: [
+      { kind: 'reach', area: 'greenhouse-arcology', triggerId: 'ga-reflection-axolotl-ledge' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'reflection-axolotl' },
+    ],
   },
   {
     id: 'ga-seed-vault',
@@ -396,7 +434,10 @@ export const QUEST_DATA = [
     giver: 'citizen',
     prerequisites: ['main-greenhouse-climb'],
     chapter: 3,
-    objectives: [{ kind: 'collect', itemKind: 'wallpaper', itemId: 'dew-leaf' }],
+    objectives: [
+      { kind: 'reach', area: 'greenhouse-arcology', triggerId: 'ga-dew-leaf-ledge' },
+      { kind: 'collect', itemKind: 'wallpaper', itemId: 'dew-leaf' },
+    ],
   },
   {
     id: 'ga-gadget-sticky-note',
@@ -408,7 +449,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-greenhouse-climb'],
     chapter: 3,
-    objectives: [{ kind: 'collect', itemKind: 'gadget', itemId: 'sticky-note' }],
+    objectives: [
+      { kind: 'finish-route', area: 'greenhouse-arcology', routeId: 'ga-sticky-note-line', parSeconds: 40 },
+      { kind: 'collect', itemKind: 'gadget', itemId: 'sticky-note' },
+    ],
   },
 
   // Chapter 4: Media District (half flattened, hardest)
@@ -441,7 +485,10 @@ export const QUEST_DATA = [
     giver: 'mika',
     prerequisites: ['main-media-blackout'],
     chapter: 4,
-    objectives: [{ kind: 'collect', itemKind: 'fish', itemId: 'lens-flare-angelfish' }],
+    objectives: [
+      { kind: 'reach', area: 'media-district', triggerId: 'md-lens-flare-angelfish-ledge' },
+      { kind: 'collect', itemKind: 'fish', itemId: 'lens-flare-angelfish' },
+    ],
   },
   {
     id: 'fish-captain',
@@ -454,6 +501,7 @@ export const QUEST_DATA = [
     prerequisites: ['main-media-blackout'],
     chapter: 4,
     objectives: [
+      { kind: 'reach', area: 'media-district', triggerId: 'md-captain-gap' },
       { kind: 'collect', itemKind: 'fish', itemId: 'captain' },
       { kind: 'talk', characterId: 'mika', dialogueId: 'mika-captain' },
     ],
@@ -493,7 +541,10 @@ export const QUEST_DATA = [
     giver: 'citizen',
     prerequisites: ['main-media-blackout'],
     chapter: 4,
-    objectives: [{ kind: 'collect', itemKind: 'wallpaper', itemId: 'media-dusk' }],
+    objectives: [
+      { kind: 'reach', area: 'media-district', triggerId: 'md-media-dusk-ledge' },
+      { kind: 'collect', itemKind: 'wallpaper', itemId: 'media-dusk' },
+    ],
   },
   {
     id: 'md-gadget-slideshow',
@@ -505,7 +556,10 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-media-blackout'],
     chapter: 4,
-    objectives: [{ kind: 'collect', itemKind: 'gadget', itemId: 'photo-slideshow' }],
+    objectives: [
+      { kind: 'reach', area: 'media-district', triggerId: 'md-photo-slideshow-catwalk' },
+      { kind: 'collect', itemKind: 'gadget', itemId: 'photo-slideshow' },
+    ],
   },
 
   // Chapter 5: The Cloud (finale)
@@ -539,6 +593,9 @@ export const QUEST_DATA = [
     giver: 'pip',
     prerequisites: ['main-media-blackout'],
     chapter: 5,
-    objectives: [{ kind: 'collect', itemKind: 'wallpaper', itemId: 'cloud-interior' }],
+    objectives: [
+      { kind: 'finish-route', area: 'the-cloud', routeId: 'tc-cloud-interior-packets', parSeconds: 25 },
+      { kind: 'collect', itemKind: 'wallpaper', itemId: 'cloud-interior' },
+    ],
   },
 ] as const satisfies readonly QuestInput[];

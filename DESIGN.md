@@ -124,15 +124,27 @@ Pip and Plain refuse to pick and merge the styles instead: shine on things you a
 
 `StoryRuntime(save, bus, options)` lives in `src/lib/story/story-runtime.ts`. It runs in Node and mutates the save in place.
 
-- Quest status moves locked, available, active, completed. A quest is available when the save's chapter is at least the quest's chapter, its area is unlocked and every prerequisite is complete.
-- Main quests start themselves. Side quests start on `interact` with event `quest:<questId>`, or on the first event that satisfies their first objective.
-- Objectives complete in order. Progress persists as save flags `q:<questId>:<index>`, so a reloaded save resumes mid-quest.
-- `restore`, `collect` and `choose` objectives also complete from save state, so finding a fish before Mika asks still counts.
+- Quest status moves locked, available, active, completed. A quest is available when the save's chapter is at least the quest's chapter, its area is unlocked and every prerequisite is complete. Every chapter has a main quest.
+- Main quests start themselves. Side quests start on `interact` with event `quest:<questId>`, or on the first event that satisfies their first objective. When a quest starts from `quest:` and its first objective is a talk, that dialogue plays.
+- NPC placements carry `offersQuestId` for every side quest with a placed giver. The sim emits `interact` with event `quest:<id>` when the player talks to that NPC and `availableQuests()` includes the quest; otherwise it emits `talk:<dialogueId>`. Pip-given quests have no NPC.
+- Objectives complete in order. Progress persists as save flags `q:<questId>:<index>`, so a reloaded save resumes mid-quest. Each objective emits `quest/progress` once, never after the quest completes.
+- `restore`, `collect` and `choose` objectives also complete from save state, so finding a fish before Mika asks still counts once its skill gate is cleared.
 - `deliver` and `finish-route` complete on any finish. Par is for best times and medals, not a fail state. `beat-ghost` completes only when `beatGhost` is true.
-- `interact` and `trigger/entered` events with `event: "talk:<dialogueId>"` play that dialogue as `dialogue/line` events. The dialogue box emits `dialogue/ended` when the player closes it, which completes talk objectives. Set `autoEndDialogue` for headless runs.
+- Best times and deliveries file under the area that owns the route or delivery id in quest data, then the id's area prefix, then `save.currentArea`.
+- Ghosts: the sim owns ghost existence. `route/finished.beatGhost` is null when no ghost was loaded for the run. Whoever writes the ghost store keeps `save.ghostRoutes` in step; the story only reads `beatGhost`.
+
+### Dialogue and choices
+
+1. A dialogue starts from `startDialogue(id)`, or an `interact` or `trigger/entered` with event `talk:<dialogueId>`. The runtime emits one `dialogue/line` per line, in order. `playingDialogue()` returns the dialogue in progress and `getDialogue(id)` returns its lines and optional choice.
+2. No choice: the dialogue box emits `dialogue/ended` when the player closes it. That completes talk objectives. Set `autoEndDialogue` for headless runs.
+3. With a choice: after the last line the dialogue box shows `getDialogue(id).choice` and emits `choice/made`. The runtime records the choice, then emits `dialogue/ended` itself. It never auto-ends a dialogue with a choice.
+4. The final choice then emits `ending/reached` once and plays the epilogue. A replayed final choice after an ending is ignored.
+
+Talk triggers (`trigger/entered`) play their dialogue the first time (flag `talk-seen:<dialogueId>`), then only while it is a current talk objective. `interact` always plays, so idle NPC chat repeats.
+
 - `flattener/touched` makes Pip say a strike line.
-- The HUD calls `pipLine(situation)` for `falling`, `stopped`, `high-speed`, `strike`, `minimize-clicked` and `idle`, and NPCs call `ambientLine(ambientId, flat)`. Picks come from a seeded rng and never repeat back to back.
-- The sim must emit `area/restored` with the area's percent as it changes, and `area/entered` on arrival, so best times land in the right area.
+- The HUD calls `pipLine(situation)` for `falling`, `stopped`, `high-speed`, `strike`, `minimize-clicked` and `idle`, and NPCs call `ambientLine(ambientId, flat)`. Each pick key has its own rng stream seeded from hash(seed, key), so lines repeat exactly per seed whatever else was asked, and never repeat back to back.
+- The sim must emit `area/restored` with the area's percent as it changes, and `area/entered` on arrival.
 
 ## Tasks
 
@@ -185,8 +197,8 @@ Par lists the par time of each timed objective. "ghost" means the quest races a 
 | `sh-antenna-boost` | delivery | ladder | ada | 2 | The tallest antenna needs a fresh orb at the very top. The only way up is the maintenance ladder. | 70s |
 | `fish-gradient-koi` | fish-rescue | air-strafe | mika | 2 | A gradient koi lives in a pond between two towers. Bend the jump in mid-air to land on the pond deck. | - |
 | `sh-trial-maglev-sprint` | time-trial | speed | dash | 2 | Race the maglev rail end to end, beside the stalled train. Dash already did. Dash will mention it. | ghost |
-| `sh-wallpaper-turbine-sunset` | wallpaper | route | citizen | 2 | A wallpaper is pinned to the highest turbine hub. Find the rooftop line that reaches it. | - |
-| `sh-gadget-mood-meter` | gadget | bhop | pip | 2 | A mood meter is ticking on a row of rooftop vents. Hop the vents without stopping. | - |
+| `sh-wallpaper-turbine-sunset` | wallpaper | route | citizen | 2 | A wallpaper is pinned to the highest turbine hub. Find the rooftop line that reaches it. | 45s |
+| `sh-gadget-mood-meter` | gadget | bhop | pip | 2 | A mood meter is ticking on a row of rooftop vents. Hop the vents without stopping. | 20s |
 
 ### greenhouse-arcology
 
@@ -198,7 +210,7 @@ Par lists the par time of each timed objective. "ghost" means the quest races a 
 | `ga-seed-vault` | delivery | ladder | citizen | 3 | Carry the seed catalogue orb down the ladder shaft to the vault before the mist sprinklers fog it. | 65s |
 | `ga-trial-vine-climb` | time-trial | crouch-jump | dash | 3 | Dash ran the vine climb for Clarity. The ghost is flat-shaded now. Catch something with no highlight. | ghost |
 | `ga-wallpaper-dew-leaf` | wallpaper | air-strafe | citizen | 3 | A wallpaper hangs off the tip of the giant monstera. Steer off the balcony and curve around the leaf. | - |
-| `ga-gadget-sticky-note` | gadget | route | pip | 3 | A sticky note is stuck to the top terrace glass. It says 'buy milk'. Find the terrace line that gets there. | - |
+| `ga-gadget-sticky-note` | gadget | route | pip | 3 | A sticky note is stuck to the top terrace glass. It says 'buy milk'. Find the terrace line that gets there. | 40s |
 
 ### media-district
 
@@ -217,7 +229,7 @@ Par lists the par time of each timed objective. "ghost" means the quest races a 
 | Id | Kind | Skill | Giver | Ch | Pitch | Par |
 | --- | --- | --- | --- | --- | --- | --- |
 | `main-the-cloud` | main | surf | ada | 5 | Climb into the Cloud and run the gauntlet while the world flattens behind you. Then decide what Halcyon Bay becomes. | 150s |
-| `tc-wallpaper-cloud-interior` | wallpaper | bhop | pip | 5 | A wallpaper drifts between the server racks. Chain hops across the floating packets to catch it. | - |
+| `tc-wallpaper-cloud-interior` | wallpaper | bhop | pip | 5 | A wallpaper drifts between the server racks. Chain hops across the floating packets to catch it. | 25s |
 
 
 ## Collectibles
@@ -344,6 +356,10 @@ Flat, as toast notifications:
 
 Each area builder must provide these ids exactly. Trigger kind is 'event' unless noted. Reach triggers fire `trigger/entered` with the trigger id; dialogue triggers also set `event`. Each delivery needs one `orb-pickup` and one `orb-dropoff` with that `deliveryId`. Routes are `time-trial` (or `fast-line` for the main run) with the given par; ghost routes need a Dash ghost recorded. NPCs with a `dialogueId` must emit `interact` with event `talk:<dialogueId>`. NPCs with an `ambientId` ask `ambientLine(ambientId, flat)` using the gloss field under them.
 
+NPCs that offer a quest emit `interact` with event `quest:<questId>` while `availableQuests()` includes that quest, and `talk:<dialogueId>` otherwise. Pip-given quests have no NPC and start on their first objective.
+
+Fish, gadget and wallpaper quests open with a skill gate. A gate trigger must sit where only the named skill reaches it: a ledge only a surf reaches, a duct only a crouch-jump fits, a gap only full speed clears. A gate route is a short `time-trial` that needs the skill to finish under par. Place the collectible past the gate.
+
 ### lagoon-key
 
 | Kind | Id | Notes |
@@ -358,6 +374,8 @@ Each area builder must provide these ids exactly. Trigger kind is 'event' unless
 | trigger | `lk-turbine-1-top` | reach objective of `lk-turbine-relaunch` |
 | trigger | `lk-turbine-2-top` | reach objective of `lk-turbine-relaunch` |
 | trigger | `lk-turbine-3-top` | reach objective of `lk-turbine-relaunch` |
+| trigger | `lk-confident-clock-ledge` | skill gate of `lk-gadget-confident-clock`: place it where only ladder reaches |
+| trigger | `lk-glass-guppy-sandbar` | skill gate of `fish-glass-guppy`: place it where only run reaches |
 | trigger | `lk-lighthouse-door` | kind 'event', event `talk:ada-clarity-news` |
 | delivery | `lk-first-orb` | orb-pickup and orb-dropoff, par 60s (`main-first-sync`) |
 | delivery | `lk-ferry-north` | orb-pickup and orb-dropoff, par 40s (`lk-orb-ferry`) |
@@ -365,19 +383,25 @@ Each area builder must provide these ids exactly. Trigger kind is 'event' unless
 | route | `lk-dune-loop` | par 38s, Dash ghost (`lk-trial-dune-loop`) |
 | fish | `glass-guppy` | fish entity |
 | gadget | `confident-clock` | gadget entity |
-| npc | `npc-ada` | characterId `ada`, dialogueId `ada-wake-up` |
-| npc | `npc-ada-lamp-room` | characterId `ada`, dialogueId `ada-hub-idle` |
-| npc | `npc-kite-owner` | characterId `citizen`, dialogueId `lk-kite-owner`, ambientId `lk-citizens` |
+| npc | `npc-ada` | characterId `ada`, dialogueId `ada-wake-up`, offers `lk-orb-ferry` |
+| npc | `npc-ada-lamp-room` | characterId `ada`, dialogueId `ada-hub-idle`, offers `lk-turbine-relaunch` |
+| npc | `npc-kite-owner` | characterId `citizen`, dialogueId `lk-kite-owner`, ambientId `lk-citizens`, offers `lk-kite-chase` |
 | npc | `npc-pier-regular` | characterId `citizen`, ambientId `lk-citizens` |
-| npc | `npc-mika-tank` | characterId `mika`, dialogueId `mika-shop-idle` |
+| npc | `npc-ada-boardwalk` | characterId `ada`, offers `lk-water-filters` |
+| npc | `npc-dash-dunes` | characterId `dash`, offers `lk-trial-dune-loop` |
+| npc | `npc-mika-tank` | characterId `mika`, dialogueId `mika-shop-idle`, offers `fish-glass-guppy` |
 
-Interact events: `talk:ada-wake-up`, `talk:ada-hub-idle`, `talk:lk-kite-owner`, `talk:mika-shop-idle`, `talk:ada-clarity-news`.
+Interact events: `talk:ada-wake-up`, `talk:ada-hub-idle`, `talk:lk-kite-owner`, `talk:mika-shop-idle`, `quest:lk-orb-ferry`, `quest:lk-turbine-relaunch`, `quest:lk-kite-chase`, `quest:lk-water-filters`, `quest:lk-trial-dune-loop`, `quest:fish-glass-guppy`, `talk:ada-clarity-news`.
 
 ### aquarium-plaza
 
 | Kind | Id | Notes |
 | --- | --- | --- |
 | trigger | `ap-arrival` | reach objective of `main-plaza-reboot` |
+| trigger | `ap-chrome-clownfish-ledge` | skill gate of `fish-chrome-clownfish`: place it where only surf reaches |
+| trigger | `ap-bevel-tetra-duct` | skill gate of `fish-bevel-tetra`: place it where only crouch-jump reaches |
+| trigger | `ap-bubble-dawn-ledge` | skill gate of `ap-wallpaper-bubble-dawn`: place it where only air-strafe reaches |
+| trigger | `ap-weather-gadget-ledge` | skill gate of `ap-gadget-weather`: place it where only surf reaches |
 | delivery | `ap-kiosk-refill` | orb-pickup and orb-dropoff, par 50s (`ap-kiosk-refill`) |
 | route | `ap-tank-ring` | par set by level, Dash ghost (`ap-trial-tank-ring`) |
 | fish | `chrome-clownfish` | fish entity |
@@ -385,31 +409,37 @@ Interact events: `talk:ada-wake-up`, `talk:ada-hub-idle`, `talk:lk-kite-owner`, 
 | gadget | `weather-gadget` | gadget entity |
 | wallpaper | `bubble-dawn` | wallpaper entity |
 | npc | `npc-plain-billboard` | characterId `plain`, dialogueId `plain-first-contact` |
-| npc | `npc-mika` | characterId `mika`, dialogueId `mika-meet` |
-| npc | `npc-dash-plaza` | characterId `dash`, dialogueId `dash-race-chat-1` |
-| npc | `npc-lunch-crowd` | characterId `citizen`, ambientId `ap-citizens` |
+| npc | `npc-mika` | characterId `mika`, dialogueId `mika-meet`, offers `fish-chrome-clownfish` |
+| npc | `npc-mika-bench` | characterId `mika`, offers `fish-bevel-tetra` |
+| npc | `npc-dash-plaza` | characterId `dash`, dialogueId `dash-race-chat-1`, offers `ap-trial-tank-ring` |
+| npc | `npc-lunch-crowd` | characterId `citizen`, ambientId `ap-citizens`, offers `ap-kiosk-refill` |
 | npc | `npc-fountain-kid` | characterId `citizen`, ambientId `ap-citizens` |
 
-Interact events: `talk:plain-first-contact`, `talk:mika-meet`, `talk:dash-race-chat-1`.
+Interact events: `talk:plain-first-contact`, `talk:mika-meet`, `talk:dash-race-chat-1`, `quest:fish-chrome-clownfish`, `quest:fish-bevel-tetra`, `quest:ap-trial-tank-ring`, `quest:ap-kiosk-refill`.
 
 ### skyrail-heights
 
 | Kind | Id | Notes |
 | --- | --- | --- |
 | trigger | `sh-arrival` | reach objective of `main-skyrail-run` |
+| trigger | `sh-gradient-koi-ledge` | skill gate of `fish-gradient-koi`: place it where only air-strafe reaches |
 | delivery | `sh-rooftop-relay` | orb-pickup and orb-dropoff, par 55s (`sh-rooftop-relay`) |
 | delivery | `sh-antenna-orb` | orb-pickup and orb-dropoff, par 70s (`sh-antenna-boost`) |
 | route | `sh-bubble-trail` | par 120s (`main-skyrail-run`) |
 | route | `sh-maglev-sprint` | par set by level, Dash ghost (`sh-trial-maglev-sprint`) |
+| route | `sh-turbine-sunset-line` | par 45s, short route skill gate (`sh-wallpaper-turbine-sunset`) |
+| route | `sh-mood-meter-vents` | par 20s, short bhop skill gate (`sh-gadget-mood-meter`) |
 | fish | `gradient-koi` | fish entity |
 | gadget | `mood-meter` | gadget entity |
 | wallpaper | `turbine-sunset` | wallpaper entity |
 | npc | `npc-plain-screen` | characterId `plain`, dialogueId `plain-skyrail-broadcast` |
-| npc | `npc-dash-skyrail` | characterId `dash`, dialogueId `dash-taunt-skyrail` |
-| npc | `npc-commuter` | characterId `citizen`, ambientId `sh-citizens` |
-| npc | `npc-tomato-grower` | characterId `citizen`, ambientId `sh-citizens` |
+| npc | `npc-dash-skyrail` | characterId `dash`, dialogueId `dash-taunt-skyrail`, offers `sh-trial-maglev-sprint` |
+| npc | `npc-ada-antenna` | characterId `ada`, offers `sh-antenna-boost` |
+| npc | `npc-mika-koi` | characterId `mika`, offers `fish-gradient-koi` |
+| npc | `npc-commuter` | characterId `citizen`, ambientId `sh-citizens`, offers `sh-rooftop-relay` |
+| npc | `npc-tomato-grower` | characterId `citizen`, ambientId `sh-citizens`, offers `sh-wallpaper-turbine-sunset` |
 
-Interact events: `talk:plain-skyrail-broadcast`, `talk:dash-taunt-skyrail`.
+Interact events: `talk:plain-skyrail-broadcast`, `talk:dash-taunt-skyrail`, `quest:sh-trial-maglev-sprint`, `quest:sh-antenna-boost`, `quest:fish-gradient-koi`, `quest:sh-rooftop-relay`, `quest:sh-wallpaper-turbine-sunset`.
 
 ### greenhouse-arcology
 
@@ -417,18 +447,24 @@ Interact events: `talk:plain-skyrail-broadcast`, `talk:dash-taunt-skyrail`.
 | --- | --- | --- |
 | trigger | `ga-atrium` | reach objective of `main-greenhouse-climb` |
 | trigger | `ga-canopy` | reach objective of `main-greenhouse-climb` |
+| trigger | `ga-dropshadow-pufferfish-shelf` | skill gate of `fish-dropshadow-pufferfish`: place it where only crouch-jump reaches |
+| trigger | `ga-reflection-axolotl-ledge` | skill gate of `fish-reflection-axolotl`: place it where only ladder reaches |
+| trigger | `ga-dew-leaf-ledge` | skill gate of `ga-wallpaper-dew-leaf`: place it where only air-strafe reaches |
 | trigger | `ga-canopy-radio` | kind 'event', event `talk:ada-deprecation-list` |
 | delivery | `ga-seed-vault` | orb-pickup and orb-dropoff, par 65s (`ga-seed-vault`) |
 | route | `ga-vine-climb` | par set by level, Dash ghost (`ga-trial-vine-climb`) |
+| route | `ga-sticky-note-line` | par 40s, short route skill gate (`ga-gadget-sticky-note`) |
 | fish | `dropshadow-pufferfish` | fish entity |
 | fish | `reflection-axolotl` | fish entity |
 | gadget | `sticky-note` | gadget entity |
 | wallpaper | `dew-leaf` | wallpaper entity |
-| npc | `npc-dash-greenhouse` | characterId `dash`, dialogueId `dash-defects` |
-| npc | `npc-gardener` | characterId `citizen`, dialogueId `ga-gardener`, ambientId `ga-citizens` |
-| npc | `npc-mist-tender` | characterId `citizen`, ambientId `ga-citizens` |
+| npc | `npc-dash-greenhouse` | characterId `dash`, dialogueId `dash-defects`, offers `ga-trial-vine-climb` |
+| npc | `npc-mika-greenhouse` | characterId `mika`, offers `fish-dropshadow-pufferfish` |
+| npc | `npc-mika-tower` | characterId `mika`, offers `fish-reflection-axolotl` |
+| npc | `npc-gardener` | characterId `citizen`, dialogueId `ga-gardener`, ambientId `ga-citizens`, offers `ga-wallpaper-dew-leaf` |
+| npc | `npc-mist-tender` | characterId `citizen`, ambientId `ga-citizens`, offers `ga-seed-vault` |
 
-Interact events: `talk:dash-defects`, `talk:ga-gardener`, `talk:ada-deprecation-list`.
+Interact events: `talk:dash-defects`, `talk:ga-gardener`, `quest:ga-trial-vine-climb`, `quest:fish-dropshadow-pufferfish`, `quest:fish-reflection-axolotl`, `quest:ga-wallpaper-dew-leaf`, `quest:ga-seed-vault`, `talk:ada-deprecation-list`.
 
 ### media-district
 
@@ -436,6 +472,10 @@ Interact events: `talk:dash-defects`, `talk:ga-gardener`, `talk:ada-deprecation-
 | --- | --- | --- |
 | trigger | `md-arrival` | reach objective of `main-media-blackout` |
 | trigger | `md-uplink` | reach objective of `main-media-blackout` |
+| trigger | `md-lens-flare-angelfish-ledge` | skill gate of `fish-lens-flare-angelfish`: place it where only surf reaches |
+| trigger | `md-captain-gap` | skill gate of `fish-captain`: place it where only speed reaches |
+| trigger | `md-media-dusk-ledge` | skill gate of `md-wallpaper-media-dusk`: place it where only surf reaches |
+| trigger | `md-photo-slideshow-catwalk` | skill gate of `md-gadget-slideshow`: place it where only run reaches |
 | delivery | `md-breaking-news` | orb-pickup and orb-dropoff, par 40s (`md-breaking-news`) |
 | route | `md-headline-loop` | par set by level, Dash ghost (`md-trial-headline`) |
 | fish | `lens-flare-angelfish` | fish entity |
@@ -443,12 +483,13 @@ Interact events: `talk:dash-defects`, `talk:ga-gardener`, `talk:ada-deprecation-
 | gadget | `photo-slideshow` | gadget entity |
 | wallpaper | `media-dusk` | wallpaper entity |
 | npc | `npc-plain` | characterId `plain`, dialogueId `plain-face-to-face` |
-| npc | `npc-dash-media` | characterId `dash`, dialogueId `dash-returns` |
-| npc | `npc-mika-media` | characterId `mika`, dialogueId `mika-captain` |
-| npc | `npc-anchor` | characterId `citizen`, ambientId `md-citizens` |
-| npc | `npc-billboard-fan` | characterId `citizen`, ambientId `md-citizens` |
+| npc | `npc-dash-media` | characterId `dash`, dialogueId `dash-returns`, offers `md-trial-headline` |
+| npc | `npc-mika-media` | characterId `mika`, dialogueId `mika-captain`, offers `fish-captain` |
+| npc | `npc-mika-billboard` | characterId `mika`, offers `fish-lens-flare-angelfish` |
+| npc | `npc-anchor` | characterId `citizen`, ambientId `md-citizens`, offers `md-breaking-news` |
+| npc | `npc-billboard-fan` | characterId `citizen`, ambientId `md-citizens`, offers `md-wallpaper-media-dusk` |
 
-Interact events: `talk:plain-face-to-face`, `talk:dash-returns`, `talk:mika-captain`.
+Interact events: `talk:plain-face-to-face`, `talk:dash-returns`, `talk:mika-captain`, `quest:md-trial-headline`, `quest:fish-captain`, `quest:fish-lens-flare-angelfish`, `quest:md-breaking-news`, `quest:md-wallpaper-media-dusk`.
 
 ### the-cloud
 
@@ -457,6 +498,7 @@ Interact events: `talk:plain-face-to-face`, `talk:dash-returns`, `talk:mika-capt
 | trigger | `tc-ascent` | reach objective of `main-the-cloud` |
 | trigger | `tc-server-hall` | kind 'event', event `talk:pip-confession` |
 | route | `tc-gauntlet` | par 150s (`main-the-cloud`) |
+| route | `tc-cloud-interior-packets` | par 25s, short bhop skill gate (`tc-wallpaper-cloud-interior`) |
 | wallpaper | `cloud-interior` | wallpaper entity |
 | npc | `npc-council-ada` | characterId `ada`, dialogueId `final-council` |
 | npc | `npc-council-plain` | characterId `plain`, dialogueId `final-council` |
