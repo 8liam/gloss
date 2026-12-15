@@ -39,7 +39,11 @@ Measured with `?bench=10`: 10 s camera orbit, 30 warmup frames dropped. Headless
 |---|---|---|---|---|
 | Before look pass | high | webgpu | 12.02 | 13.3 |
 | First cumulus try (3D Worley) | high | webgpu | 22.2 | 27.5 |
-| After | high | webgpu | 9.14 | 10.9 |
-| After | high | webgl2 | 11.18 | 13.2 |
+| Two-octave puff map | high | webgpu | 9.14 | 10.9 |
+| After (one-octave map) | high | webgpu | 10.04 | 11.8 |
+| After (one-octave map) | high | webgl2 | 12.07 | 14.7 |
+| After (one-octave map) | medium | webgpu | 8.9 | 10.6 |
 
-Caveat: this machine is an Apple M6, not an M1 Air. The M1 Air GPU is several times slower, so these numbers do not prove the target. They show the look pass made high cheaper than before. With clouds off, high runs at 6.8 ms here, so the clouds cost about 2.3 ms at 1080p and the rest of the frame is the scene, shadows, the water reflector pass and post. The clouds keep 20 steps on high because the bench holds on this machine. If the Air misses 16.7 ms, drop `cloudSteps` on high to 12 first.
+The two-octave map looked slightly better, but its third noise call per step crashed swiftshader's WebGL2 in the e2e run. Folding it into one fractal call fixed the crash and cost 3 ms, so the map is one octave.
+
+Caveat: this machine is an Apple M6, not an M1 Air. The M1 Air GPU is several times slower, so these numbers do not prove the target. They show the look pass made high cheaper than before. With clouds off, high runs at 7.7 ms here, so the clouds cost about 2.3 ms at 1080p and the rest of the frame is the scene, shadows, the water reflector pass and post. The clouds keep 20 steps on high because the bench holds on this machine. If the Air misses 16.7 ms, drop `cloudSteps` on high to 12 first.
