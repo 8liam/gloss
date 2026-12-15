@@ -1,0 +1,117 @@
+# The lagoon-key level
+
+Hub and tutorial. A white-sand island in a turquoise lagoon: a boardwalk from Wren's hut, low dunes, a grassy ridge with three wind turbines, a surf dune down the ridge's west flank, and the lighthouse on the north-west headland where the original servers live. Every chapter starts and ends here.
+
+Source: `src/levels/lagoon-key/`. Tests: `tests/unit/levels/lagoon-key.routes.test.ts` (timed lines) and `tests/unit/levels/lagoon-key.walkthrough.test.ts` (story playthrough).
+
+## Concept
+
+The island teaches one skill per stretch, in the order the brief asks for: run, jump, bhop, air-strafe, ladder, surf. The fast line walks through all six in that order and ends at the lighthouse door, where Ada points at the grey skyline. Everything else on the island is a short loop off that line.
+
+Size: the sand slab is 8192u east-west by 5888u north-south, and the piers reach out to 3600u either side of the centre line, so the area is about 8200 x 7200u. The open middle (the lagoon flats) is the speed space: long straights for bhop and wide bends for air-strafe.
+
+Water follows the movement library's rules. The lagoon flats and shallows are `water` entities drawn 1u over solid sand, so Wren runs and hops across them. The open sea is a `water` trigger under the slab that respawns at the last checkpoint, with the kill plane at y -1024 behind it.
+
+## Map
+
+North is up (-Z). One character is about 256u across and 400u down. `F` marks the fast line.
+
+```
+ x: -4096                      0                         4096
+    .....................................................|....   z -3600
+    .   ~ ~ ~ sea ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~|N|~ ~ ~ ~ ~ ~ ~ ~ ~ .   N  north pier (ferry-north orb)
+    .===============================================|=========   z -3072 shore
+    .  ~ north shallows ~             p      FF. far beach   .   p  pier regular
+    .   [A][L]<-door                          .  X  X  (Flatteners) X  Flattener patrols
+    .   tank lighthouse  F               ######################  z -1800 ridge north face
+    .            F                       #  T3      T1         #
+    .         F     ~ lagoon flats ~     #W       T2           #  W  ridge west ladder
+    .      F         ~ (water over  ~    #                     #
+    .   F              sand)  ~     F<===S==F                  #  S  surf dune (60 deg)
+    .F                       F F F       ######L###############  z 600, L ridge south ladder
+    .                      (flats)               F
+    .                   .-- dune loop ----.       F
+    .          vents     |  ^  ^  ^  ^    |        F
+    .   V V V           |  crests         |     F       (dock)  V  filter vents (64u ledges)
+    .  H==boardwalk==ll FFFFFFFFFFFFFFFF  |  F            G      H  hut, spawn; ll driftwood logs
+    .   Ada     Ada-bw  '---- Dash -------'               G  gate
+    .===============================================|=========   z 2816 shore
+    .            [sandbar]               s       e e e e e   .   s south pier, e exit piers
+    ......................................................... .   z 3600
+```
+
+## The fast line, beat by beat
+
+Route `lk-fast-line`, spline `fast-line`, par 45s. Autopilot time 34.05s.
+
+1. **Run.** Spawn on the boardwalk outside Wren's hut, facing east. The line holds jump off (`release-jump` at point 0) so the first 1800u is a plain 250 u/s run on wood.
+2. **Jump.** Two driftwood logs, 24u high, sit across the end of the boardwalk. They are above the 18u step and well under the 56u jump, so walking stops dead and one tap clears each. The autopilot jumps 60u before each (`jump` at points 1 and 2).
+3. **Bhop.** Off the boardwalk the line hops (`hold-jump` at point 3) straight east over four dune crests. The crests are 48u high with 12-degree sides and a flat top, so landing on any part of them keeps the chain going.
+4. **Air-strafe.** Past the last crest the line bends north-east in a wide arc toward the ridge. The bend is built from gentle points so the turn is a held strafe, not a stop.
+5. **Ladder.** 900u before the ridge's south cliff the line stops hopping (`release-jump` at point 7) and settles to run speed, then climbs the 512u ladder (2.6s at 200 u/s). The checkpoint at the top is `cp-ridge-top`.
+6. **Surf.** Hop again on the grass (`hold-jump` at point 11), run west to the ridge edge, and drop onto the surf dune: the fixture course's proven 60-degree ramp, mirrored to run west. It holds about 520 u/s for 2s with no input but the strafe into the face.
+7. **The flats.** Off the ramp the line crosses the lagoon flats diagonally at 600 to 750 u/s, over water drawn on sand, to the lighthouse door. The door trigger (`lk-lighthouse-door`) plays `ada-clarity-news` for the story.
+
+## How each skill is taught or tested
+
+| Skill | Where | How it gates |
+| --- | --- | --- |
+| run | Boardwalk; guppy sandbar | The sandbar sits across a 128u channel of open sea. A standing jump covers about 55u (air acceleration from rest caps at 30 u/s); a running jump covers 220u. Only running gets there. |
+| jump | Driftwood logs | 24u: above the step height, so walking can't cross. |
+| crouch-jump | Three filter vents north of the boardwalk | Each vent is a 64u ledge inside a three-sided housing with 112u of headroom. 64u is above the 56.8u jump and below the 74.8u crouch-jump. |
+| bhop | Dune crests; Dash's dune loop | The loop is 8200u around two radius-850u bends. Hopping keeps the 38s par easy; running all the way at 250 u/s takes about 33s and gets no ghost. |
+| air-strafe | The bend to the ridge; kite chase | The kite triggers are 240u-wide columns over two crests, offset north-south, so the line between them has to steer in the air. |
+| ladder | Ridge ladders, turbines, lighthouse | Three turbine decks 640u up and the lighthouse gallery 1024u up have no other way on. The clock ledge is the gallery strip where the ladder tops out. |
+| surf | Surf dune | 60 degrees, 1000u long. The one gentle surf before Aquarium Plaza teaches it properly. |
+| route | Orb ferry | Two piers, one lighthouse, open ground between: pick the straight line across the flats instead of the boardwalk. |
+
+Skill-gate collectibles sit past their gates: the confident clock sits on the gallery 90u west of where the ladder tops out; the glass guppy is 270u past the sandbar trigger.
+
+## Flatteners
+
+Two Flatteners (`flattener-far-beach-west`, `flattener-far-beach-east`) patrol closed loops on the far beach north of the ridge, at y 48. They are mild: speed 200 (below the 250 u/s run, so anyone still moving escapes) and aggro radius 320. The beach is open sand with nothing to do, so the only way to get caught is to stop there.
+
+They are placed well clear of every authored line: the nearest line is a turbine deck 512u higher and more than 600u away. The walkthrough test fails if either one starts hunting.
+
+The brief puts them in only after chapter 1. The sim has no chapter gate on entities, so the game session has to drop these two entities before chapter 1.
+
+## Pars
+
+| Route | Kind | Par | Autopilot | Why this par |
+| --- | --- | --- | --- | --- |
+| `lk-fast-line` | fast-line | 45s | 34.05s | This area's own par. The run-only boardwalk and the ladder cost about 10s on purpose; a human who hops the boardwalk beats it with room. |
+| `lk-first-orb` | delivery | 60s (story) | 12.00s | Tutorial delivery. 6900u dock to lighthouse: a new player who runs the whole way still makes it. |
+| `lk-ferry-north` | delivery | 40s (story) | 6.94s | 3300u from the north pier. |
+| `lk-ferry-south` | delivery | 45s (story) | 11.36s | 5900u from the south pier, straight over the crests. |
+| `lk-dune-loop` | time-trial | 38s (story) | 17.66s | The quest par is gentle. Dash's ghost should be recorded near 20s so beating it needs a clean chain. |
+
+Delivery times count from pickup to dropoff, measured by `orb/delivered`.
+
+## Walkthrough
+
+`lagoon-key.walkthrough.ts`, 23 legs on `wt-*` splines plus the three delivery splines. Three main legs finish `main-first-sync`: wake up with Ada at the hut, run to the dock gate and grab the orb, carry it to the lighthouse door. The 20 optional legs, in story order, are the lamp room (clock gadget, Ada offers the turbines), three turbines, three filters, the kite chase, Dash's loop, the two-pier ferry, and the chapter 1 guppy rescue.
+
+NPC interact steps are checked by distance only (within 128u). The sim emits `interact` for `interact` entities, not for NPCs, so the playthrough runner has to emit `talk:` and `quest:` itself.
+
+## Landmarks and sounds
+
+Each landmark machine has a `sound` entity: the three turbines (`turbine-hum`), the three filter vents (`filter-pump`), the lighthouse lamp, the hub aquarium bubbler, the maglev rail and the dock gate. The glass tank west of the lighthouse is the solid brush `hub-aquarium`, tagged `hub-aquarium`, with Mika (`npc-mika-tank`) at its south face. Rescued fish appear there.
+
+Area exits are five piers off the dock, one per other area, each with its own gate silhouette: a glass arch for Aquarium Plaza, a tall chrome maglev pylon for Skyrail Heights, a foliage arch for Greenhouse Arcology, a wide screen frame for the Media District, and the tallest, a cloud-white column, for The Cloud. The game session decides which exits are open.
+
+## Moodboard refs
+
+- ref-01 lagoon-turquoise-sand: the shallows as water drawn over sand, and the sand-to-turquoise edge along the shore.
+- ref-03 dolphin-jump: three dolphin props in the open sea, off every line.
+- ref-04 kites-beach-sky: kites over the dunes, high enough to read against the sky.
+- ref-05 wind-turbines-hill: three turbines in a row on one ridge.
+- ref-06 lighthouse-white: a white tower with stripes and a glass lamp room as the island's tallest silhouette.
+- ref-07 palm-beach-tropical: palms at the hut, the dunes and the north shore.
+- ref-08 clear-wave-shore: the shore line where the slab meets the sea.
+- ref-41 sky-gradient-clear and ref-33 lens-flare-sun: sky preset `noon-bay`, with the sun in view over the flats (the style guide allows lens flare only here and in The Cloud).
+
+## Not verified
+
+- Human play. Every time above is the autopilot through real physics, not a person.
+- The look. The renderer isn't merged yet; materials and silhouettes are chosen, not seen.
+- Dash's ghost. No ghost data exists yet; the ghost par is a suggestion.
