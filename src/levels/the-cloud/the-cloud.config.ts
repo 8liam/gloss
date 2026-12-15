@@ -40,8 +40,8 @@ export const TC_LAYOUT = {
 
 /** The original servers' hall: where it starts along the run, and its floor. */
 export const TC_HALL = {
-  x0: 11400,
-  floorY: -640,
+  x0: 14400,
+  floorY: -864,
 } as const;
 
 /** Server rack bodies in a rack row: length along the row, and the gap between racks. */
@@ -57,6 +57,10 @@ export const TC_SLAB = 32;
  */
 export const TC_BRIDGE_HALF_WIDTH = 256;
 export const TC_FLAT_STRIP_HALF_WIDTH = 120;
+/** The flattened strip is cut into pieces this long, each centred on the fast line where it weaves. */
+export const TC_FLAT_STRIP_PIECE = 200;
+/** The strip on the last bridge stops this far short of the hall, at the finish gate. */
+export const TC_FLAT_STRIP_END_INSET = 200;
 
 /** Packet stream: packet length along the stream, seam between packets, drop per packet, half width. */
 export const TC_PACKETS = {
@@ -92,6 +96,17 @@ export const TC_FLATTENERS = {
   finalBridge: { aggroRadius: 400, patrolLength: 400 },
 } as const;
 
+/** Weave towers on bridge 1: half size along the run and across it, and height above the floor. */
+export const TC_WEAVE_TOWER = { halfX: 60, halfZ: 48, height: 700 } as const;
+
+/**
+ * The giant server tower astride the rack aisle. Its doorway is the shortcut:
+ * dead straight but only this wide and tall, so a drifting line scrapes the
+ * jambs and bleeds speed. The open lane round its south side is safe but
+ * makes you jog. Its top is the tallest thing in the Cloud.
+ */
+export const TC_GIANT_TOWER = { doorHalfWidth: 32, doorHeight: 160, laneEdgeZ: -96, topY: 2400 } as const;
+
 /** Wayfinding bubbles float this far above the line. */
 export const TC_BUBBLE_HEIGHT = 96;
 
@@ -104,7 +119,7 @@ export const TC_CHECKPOINT_RADIUS = { small: 96, line: 200, hall: 220 } as const
 /** Gloss field grid. */
 export const TC_GLOSS_RESOLUTION = 256;
 
-/** Kill plane, well under the lowest floor (the original servers at y -640). */
+/** Kill plane, well under the lowest floor (the original servers at y -864). */
 export const TC_KILL_PLANE_Y = -1400;
 
 /** Walkthrough leg time limits. */

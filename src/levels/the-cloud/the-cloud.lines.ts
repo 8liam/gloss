@@ -47,23 +47,34 @@ const climb: LinePiece = {
   ],
 };
 
-/** Lobby bhop run-up, then three surf drops joined by two bridges and the rack aisle. */
+/**
+ * The four points that ride one surf ramp, from its deck edge: the last hop
+ * on the deck, onto the ramp, off its foot, and down onto the floor below.
+ */
+function surf(deckEdgeX: number, deckY: number): Vec3Tuple[] {
+  return [
+    [deckEdgeX - 100, deckY + 8, 0],
+    [deckEdgeX + 100, deckY - 60, 0],
+    [deckEdgeX + 900, deckY - 300, 0],
+    [deckEdgeX + 1300, deckY - 504, 0],
+  ];
+}
+
+/**
+ * Lobby bhop run-up, then three surf drops. Bridge 1 steps down 96u into a
+ * weave of server towers, the rack aisle threads the giant tower's doorway
+ * and steps down 128u, and bridge 3 runs under the cloud arch to the hall.
+ */
 const gauntlet: LinePiece = {
   points: [
     LOBBY_POINT, // 0
-    [4300, 904, 0], // 1 lobby edge
-    [4500, 836, 0], // 2 onto surf 1 (faces -Z)
-    [5300, 596, 0], // 3 off surf 1
-    [5700, 392, 0], // 4 glass bridge 1
-    [6700, 392, 0], // 5 bridge 1 edge
-    [6900, 324, 0], // 6 onto surf 2 (faces +Z)
-    [7700, 84, 0], // 7 off surf 2
-    [8100, -120, 0], // 8 rack aisle
-    [9100, -120, 0], // 9 aisle edge
-    [9300, -188, 0], // 10 onto surf 3 (faces -Z)
-    [10100, -428, 0], // 11 off surf 3
-    [10500, -632, 0], // 12 glass bridge 3
-    GAUNTLET_FINISH, // 13 finish gate
+    ...surf(4400, 896), // 1-4 surf 1 (faces -Z) onto bridge 1
+    [7500, 296, 150], // 5 past the step, north of server tower A
+    [8100, 296, -150], // 6 south of server tower B
+    ...surf(8600, 288), // 7-10 surf 2 (faces +Z) into the rack aisle
+    [11350, -216, 0], // 11 through the giant tower's doorway, then the step down
+    ...surf(12200, -352), // 12-15 surf 3 (faces -Z) onto bridge 3, under the cloud arch
+    GAUNTLET_FINISH, // 16 finish gate
   ],
   hints: [],
 };

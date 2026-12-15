@@ -54,7 +54,7 @@ export const level: LevelInput = {
   glossField: {
     resolution: TC_GLOSS_RESOLUTION,
     boundsMin: [-2200, -1600],
-    boundsMax: [13000, 1000],
+    boundsMax: [16000, 1000],
     initial: 'mixed',
     flatRegions: sections.flatMap((s) => s.flatRegions ?? []),
   },
