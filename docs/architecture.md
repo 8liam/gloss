@@ -22,6 +22,8 @@ GLOSS keeps three layers apart. The engine and presentation may import game logi
 - Physics: all player movement goes through `@unsurf/cs-movement`. Never write player physics. Never call `bindInput`, `loadSettings` or `saveSettings` from the library. Drive `player.input`, `yaw` and `pitch` from an `InputFrame`.
 - Tick: fixed 64 Hz (`PHYSICS_DT`). Rendering interpolates with `prevPosition` and `position` from `SimSnapshot`.
 - Communication: the sim emits `GameEvent`s on an `EventBus`. Story, audio, UI and renderer listen. Presentation reads `SimSnapshot` each frame.
+- Ghosts: the sim owns ghost existence. It sets `route/finished.beatGhost` to null when no ghost was loaded for the run, and the ghost store's writer keeps `save.ghostRoutes` in step. The story only reads `beatGhost`.
+- Dialogue: the story runtime emits `dialogue/line`s. The dialogue box reads `getDialogue(id)` for the choice, emits `choice/made`, and the runtime then emits `dialogue/ended`. See DESIGN.md, runtime contract.
 - Validation: level data, save files and settings parse through their zod schemas at load.
 - Constants go in `*.config.ts`. Files and folders are kebab-case.
 - Water: the library has no swimming. Water is a visual surface over a solid floor, or a `water` trigger that respawns.

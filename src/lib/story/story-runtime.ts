@@ -2,6 +2,7 @@ import {
   AREA_IDS,
   HUB_AREA_ID,
   type AreaId,
+  type Dialogue,
   type EndingId,
   type EndingRule,
   type EventBus,
@@ -12,9 +13,10 @@ import {
 } from '../contracts';
 import { getStoryData, type StoryData } from './story-data';
 import type { PipSituation } from './story-data.schema';
-import { StoryRng } from './story-rng';
+import { StoryRng, streamSeed } from './story-rng';
 import type { ActiveObjective, StoryRuntimeOptions } from './story-runtime.types';
 import {
+  AREA_ID_PREFIX,
   DEFAULT_STORY_SEED,
   EPILOGUE_DIALOGUE_PREFIX,
   FINAL_CHOICE_FLAG,
@@ -25,6 +27,7 @@ import {
   QUEST_EVENT_PREFIX,
   QUEST_PROGRESS_FLAG_PREFIX,
   TALK_EVENT_PREFIX,
+  TALK_SEEN_FLAG_PREFIX,
 } from './story.config';
 
 type AreaProgress = NonNullable<SaveData['areas'][AreaId]>;
@@ -35,15 +38,49 @@ type AreaProgress = NonNullable<SaveData['areas'][AreaId]>;
  * rewards to the save (mutated in place), plays dialogue and decides the
  * ending. Objectives within a quest complete in order; progress persists as
  * save flags so a reloaded save resumes where it stopped.
+ *
+ * Dialogue UI contract, in event order:
+ * 1. A dialogue starts from `startDialogue(id)`, or an `interact` or
+ *    `trigger/entered` with event `talk:<id>`. The runtime emits one
+ *    `dialogue/line` per line. `playingDialogue()` and `getDialogue(id)` give
+ *    the dialogue box the id, lines and optional choice.
+ * 2. No choice: the dialogue box emits `dialogue/ended` when the player closes
+ *    it (or the runtime emits it at once when `autoEndDialogue` is set).
+ * 3. Choice: after the last line the dialogue box shows
+ *    `getDialogue(id).choice` and emits `choice/made`. The runtime then emits
+ *    `dialogue/ended` itself. It never auto-ends a dialogue with a choice.
+ *
+ * Quest offers: an NPC placement with `offersQuestId` makes the sim emit
+ * `interact` with event `quest:<id>` while `availableQuests()` includes that
+ * quest, and `talk:<dialogueId>` otherwise. Starting a quest this way plays
+ * its first objective's dialogue when that objective is a talk.
+ *
+ * Talk triggers (`trigger/entered`) play a dialogue the first time, then
+ * only while it is a current talk objective. `interact` always plays.
+ *
+ * Ghosts: the sim owns ghost existence. `route/finished.beatGhost` is null
+ * when no ghost was loaded, so `beat-ghost` objectives wait for a run with
+ * one. The ghost store's writer keeps `save.ghostRoutes` in step; the story
+ * only reads `beatGhost`.
+ *
+ * Best times and deliveries file under the area that owns the route or
+ * delivery id in quest data, then the id's area prefix, then
+ * `save.currentArea`.
  */
 export class StoryRuntime {
   private readonly data: StoryData;
-  private readonly rng: StoryRng;
+  private readonly seed: number;
+  private readonly streams = new Map<string, StoryRng>();
   private readonly autoEndDialogue: boolean;
   private readonly unsubscribe: () => void;
   private readonly inbox: GameEvent[] = [];
   private readonly lastPick = new Map<string, number>();
   private readonly maxChapter: number;
+  /** Area of every route and delivery id named in quest data. */
+  private readonly timedAreas = new Map<string, AreaId>();
+  /** Choice id to the dialogue that offered it, until the choice is made. */
+  private readonly awaitingChoice = new Map<string, string>();
+  private playing: string | null = null;
   private busy = false;
 
   constructor(
@@ -52,11 +89,17 @@ export class StoryRuntime {
     options: StoryRuntimeOptions = {},
   ) {
     this.data = options.data ?? getStoryData();
-    this.rng = new StoryRng(options.seed ?? DEFAULT_STORY_SEED);
+    this.seed = options.seed ?? DEFAULT_STORY_SEED;
     this.autoEndDialogue = options.autoEndDialogue ?? false;
     this.maxChapter = Math.max(...this.data.quests.map((q) => q.chapter));
+    this.data.quests.forEach((quest) =>
+      quest.objectives.forEach((o) => {
+        if (o.kind === 'deliver') this.timedAreas.set(o.deliveryId, o.area);
+        if (o.kind === 'finish-route' || o.kind === 'beat-ghost') this.timedAreas.set(o.routeId, o.area);
+      }),
+    );
 
-    if (!save.areas[HUB_AREA_ID]) this.area(HUB_AREA_ID).restoredPercent = HUB_STARTING_RESTORED_PERCENT;
+    this.area(HUB_AREA_ID).restoredPercent = HUB_STARTING_RESTORED_PERCENT;
     this.area(HUB_AREA_ID).unlocked = true;
 
     this.unsubscribe = bus.onAny((event) => this.receive(event));
@@ -96,12 +139,29 @@ export class StoryRuntime {
     return true;
   }
 
-  /** Emit a dialogue's lines. Returns false for an unknown id. */
+  /** A dialogue's lines and optional choice. Null for an unknown id. */
+  getDialogue(dialogueId: string): Dialogue | null {
+    return this.data.dialogues.find((d) => d.id === dialogueId) ?? null;
+  }
+
+  /** The dialogue whose lines were emitted last and has not ended yet. */
+  playingDialogue(): Dialogue | null {
+    return this.playing === null ? null : this.getDialogue(this.playing);
+  }
+
+  /**
+   * Emit a dialogue's lines. A dialogue with a choice stays open until
+   * `choice/made`, then the runtime emits `dialogue/ended`. Returns false for
+   * an unknown id.
+   */
   startDialogue(dialogueId: string): boolean {
-    const dialogue = this.data.dialogues.find((d) => d.id === dialogueId);
+    const dialogue = this.getDialogue(dialogueId);
     if (!dialogue) return false;
+    this.playing = dialogueId;
+    this.save.flags[`${TALK_SEEN_FLAG_PREFIX}${dialogueId}`] = true;
+    if (dialogue.choice) this.awaitingChoice.set(dialogue.choice.choiceId, dialogueId);
     dialogue.lines.forEach((line) => this.bus.emit({ type: 'dialogue/line', speaker: line.speaker, text: line.text }));
-    if (this.autoEndDialogue) this.bus.emit({ type: 'dialogue/ended', dialogueId });
+    if (this.autoEndDialogue && !dialogue.choice) this.bus.emit({ type: 'dialogue/ended', dialogueId });
     return true;
   }
 
@@ -163,16 +223,19 @@ export class StoryRuntime {
         return;
       }
       case 'trigger/entered':
+        this.storyEvent(event.event, true);
+        this.progress(event);
+        return;
       case 'interact':
-        this.storyEvent(event.event);
+        this.storyEvent(event.event, false);
         this.progress(event);
         return;
       case 'orb/delivered':
-        this.recordBest(this.area(this.save.currentArea).bestDeliveries, event.deliveryId, event.seconds);
+        this.recordBest(this.area(this.timedArea(event.deliveryId)).bestDeliveries, event.deliveryId, event.seconds);
         this.progress(event);
         return;
       case 'route/finished':
-        this.recordBest(this.area(this.save.currentArea).bestTimes, event.routeId, event.seconds);
+        this.recordBest(this.area(this.timedArea(event.routeId)).bestTimes, event.routeId, event.seconds);
         this.progress(event);
         return;
       case 'collectible/found':
@@ -180,14 +243,27 @@ export class StoryRuntime {
         this.progress(event);
         return;
       case 'dialogue/ended':
+        if (this.playing === event.dialogueId) this.playing = null;
+        [...this.awaitingChoice].forEach(([choiceId, dialogueId]) => {
+          if (dialogueId === event.dialogueId) this.awaitingChoice.delete(choiceId);
+        });
         this.progress(event);
         return;
-      case 'choice/made':
+      case 'choice/made': {
+        const final = event.choiceId === FINAL_CHOICE_ID;
+        // The ending is final: a replayed final choice must not rewrite the save or announce again.
+        if (final && this.save.ending !== null) return;
         this.save.choices[event.choiceId] = event.option;
-        if (event.choiceId === FINAL_CHOICE_ID) this.save.flags[FINAL_CHOICE_FLAG] = true;
+        if (final) this.save.flags[FINAL_CHOICE_FLAG] = true;
         this.progress(event);
-        if (event.choiceId === FINAL_CHOICE_ID) this.finish();
+        const offeredBy = this.awaitingChoice.get(event.choiceId);
+        if (offeredBy !== undefined) {
+          this.awaitingChoice.delete(event.choiceId);
+          this.bus.emit({ type: 'dialogue/ended', dialogueId: offeredBy });
+        }
+        if (final) this.finish();
         return;
+      }
       case 'flattener/touched':
         this.bus.emit({ type: 'dialogue/line', speaker: 'pip', text: this.pipLine('strike') });
         return;
@@ -196,15 +272,33 @@ export class StoryRuntime {
     }
   }
 
-  private storyEvent(name: string | undefined): void {
-    if (name?.startsWith(TALK_EVENT_PREFIX)) this.startDialogue(name.slice(TALK_EVENT_PREFIX.length));
-    else if (name?.startsWith(QUEST_EVENT_PREFIX)) {
+  private storyEvent(name: string | undefined, fromTrigger: boolean): void {
+    if (name?.startsWith(TALK_EVENT_PREFIX)) {
+      const dialogueId = name.slice(TALK_EVENT_PREFIX.length);
+      const seen = this.save.flags[`${TALK_SEEN_FLAG_PREFIX}${dialogueId}`] === true;
+      if (!fromTrigger || !seen || this.isCurrentTalk(dialogueId)) this.startDialogue(dialogueId);
+    } else if (name?.startsWith(QUEST_EVENT_PREFIX)) {
       const quest = this.data.quests.find((q) => q.id === name.slice(QUEST_EVENT_PREFIX.length));
-      if (quest && this.status(quest) === 'available') this.start(quest);
+      if (!quest || this.status(quest) !== 'available') return;
+      this.start(quest);
+      const index = this.currentObjectiveIndex(quest);
+      const objective = index === null ? undefined : quest.objectives[index];
+      if (this.status(quest) === 'active' && objective?.kind === 'talk') this.startDialogue(objective.dialogueId);
     }
   }
 
+  /** True when a talk objective for this dialogue is current, or opens an available quest. */
+  private isCurrentTalk(dialogueId: string): boolean {
+    const current = [
+      ...this.activeObjectives().map((a) => a.objective),
+      ...this.availableQuests().flatMap((q) => (q.objectives[0] ? [q.objectives[0]] : [])),
+    ];
+    return current.some((o) => o.kind === 'talk' && o.dialogueId === dialogueId);
+  }
+
+  /** Decide and announce the ending once. Later calls do nothing. */
   private finish(): void {
+    if (this.save.ending !== null) return;
     const ending = this.decideEnding();
     if (ending === null) return;
     this.save.ending = ending;
@@ -230,6 +324,8 @@ export class StoryRuntime {
       const objective = index === null ? undefined : quest.objectives[index];
       if (index === null || !objective || !this.matches(objective, event)) return;
       if (this.status(quest) === 'available') this.start(quest);
+      // Starting can complete or advance the quest from save state; never mark twice or after completion.
+      if (this.status(quest) !== 'active' || this.currentObjectiveIndex(quest) !== index) return;
       this.mark(quest, index);
       this.advance(quest);
     });
@@ -322,7 +418,9 @@ export class StoryRuntime {
   }
 
   private mark(quest: Quest, index: number): void {
-    this.save.flags[this.progressKey(quest, index)] = true;
+    const key = this.progressKey(quest, index);
+    if (this.save.flags[key] === true) return;
+    this.save.flags[key] = true;
     this.bus.emit({ type: 'quest/progress', questId: quest.id, objectiveIndex: index });
   }
 
@@ -395,15 +493,33 @@ export class StoryRuntime {
     });
   }
 
+  /** The area a route or delivery belongs to: quest data, then id prefix, then the current area. */
+  private timedArea(id: string): AreaId {
+    return (
+      this.timedAreas.get(id) ??
+      AREA_IDS.find((area) => id.startsWith(`${AREA_ID_PREFIX[area]}-`)) ??
+      this.save.currentArea
+    );
+  }
+
   private recordBest(times: Record<string, number>, id: string, seconds: number): void {
     if (seconds <= 0) return;
     const best = times[id];
     if (best === undefined || seconds < best) times[id] = seconds;
   }
 
-  /** Seeded pick that never repeats the previous pick from the same pool. */
+  /**
+   * Seeded pick that never repeats the previous pick from the same pool. Each
+   * key has its own stream seeded from hash(seed, key), so a key's sequence
+   * does not depend on calls made for other keys.
+   */
   private pick(key: string, pool: readonly string[]): string {
-    let index = Math.floor(this.rng.next() * pool.length);
+    let stream = this.streams.get(key);
+    if (!stream) {
+      stream = new StoryRng(streamSeed(this.seed, key));
+      this.streams.set(key, stream);
+    }
+    let index = Math.floor(stream.next() * pool.length);
     if (pool.length > 1 && index === this.lastPick.get(key)) index = (index + 1) % pool.length;
     this.lastPick.set(key, index);
     const line = pool[index];

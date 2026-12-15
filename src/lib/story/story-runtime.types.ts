@@ -2,7 +2,7 @@ import type { Objective } from '../contracts';
 import type { StoryData } from './story-data';
 
 export interface StoryRuntimeOptions {
-  /** Seed for ambient and Pip line picks. Same seed and call order give the same lines. */
+  /** Seed for ambient and Pip line picks. Each pick key (pip situation, ambient set and mood) has its own stream, so the same seed gives the same lines per key whatever else was asked. */
   seed?: number;
   /** Story data to run. Defaults to the parsed built-in data. */
   data?: StoryData;
